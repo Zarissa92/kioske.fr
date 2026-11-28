@@ -12,7 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnRetour) {
     btnRetour.addEventListener('click', () => {
       // Aller à l'accueil
-      window.location.href = '/';
+      window.location.href = '/site/';
     });
   }
 });

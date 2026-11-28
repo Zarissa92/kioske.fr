@@ -1,0 +1,9 @@
+[Unit]
+Description=Surveille la demande de rechargement des liens courts
+
+[Path]
+PathChanged=/var/lib/kioske-liens/demande
+Unit=kioske-liens-recharger.service
+
+[Install]
+WantedBy=multi-user.target

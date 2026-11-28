@@ -1,0 +1,42 @@
+# Service des liens courts (deploy/liens/liens_courts.py). Modèle : deploy/liens/deployer_liens.sh remplace __DOMAINE__.
+[Unit]
+Description=Liens courts du KiosKe (/l/<code>), service local sur 127.0.0.1:8790
+After=network.target
+
+[Service]
+Type=simple
+User=kioske-liens
+Group=kioske-liens
+Environment=KIOSKE_DOMAINE=__DOMAINE__
+Environment=KIOSKE_LIENS_TABLE=/etc/nginx/kioske-liens.map
+Environment=KIOSKE_LIENS_ETAT=/var/lib/kioske-liens
+ExecStart=/usr/bin/python3 /usr/local/lib/kioske-liens/liens_courts.py
+StateDirectory=kioske-liens
+StateDirectoryMode=0750
+Restart=on-failure
+RestartSec=5
+# Durcissement : le service ne peut écrire que son dossier d'état, n'a aucun privilège
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+# Pas d'écriture dans /etc/nginx : le service écrit sa copie de travail dans son dossier d'état (StateDirectory),
+# et kioske-liens-recharger (root) la met en place.
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

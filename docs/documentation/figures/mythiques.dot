@@ -1,0 +1,14 @@
+// Figure : du top du jour à la carte mythique (chapitre Navigateur, mythiques)
+digraph mythiques {
+  graph [rankdir=TB, fontname="Inter", fontsize=11, nodesep=0.3, ranksep=0.4];
+  node [shape=box, style="rounded,filled", fillcolor="#f3f0f7", color="#5b4b73", fontname="Inter", fontsize=9.5];
+  edge [color="#7a6a92", fontname="Inter", fontsize=9, arrowsize=0.7];
+  journal [label="Journal nginx\n(pages d'articles servies\ndepuis minuit, Paris)", fillcolor="#e8f4e8"];
+  cfg [label="kioske.cfg\n[mythique.<nom>] : mots, sites,\ncouleurs, drapeau\n[mythiques] : sans type", fillcolor="#e8f4e8"];
+  build [label="Build\ntop_du_jour, types_des_articles\ncss_types (couleurs)"];
+  json [label="top-jour.json\n{top, types}"];
+  bouton [label="Bouton « Récupérer »\ngaleries, panneaux, article,\ncarte ouverte, Mes favoris"];
+  carte [label="Carte mythique\nfavori + kioske_mythiques\nbordure du drapeau qui tourne", fillcolor="#e3eefc"];
+  journal -> build; cfg -> build; build -> json -> bouton;
+  bouton -> carte [label="un clic,\nune fois par article"];
+}

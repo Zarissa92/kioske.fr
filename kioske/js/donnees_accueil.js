@@ -5,6 +5,12 @@
 // Tant qu'il n'est pas chargé, window.sourcesData et window.categoriesData valent null.
 let promesseDonneesAccueil = null;
 let adresseDonneesPanneaux = '';
+// Listes complètes des galeries (semaine entière) et données de leurs cartes : clé « galeries » du fichier,
+// lue par completerGalerie (galerie.js). null tant que le fichier n'est pas chargé.
+window.galeriesData = null;
+// Identifiants des articles du top du jour (plus lus depuis minuit, clé « top_jour » du fichier) : bouton « Récupérer »
+// (mythiques.js). Vide tant que le fichier n'est pas chargé.
+window.topJour = [];
 
 (function () {
   const element = document.getElementById('kioske-donnees');
@@ -47,6 +53,8 @@ function chargerDonneesAccueil() {
         const sources = donnees.sources || {};
         window.sourcesData = sources;
         window.categoriesData = categoriesDepuisReferences(sources, donnees.categories || {});
+        window.galeriesData = donnees.galeries || null;
+        window.topJour = Array.isArray(donnees.top_jour) ? donnees.top_jour : [];
       })
       .catch(erreur => {
         promesseDonneesAccueil = null;

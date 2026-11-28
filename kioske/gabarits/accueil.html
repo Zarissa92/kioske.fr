@@ -7,14 +7,14 @@
 <title>${titre}</title>
 <meta name="description" content="${description}">
 <meta name="keywords" content="${mots_cles}">
-<link rel="canonical" href="${url_site}/">
+<link rel="canonical" href="${url_site}/site/">
 <script type="application/ld+json">${donnees_structurees}</script>
 <meta name="theme-color" content="#000000">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${nom_site}">
 <meta property="og:title" content="${titre}">
 <meta property="og:description" content="${description}">
-<meta property="og:url" content="${url_site}/">
+<meta property="og:url" content="${url_site}/site/">
 <meta property="og:image" content="${url_site}/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -23,10 +23,12 @@
 <meta name="twitter:title" content="${titre}">
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="${url_site}/preview.png">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="alternate" type="application/rss+xml" title="${domaine} (flux RSS)" href="rss.xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.json">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<!-- Flux RSS : juste avant une balise sans href qui contient un « s » (meta « …capable » content="yes"). Sinon la
+     détection d'Akregator (KDE) va jusqu'au href du lien suivant (/apple-touch-icon.png). Test : DetectionDuFlux. -->
+<link rel="alternate" type="application/rss+xml" href="/rss.xml" title="${domaine} (flux RSS)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

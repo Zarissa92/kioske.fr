@@ -12,12 +12,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from kioske import gabarits, javascript, sources  # noqa: E402
-from kioske.rendu import NB_GALERIE_BLOC, render_galerie_bloc  # noqa: E402
+from kioske import rendu  # noqa: E402
+from kioske.rendu import CARTES_DANS_LA_PAGE, render_galerie_bloc  # noqa: E402
 
 
 class Gabarits(unittest.TestCase):
     def test_chaque_gabarit_existe(self):
-        for nom in ("accueil.html", "article.html", "categorie.html", "rss.html"):
+        for nom in ("accueil.html", "article.html", "categorie.html", "rss.html", "robots.txt"):
             self.assertTrue((gabarits.DOSSIER_GABARITS / nom).is_file(), nom)
 
     def test_valeur_manquante_arrete_le_build(self):
@@ -52,13 +53,26 @@ class Javascript(unittest.TestCase):
 
 class GalerieDesBlocs(unittest.TestCase):
     def articles(self, n):
+        from datetime import datetime, timedelta, timezone
+        maintenant = datetime.now(timezone.utc)
         return [{"link": f"https://exemple.test/a{i}", "title": f'Titre {i} "x" <b>',
-                 "image": "" if i % 5 == 0 else f"img/veille/f{i}.jpg"} for i in range(n)]
+                 "image": "" if i % 5 == 0 else f"img/veille/f{i}.jpg",
+                 "date": maintenant - timedelta(minutes=i)} for i in range(n)]
 
-    def test_limite_et_articles_sans_image(self):
+    def test_premieres_cartes_et_articles_sans_image(self):
         html = render_galerie_bloc("Médias", self.articles(40), {})
-        self.assertEqual(html.count('<a href="'), NB_GALERIE_BLOC)   # une carte par article, avec ou sans image
+        # Les premières cartes dans la page (une par article, avec ou sans image) ; la liste complète est retenue
+        # pour donnees-accueil.json (chargée au défilement)
+        self.assertEqual(html.count('<a href="'), CARTES_DANS_LA_PAGE)
+        self.assertEqual(len(rendu._listes_galeries["cat:medias"]), 40)
+        self.assertIn('data-liste="cat:medias"', html)
         self.assertNotIn('src=""', html)   # sans image : le titre, pas une image vide
+
+    def test_seulement_la_semaine(self):
+        from datetime import datetime, timedelta, timezone
+        vieux = {"link": "https://exemple.test/vieux", "title": "Vieux", "image": "v.jpg",
+                 "date": datetime.now(timezone.utc) - timedelta(days=8)}
+        self.assertEqual(render_galerie_bloc("Médias", [vieux], {}), "")
 
     def test_texte_echappe(self):
         html = render_galerie_bloc('Médias & "tests"', self.articles(3), {})
@@ -182,20 +196,103 @@ class EditeurCfg(unittest.TestCase):
         self.assertIsNotNone(self.ce.valider("veille", "articles_flux_rss", "5000"))
         self.assertIsNone(self.ce.valider("site", "theme", "default", themes=themes))
         self.assertIsNotNone(self.ce.valider("site", "theme", "inconnu", themes=themes))
-        self.assertIsNotNone(self.ce.valider("theme.red_neon", "opacite_panneau", "101"))
-        self.assertIsNotNone(self.ce.valider("theme.red_neon", "pluie_tete", "rouge"))
-        self.assertIsNone(self.ce.valider("theme.red_neon", "pluie_tete", "#ff0000"))
-        self.assertIsNotNone(self.ce.valider("theme.red_neon", "fond", "bleu"))
+        self.assertIsNotNone(self.ce.valider("theme.prune_neon", "opacite_panneau", "101"))
+        self.assertIsNotNone(self.ce.valider("theme.prune_neon", "pluie_tete", "rouge"))
+        self.assertIsNone(self.ce.valider("theme.prune_neon", "pluie_tete", "#ff0000"))
+        self.assertIsNotNone(self.ce.valider("theme.prune_neon", "fond", "bleu"))
 
     def test_aide_tiree_du_commentaire(self):
         doc = self.ce.lire(self.texte)
         self.assertIn("Nombre d'articles dans chaque flux RSS", doc.aides[("veille", "articles_flux_rss")])
 
 
+class EditeurEditos(unittest.TestCase):
+    """outils/edito_editeur.py : lire, valider et écrire les éditos de menu/Éditos/ avec les clés du build."""
+
+    def setUp(self):
+        import tempfile
+        from outils import edito_editeur
+        self.ee = edito_editeur
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dossier = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_ancienne_cle_title_relue_puis_ecrite_en_titre(self):
+        e = self.ee.lire_texte("---\ntitle: Edito du 19\nordre: 3\n---\n\n## Hello\n")
+        self.assertEqual((e.titre, e.corps, e.autres), ("Edito du 19", "## Hello\n", [("ordre", "3")]))
+        texte = self.ee.texte(e)
+        self.assertIn("titre: Edito du 19\n", texte)
+        self.assertNotIn("title:", texte)
+        self.assertIn("ordre: 3\n", texte)
+
+    def test_aller_retour_identique(self):
+        e = self.ee.Edito(titre="T", date="27/11/2026", description="D", corps="Texte\n")
+        relu = self.ee.lire_texte(self.ee.texte(e))
+        self.assertEqual((relu.titre, relu.date, relu.description, relu.corps), ("T", "27/11/2026", "D", "Texte\n"))
+
+    def test_meme_bloc_de_tete_que_le_build(self):
+        from kioske.menu import _date_de_menu, separer_front_matter
+        e = self.ee.Edito(titre="Édito du 27", date="27/11/2026", corps="## Hello\n")
+        meta, corps = separer_front_matter(self.ee.texte(e))
+        self.assertEqual(meta["titre"], "Édito du 27")
+        self.assertIsNotNone(_date_de_menu(meta["date"]))
+        self.assertEqual(corps.strip(), "## Hello")
+
+    def test_validation(self):
+        self.assertEqual(self.ee.valider(self.ee.Edito(titre="T", date="27/11/2026")), [])
+        self.assertTrue(self.ee.valider(self.ee.Edito(titre=" ")))
+        self.assertTrue(self.ee.valider(self.ee.Edito(titre="T", date="31/02/2026")))
+        self.assertTrue(self.ee.valider(self.ee.Edito(titre="T", corps="---\nx")))
+
+    def test_nom_de_fichier_libre(self):
+        from datetime import date
+        self.assertEqual(self.ee.nom_fichier(date(2026, 11, 27), self.dossier), "27nov26.md")
+        (self.dossier / "27nov26.md").write_text("x", encoding="utf-8")
+        self.assertEqual(self.ee.nom_fichier(date(2026, 11, 27), self.dossier), "27nov26-2.md")
+        self.assertFalse(self.ee.nom_valide("_dossier.md"))
+        self.assertFalse(self.ee.nom_valide("a/b.md"))
+        self.assertTrue(self.ee.nom_valide("27nov26.md"))
+
+    def test_enregistrer_garde_l_ancienne_version(self):
+        chemin = self.dossier / "a.md"
+        self.assertIsNone(self.ee.enregistrer(self.ee.Edito(titre="Un"), chemin))
+        sauvegarde = self.ee.enregistrer(self.ee.Edito(titre="Deux"), chemin)
+        self.assertIn("titre: Un", sauvegarde.read_text(encoding="utf-8"))
+        self.assertIn("titre: Deux", chemin.read_text(encoding="utf-8"))
+        with self.assertRaises(ValueError):
+            self.ee.enregistrer(self.ee.Edito(titre=""), chemin)
+        self.assertIn("titre: Deux", chemin.read_text(encoding="utf-8"))
+
+    def test_liste_du_plus_recent_et_fichiers_ignores(self):
+        for nom, jour in (("a.md", "01/11/2026"), ("b.md", "20/11/2026"), ("_dossier.md", "30/11/2026")):
+            self.ee.enregistrer(self.ee.Edito(titre=nom, date=jour), self.dossier / nom)
+        self.assertEqual([e.chemin.name for e in self.ee.lister(self.dossier)], ["b.md", "a.md"])
+
+    def test_copier_image(self):
+        source = self.dossier / "ma photo.png"
+        source.write_bytes(b"png")
+        self.assertEqual(self.ee.copier_image(source, self.dossier), "img/ma-photo.png")
+        self.assertEqual(self.ee.copier_image(source, self.dossier), "img/ma-photo.png")   # même image : pas de copie
+        with self.assertRaises(ValueError):
+            self.ee.copier_image(self.dossier / "x.txt", self.dossier)
+
+    def test_apercu_rendu_du_site_en_fichier_local(self):
+        from outils import edito_apercu
+        e = self.ee.Edito(titre="Titre d'aperçu", corps="## Hello\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n![x](img/a.png)\n")
+        page = edito_apercu.ecrire(e, self.dossier, cible=self.dossier / "apercu.html").read_text(encoding="utf-8")
+        self.assertNotIn("Rendu simplifié", page)
+        self.assertIn("Titre d&#x27;aperçu", page.replace("&#39;", "&#x27;"))
+        self.assertIn("<table>", page)
+        self.assertIn(self.dossier.resolve().as_uri() + "/img/a.png", page)   # image relative : fichier du projet
+        self.assertNotIn('src="/js/', page)                                     # JS du build absent
+        self.assertNotIn('url("/fonts/', page)
+
+
 class DispositionsLegales(unittest.TestCase):
     """Dispositions légales : document du Menu, à sa racine (menu/Dispositions-legales.md, adresse
-    /menu/dispositions-legales/, thème du visiteur). Liée sous GitHub en bas de l'accueil ; l'ancienne
-    adresse /dispositions-legales.html est redirigée par nginx."""
+    /menu/dispositions-legales/, thème du visiteur). Liée sous GitHub en bas de l'accueil."""
 
     RACINE = Path(__file__).resolve().parent.parent
 
@@ -213,12 +310,6 @@ class DispositionsLegales(unittest.TestCase):
         gabarit = (self.RACINE / "kioske" / "gabarits" / "partiels" / "pied_page.html").read_text(encoding="utf-8")
         self.assertIn('href="/menu/dispositions-legales/"', gabarit)
         self.assertLess(gabarit.index("GitHub du projet"), gabarit.index("/menu/dispositions-legales/"))
-
-    def test_nginx_redirige_l_ancienne_adresse(self):
-        for nom in ("deployer_nginx.sh", "kioske-nginx.conf"):
-            conf = (self.RACINE / "deploy" / nom).read_text(encoding="utf-8")
-            self.assertIn("location = /dispositions-legales.html {", conf, nom)
-            self.assertIn("return 301 /menu/dispositions-legales/;", conf, nom)
 
 
 class CheminsSansPersonne(unittest.TestCase):
@@ -430,10 +521,12 @@ class GalerieDeBloc(unittest.TestCase):
     def test_plus_recent_d_abord(self):
         from datetime import datetime, timezone
         from kioske.rendu import render_galerie_bloc
+        from datetime import timedelta
+        maintenant = datetime.now(timezone.utc)
         ancien = {"link": "https://a.test/vieux", "title": "Vieux", "image": "https://a.test/v.jpg", "source": "A",
-                  "date": datetime(2020, 1, 1, tzinfo=timezone.utc)}
+                  "date": maintenant - timedelta(days=3)}
         recent = {"link": "https://b.test/neuf", "title": "Neuf", "image": "https://b.test/n.jpg", "source": "B",
-                  "date": datetime(2026, 11, 1, tzinfo=timezone.utc)}
+                  "date": maintenant - timedelta(days=1)}
         html = render_galerie_bloc("Divers", [ancien, recent], {})  # « ancien » vient en premier (source A)
         self.assertLess(html.index("Neuf"), html.index("Vieux"))
 
@@ -445,44 +538,399 @@ class GalerieSansImage(unittest.TestCase):
         from datetime import datetime, timezone
         from kioske.rendu import render_galerie_bloc
         sans = {"link": "https://a.test/texte", "title": "Article texte", "image": "", "source": "A",
-                "date": datetime(2026, 11, 2, tzinfo=timezone.utc)}
+                "date": datetime.now(timezone.utc)}
         html = render_galerie_bloc("Divers", [sans], {})
         self.assertIn("galerie-carte-sans-image", html)
         self.assertIn('<span class="galerie-carte-texte">Article texte</span>', html)
 
 
 
-class RobotsTxt(unittest.TestCase):
-    """robots.txt : les robots d'IA sont autorisés avec un délai, les autres sans restriction."""
+class DetectionDuFlux(unittest.TestCase):
+    """Les lecteurs RSS trouvent /rss.xml à partir de l'adresse du site (page d'entrée et KiosKe).
+    Expressions reprises de la bibliothèque KF6 Syndication (Akregator, KDE), lue le 2026-11-26 : la deuxième
+    allait jusqu'au href du lien suivant (/apple-touch-icon.png) quand href venait après title."""
 
-    def test_robots_ia_autorises_avec_delai(self):
-        from kioske.construction import DELAI_ROBOTS_IA, ROBOTS_IA, texte_robots
+    MOTIFS = [
+        r"""(?:REL)[^=]*=[^sAa]*(?:service.feed|ALTERNATE)[^sAa]*[\s]*type[^=]*="application/rss\+xml"[^s]*[\s]*[^s]*(?:HREF)[^=]*?=[^A-Z0-9-_~,./$]*([^'\">\s]*)""",
+        r"""(?:REL)[^=]*=[^sAa]*(?:service.feed|ALTERNATE)[^sAa]*[\s]*type[^=]*=\"application/rss\+xml\"[^s][^s](?:[^>]*)[\s]*[^s]*(?:HREF)[^=]*=[^A-Z0-9-_~,./$]*([^'\">\s]*)""",
+        r"""(?:REL)[^=]*=[^sAa]*(?:service.feed|ALTERNATE)[\s]*[^s][^s](?:[^>]*)(?:HREF)[^=]*=[^A-Z0-9-_~,./$]*([^'\">\s]*)""",
+    ]
+
+    def test_akregator_trouve_rss_xml(self):
+        gabarits = Path(__file__).resolve().parent.parent / "kioske" / "gabarits"
+        for nom in ("accueil.html", "entree.html"):
+            tete = (gabarits / nom).read_text(encoding="utf-8").split("</head>")[0]
+            tete = " ".join(tete.replace("${domaine}", "kioske.fr").replace("${nom_site}", "kioske.fr").split())
+            for i, motif in enumerate(self.MOTIFS):
+                trouves = [m.group(1) for m in re.finditer(motif, tete, re.I)]
+                self.assertIn(trouves[:1], ([], ["/rss.xml"]), f"{nom}, motif {i} : {trouves}")
+            self.assertTrue(any(re.search(m, tete, re.I) for m in self.MOTIFS), f"{nom} : aucun flux trouvé")
+
+
+class AnciensBundles(unittest.TestCase):
+    """Publication : les deux anciens bundles les plus récents restent servis, les plus vieux sont retirés."""
+
+    def test_deux_anciens_bundles_gardes(self):
+        import os
+        import tempfile
+        from kioske.publication import BUNDLES_GARDES, anciens_a_retirer
+        with tempfile.TemporaryDirectory() as tmp:
+            dossier = Path(tmp)
+            noms = ["kioske.aaaa.js", "kioske.bbbb.js", "kioske.cccc.js", "kioske.dddd.js"]   # du plus vieux au plus récent
+            for i, nom in enumerate(noms):
+                (dossier / nom).write_text("x", encoding="utf-8")
+                os.utime(dossier / nom, (1000 + i, 1000 + i))
+            retires = {f.name for f in anciens_a_retirer(dossier, {"kioske.dddd.js"}, BUNDLES_GARDES)}
+            self.assertEqual(BUNDLES_GARDES, 2)
+            self.assertEqual(retires, {"kioske.aaaa.js"})           # dddd actuel, cccc et bbbb gardés
+            self.assertEqual({f.name for f in anciens_a_retirer(dossier, {"kioske.dddd.js"})},
+                             {"kioske.aaaa.js", "kioske.bbbb.js", "kioske.cccc.js"})   # images : sans garde
+
+
+class RobotsTxt(unittest.TestCase):
+    """robots.txt : seuls les robots des moteurs de recherche sont autorisés, tous les autres sont exclus."""
+
+    def test_moteurs_autorises_le_reste_exclu(self):
+        from kioske.construction import ROBOTS_IA, ROBOTS_MOTEURS, texte_robots
         texte = texte_robots()
-        groupe_ia, reste = texte.split("\n\nUser-agent: *\n")
+        groupe_moteurs, reste = texte.split("\n\nUser-agent: *\n")
+        for nom in ("Googlebot", "Bingbot", "DuckDuckBot", "YandexBot"):
+            self.assertIn(nom, ROBOTS_MOTEURS)
+            self.assertIn(f"User-agent: {nom}\n", groupe_moteurs)
+        self.assertIn("Allow: /\n", groupe_moteurs)
+        self.assertNotIn("Disallow: /\n", groupe_moteurs)
+        self.assertTrue(reste.startswith("Disallow: /\n"))
+        self.assertIn("Sitemap: ", reste)
+
+    def test_apercus_de_liens_autorises(self):
+        from kioske.construction import ROBOTS_APERCUS, ROBOTS_IA, texte_robots
+        groupe_moteurs = texte_robots().split("\n\nUser-agent: *\n")[0]
+        for nom in ("Twitterbot", "facebookexternalhit", "Discordbot", "Mastodon"):
+            self.assertIn(nom, ROBOTS_APERCUS)
+            self.assertIn(f"User-agent: {nom}\n", groupe_moteurs)
+        self.assertFalse({n.lower() for n in ROBOTS_APERCUS} & {n.lower() for n in ROBOTS_IA})
+
+    def test_robots_ia_exclus(self):
+        from kioske.construction import ROBOTS_IA, texte_robots
+        texte = texte_robots()
         for nom in ("GPTBot", "ClaudeBot", "CCBot", "Google-Extended"):
             self.assertIn(nom, ROBOTS_IA)
-            self.assertIn(f"User-agent: {nom}\n", groupe_ia)
-        self.assertIn("Allow: /\n", groupe_ia)
-        self.assertNotIn("Disallow", groupe_ia)
-        self.assertTrue(groupe_ia.rstrip().endswith(f"Crawl-delay: {DELAI_ROBOTS_IA}"))
-        self.assertTrue(reste.startswith("Allow: /"))
-        self.assertIn("Sitemap: ", reste)
+            self.assertNotIn(f"User-agent: {nom}\n", texte)
+        self.assertNotIn("Crawl-delay", texte)
+
+
+class PausesDes429(unittest.TestCase):
+    """kioske/flux.py : un flux qui répond 429 met son site en pause (Retry-After), sans appel réseau ici."""
+
+    def setUp(self):
+        import tempfile
+        from kioske import flux
+        self.flux = flux
+        self.dossier = Path(tempfile.mkdtemp())
+        self.patch_fichier = unittest.mock.patch.object(flux, "PAUSES_FLUX", self.dossier / "pauses_flux.json")
+        self.patch_fichier.start()
+        self.appels = []
+
+    def tearDown(self):
+        import shutil
+        self.patch_fichier.stop()
+        shutil.rmtree(self.dossier)
+
+    def erreur(self, code, retry_after=None):
+        import email.message
+        import urllib.error
+        entetes = email.message.Message()
+        if retry_after is not None:
+            entetes["Retry-After"] = retry_after
+        erreur = urllib.error.HTTPError("https://x.example/rss", code, "erreur", entetes, None)
+        self.addCleanup(erreur.close)   # sans quoi Python signale un fichier temporaire non fermé
+        return erreur
+
+    def faux_get(self, reponses):
+        """http_get simulé : reponses[url] est une exception à lever, sinon un flux RSS vide est renvoyé."""
+        def get(url, *a, **k):
+            self.appels.append(url)
+            if url in reponses:
+                raise reponses[url]
+            return b"<rss><channel><title>t</title></channel></rss>", url
+        return unittest.mock.patch.object(self.flux, "http_get", get)
+
+    def test_retry_after_en_secondes_et_en_date(self):
+        from email.utils import formatdate
+        maintenant = 1_000_000.0
+        self.assertEqual(self.flux.duree_retry_after("120", maintenant), 120)
+        self.assertEqual(self.flux.duree_retry_after(formatdate(maintenant + 300, usegmt=True), maintenant), 300)
+        self.assertEqual(self.flux.duree_retry_after(formatdate(maintenant - 50, usegmt=True), maintenant), 0)
+
+    def test_retry_after_absent_illisible_ou_trop_long(self):
+        self.assertEqual(self.flux.duree_retry_after(None, 0), self.flux.PAUSE_429_DEFAUT)
+        self.assertEqual(self.flux.duree_retry_after("bientôt", 0), self.flux.PAUSE_429_DEFAUT)
+        self.assertEqual(self.flux.duree_retry_after("99999999", 0), self.flux.PAUSE_429_MAX)
+
+    def test_429_pause_le_site_et_ses_autres_flux(self):
+        import time
+        reponses = {"https://www.a.example/1.xml": self.erreur(429, "600")}
+        pauses = {}
+        with self.faux_get(reponses):
+            self.assertEqual(self.flux.load_feed("https://www.a.example/1.xml", {}, pauses), [])
+            self.assertAlmostEqual(pauses["a.example"], time.time() + 600, delta=5)
+            self.flux.load_feed("https://a.example/2.xml", {}, pauses)   # même site, sans « www. »
+            self.flux.load_feed("https://b.example/rss", {}, pauses)
+        self.assertEqual(self.appels, ["https://www.a.example/1.xml", "https://b.example/rss"])
+
+    def test_autres_erreurs_sans_pause(self):
+        pauses = {}
+        reponses = {"https://a.example/1": self.erreur(404), "https://b.example/1": self.erreur(503),
+                    "https://c.example/1": self.erreur(503, "60")}
+        with self.faux_get(reponses):
+            for url in reponses:
+                self.flux.load_feed(url, {}, pauses)
+        self.assertEqual(sorted(pauses), ["c.example"])   # 503 seulement avec Retry-After
+
+    def test_charger_flux_saute_les_sites_en_pause_et_nettoie_le_fichier(self):
+        import json
+        import time
+        maintenant = time.time()
+        self.flux.ecrire_pauses({"a.example": maintenant + 3600, "fini.example": maintenant - 10,
+                                 "retire.example": maintenant + 3600})
+        urls = ["https://a.example/rss", "https://fini.example/rss", "https://c.example/rss"]
+        reponses = {"https://c.example/rss": self.erreur(429)}
+        with self.faux_get(reponses):
+            self.flux.charger_flux(urls, {}, workers=1)
+        self.assertEqual(sorted(self.appels), ["https://c.example/rss", "https://fini.example/rss"])
+        enregistre = json.loads(self.flux.PAUSES_FLUX.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(enregistre), ["a.example", "c.example"])   # fini et retiré : effacés
+        self.assertAlmostEqual(enregistre["c.example"], maintenant + self.flux.PAUSE_429_DEFAUT, delta=5)
+
+    def test_fichier_abime_ou_absent(self):
+        self.assertEqual(self.flux.lire_pauses(), {})
+        self.flux.ecrire_pauses({})
+        self.assertFalse(self.flux.PAUSES_FLUX.exists())   # pas de fichier vide créé pour rien
+        self.flux.PAUSES_FLUX.write_text("{coupé", encoding="utf-8")
+        self.assertEqual(self.flux.lire_pauses(), {})
+
+
+class TypesDeMythiques(unittest.TestCase):
+    """kioske/mythiques.py : types lus dans kioske.cfg ([mythique.<nom>]), recherche des mots, CSS des couleurs."""
+
+    def types(self, texte):
+        import configparser
+        from kioske.mythiques import charger_types
+        cfg = configparser.ConfigParser()
+        cfg.read_string(texte)
+        return charger_types(cfg)
+
+    DEUX = ("[mythique.palestine]\nmots = palestin, Gaza\ncoeur = #009736\nhalo = #3ddc84\n"
+            "[mythique.trans]\nmots = trans, transidentité\ncoeur = #5BCEFA\nhalo = #F5A9B8\n")
+
+    def test_recherche_sans_accents_ni_majuscules_au_debut_d_un_mot(self):
+        from kioske.mythiques import type_du_texte
+        types = self.types(self.DEUX)
+        self.assertEqual(type_du_texte("Les PALESTINIENNES manifestent", types), "palestine")
+        self.assertEqual(type_du_texte("Retour à gaza", types), "palestine")
+        self.assertEqual(type_du_texte("Un magazine sur la transition", types), "trans")   # « gaza » pas dans magazine
+        self.assertEqual(type_du_texte("Journée de la TRANSIDENTITE", types), "trans")    # accent du mot-clé ignoré
+        self.assertEqual(type_du_texte("Rien à voir", types), "")
+
+    def test_premier_type_du_fichier_l_emporte(self):
+        from kioske.mythiques import type_du_texte
+        self.assertEqual(type_du_texte("Trans pour la Palestine", self.types(self.DEUX)), "palestine")
+
+    def test_types_des_articles_titre_et_texte(self):
+        from kioske.mythiques import types_des_articles
+        from kioske.texte import article_id
+        items = [{"link": "https://a.test/1", "title": "Titre neutre", "summary": "", "content": "… à Gaza …"},
+                 {"link": "https://a.test/2", "title": "Rien", "summary": None, "content": ""}]
+        self.assertEqual(types_des_articles(items, self.types(self.DEUX)), {article_id("https://a.test/1"): "palestine"})
+        self.assertEqual(types_des_articles(items, []), {})
+
+    SITES = ("[mythique.palestine]\nmots = gaza\ncoeur = #009736\nhalo = #3ddc84\n"
+             "[mythique.lgbt]\nsites = paint.fr, youtube.com/feeds/videos.xml?channel_id=UCpaint\n"
+             "coeur = #FFAFC8\nhalo = #74D7EE\n")
+
+    def test_sites_domaine_sous_domaine_et_adresse_du_flux(self):
+        from kioske.mythiques import types_des_articles
+        from kioske.texte import article_id
+        types = self.types(self.SITES)
+        items = [{"link": "https://www.Paint.fr/article", "title": "Neutre"},
+                 {"link": "https://blog.paint.fr/x", "title": "Neutre"},
+                 {"link": "https://www.youtube.com/watch?v=1", "title": "Neutre",
+                  "key": "https://www.youtube.com/feeds/videos.xml?channel_id=UCpaint"},
+                 {"link": "https://www.youtube.com/watch?v=2", "title": "Neutre",
+                  "key": "https://www.youtube.com/feeds/videos.xml?channel_id=UCautre"},
+                 {"link": "https://notpaint.fr/y", "title": "Neutre"},
+                 {"link": "https://paint.fr.evil.test/z", "title": "Neutre"}]
+        self.assertEqual(types_des_articles(items, types), {
+            article_id("https://www.Paint.fr/article"): "lgbt",
+            article_id("https://blog.paint.fr/x"): "lgbt",
+            article_id("https://www.youtube.com/watch?v=1"): "lgbt"})
+
+    def test_sites_nom_de_source(self):
+        from kioske.mythiques import types_des_articles
+        from kioske.texte import article_id
+        types = self.types("[mythique.lgbt]\nsites = paint, Média Libre\ncoeur = #FFAFC8\nhalo = #74D7EE\n")
+        items = [{"link": "https://www.youtube.com/watch?v=1", "title": "Neutre", "source": "PAINT"},
+                 {"link": "https://m.test/1", "title": "Neutre", "source": "media  libre"},
+                 {"link": "https://p.test/1", "title": "Neutre", "source": "Paint Magazine"}]
+        self.assertEqual(types_des_articles(items, types), {
+            article_id("https://www.youtube.com/watch?v=1"): "lgbt", article_id("https://m.test/1"): "lgbt"})
+
+    def test_site_l_emporte_sur_les_mots(self):
+        from kioske.mythiques import types_des_articles
+        from kioske.texte import article_id
+        items = [{"link": "https://paint.fr/gaza", "title": "Gaza"}]
+        self.assertEqual(types_des_articles(items, self.types(self.SITES)), {article_id("https://paint.fr/gaza"): "lgbt"})
+
+    def test_mythique_sans_type_rouge(self):
+        """Une mythique sans type a une bordure rouge, quel que soit le thème (style_favoris.css)."""
+        from kioske.themes import CSS_FAVORIS
+        regle = ":is(.carte-mythique, .galerie-mythique, .carte-mythique-ouverte):not([data-mythique])"
+        self.assertIn(regle, CSS_FAVORIS)
+        bloc = CSS_FAVORIS.split(regle, 1)[1].split("}", 1)[0]
+        self.assertIn("--neon-coeur: #ff1a1a", bloc)
+        self.assertIn("--neon-halo: #ff6666", bloc)
+
+    def test_kioske_cfg_problematik_et_paint_en_lgbtqia(self):
+        from kioske.mythiques import TYPES_MYTHIQUES, types_des_articles
+        from kioske.texte import article_id
+        items = [{"link": "https://www.problematik-media.com/a", "title": "Neutre", "source": "Problematik"},
+                 {"link": "https://www.youtube.com/watch?v=1", "title": "Neutre", "source": "PAINT"}]
+        self.assertEqual(set(types_des_articles(items, TYPES_MYTHIQUES).values()), {"lgbtqia"})
+
+    def test_valeurs_invalides_arretent_le_build(self):
+        for mauvais in ("[mythique.palestine]\nmots = gaza\ncoeur = vert\nhalo = #3ddc84\n",
+                        "[mythique.palestine]\nmots = gaza\ncoeur = #009736;x\nhalo = #3ddc84\n",
+                        "[mythique.palestine]\nmots = ,\ncoeur = #009736\nhalo = #3ddc84\n",
+                        "[mythique.Pa\"x]\nmots = gaza\ncoeur = #009736\nhalo = #3ddc84\n",
+                        "[mythique.lgbt]\nsites = https://\ncoeur = #009736\nhalo = #3ddc84\n",
+                        "[mythique.lgbt]\nsites = ,\ncoeur = #009736\nhalo = #3ddc84\n"):
+            with self.assertRaises(SystemExit, msg=mauvais):
+                self.types(mauvais)
+
+    def test_css_des_couleurs(self):
+        from kioske.mythiques import css_types
+        css = css_types(self.types(self.DEUX), None)
+        # Sans bordure : cœur, blanc, halo, blanc (boucle fermée) ; toute règle pose --mythique-bordure
+        self.assertIn('[data-mythique="palestine"] { --neon-coeur: #009736; --neon-halo: #3ddc84; '
+                      '--mythique-bordure: #009736, #FFFFFF, #3ddc84, #FFFFFF, #009736; }', css)
+        self.assertIn(".carte-mythique-ouverte", css)
+        self.assertIn(".recuperable", css)   # le jour même, le top non récupéré porte son type
+        self.assertEqual(css_types([], None), "")
+
+    def test_mot_entre_guillemets_mot_entier_seulement(self):
+        from kioske.mythiques import type_du_texte
+        types = self.types('[mythique.trans]\nmots = "trans", transgenre\ncoeur = #5BCEFA\nhalo = #F5A9B8\n')
+        self.assertEqual(type_du_texte("Les droits des personnes trans", types), "trans")
+        self.assertEqual(type_du_texte("Une femme TRANSGENRE", types), "trans")
+        for neutre in ("Grève des transports", "La transition énergétique", "Transparence"):
+            self.assertEqual(type_du_texte(neutre, types), "", neutre)
+
+    def test_bordure_a_plusieurs_couleurs(self):
+        from kioske.mythiques import css_types
+        types = self.types("[mythique.lgbtqia]\nmots = lgbt\ncoeur = #FFAFC8\nhalo = #74D7EE\n"
+                           "bordure = #E40303, #FF8C00, #FFED00\n")
+        self.assertIn("--mythique-bordure: #E40303, #FF8C00, #FFED00, #E40303;", css_types(types, None))   # boucle fermée
+        for mauvais in ("#E40303", "#E40303, rouge", "#E40303, #FFF"):
+            with self.assertRaises(SystemExit, msg=mauvais):
+                self.types(f"[mythique.x]\nmots = a\ncoeur = #000000\nhalo = #000000\nbordure = {mauvais}\n")
+
+    def test_drapeaux_egalises(self):
+        """Chaque drapeau est répété en entier pour approcher le nombre de couleurs du plus long."""
+        from kioske.mythiques import egaliser
+        onze = [f"#0000{i:02d}" for i in range(11)]
+        trans = ["#5BCEFA", "#F5A9B8", "#FFFFFF", "#F5A9B8"]
+        self.assertEqual(egaliser([onze, trans]), [onze, trans * 3])
+        self.assertEqual(egaliser([["#000000", "#FFFFFF"]]), [["#000000", "#FFFFFF"]])
+        self.assertEqual(egaliser([]), [])
+
+    def test_sans_type(self):
+        """Section [mythiques] : couleurs d'une mythique sans type, validées comme celles d'un type."""
+        import configparser
+        from kioske.mythiques import SANS_TYPE, charger_sans_type, css_types
+        self.assertEqual((SANS_TYPE["coeur"], SANS_TYPE["halo"]), ("#ff1a1a", "#ff6666"))
+        cfg = configparser.ConfigParser()
+        with self.assertRaises(SystemExit):
+            charger_sans_type(cfg)   # section absente : message clair
+        cfg.read_string("[mythiques]\ncoeur = rouge\nhalo = #ff6666\n")
+        with self.assertRaises(SystemExit):
+            charger_sans_type(cfg)
+        css = css_types([], SANS_TYPE)
+        self.assertIn(":not([data-mythique]) { --neon-coeur: #ff1a1a; --neon-halo: #ff6666; --mythique-bordure: ", css)
+
+    def test_tous_les_types_du_cfg_ont_un_drapeau(self):
+        from kioske.mythiques import TYPES_MYTHIQUES
+        import configparser
+        from kioske.config import CFG
+        for t in TYPES_MYTHIQUES:
+            self.assertTrue(CFG.get("mythique." + t["nom"], "bordure", fallback=""), t["nom"])
+
+    def test_kioske_cfg_est_valide(self):
+        from kioske.mythiques import TYPES_MYTHIQUES
+        self.assertEqual([t["nom"] for t in TYPES_MYTHIQUES][:4], ["palestine", "trans", "lgbtqia", "feminisme"])
+
+
+class DocumentationPdf(unittest.TestCase):
+    """outils/documentation_pdf.py : chiffres tirés du dépôt, repères, schéma des imports, source cohérente.
+    La fabrication du PDF elle-même (dot, weasyprint) n'est pas lancée ici."""
+
+    RACINE = Path(__file__).resolve().parent.parent
+
+    def test_valeurs_du_depot(self):
+        from outils.documentation_pdf import valeurs_du_depot
+        import datetime
+        v = valeurs_du_depot(self.RACINE, datetime.date(2026, 11, 27))
+        self.assertEqual(v["date"], "27 novembre 2026")
+        self.assertEqual(int(v["nb_modules"]), len([f for f in (self.RACINE / "kioske").glob("*.py") if f.name != "__init__.py"]))
+        self.assertGreater(int(v["nb_tests_python"]), 100)
+
+    def test_repere_inconnu_arrete(self):
+        from outils.documentation_pdf import remplacer_valeurs
+        self.assertEqual(remplacer_valeurs("{{a}} et {{a}}", {"a": "1"}), "1 et 1")
+        with self.assertRaises(SystemExit):
+            remplacer_valeurs("{{inconnu}}", {})
+
+    def test_imports_tires_du_code(self):
+        from outils.documentation_pdf import dot_des_imports, imports_des_modules
+        internes, externes = imports_des_modules()
+        self.assertIn("config", internes["construction"])
+        self.assertIn("feedparser", externes["flux"])
+        self.assertTrue(all(m not in cibles for m, cibles in internes.items()))   # pas de boucle sur soi
+        self.assertIn('"construction" -> "config";', dot_des_imports())
+
+    def test_source_coherente(self):
+        """Tout repère de la source est connu, toute figure existe (ou est tirée du code)."""
+        from outils.documentation_pdf import SOURCE, valeurs_du_depot
+        texte = (SOURCE / "documentation.md").read_text(encoding="utf-8")
+        for repere in re.findall(r"\{\{(\w+)\}\}", texte):
+            self.assertIn(repere, valeurs_du_depot(self.RACINE), repere)
+        for figure in re.findall(r"!\[[^\]]*\]\(([^)]+\.dot)\)", texte):
+            self.assertTrue(Path(figure).stem == "imports" or (SOURCE / figure).is_file(), figure)
+
+    def test_remarques_du_23_novembre(self):
+        """Remarques annotées sur l'ancien PDF : « bash et non sh » retiré du tableau des dépendances système,
+        sources/ envoyé par kioske_update."""
+        from outils.documentation_pdf import SOURCE
+        texte = (SOURCE / "documentation.md").read_text(encoding="utf-8")
+        self.assertNotIn("bash et non sh", texte)
+        ligne = next(l for l in texte.splitlines() if l.startswith("| `sources/` |"))
+        self.assertEqual(ligne.split("|")[3].strip(), "Oui")
+
 
 if __name__ == "__main__":
     unittest.main()
 
 
 class MenuEtHorsLigne(unittest.TestCase):
-    """Menu à /menu/ (ancienne /ressources/ redirigée), page hors ligne et raccourcis de l'app installée."""
+    """Menu à /menu/, page hors ligne et raccourcis de l'app installée."""
 
     RACINE = Path(__file__).resolve().parent.parent
     CONFS = ["deploy/kioske-nginx.conf", "deploy/deployer_nginx.sh"]   # à modifier ensemble
 
-    def test_nginx_menu_et_redirection(self):
+    def test_nginx_menu(self):
         for nom in self.CONFS:
             conf = (self.RACINE / nom).read_text(encoding="utf-8")
             self.assertIn("location ~ ^/menu(/[a-z0-9-]+)?", conf, nom)
-            self.assertIn("return 301 /menu$1$is_args$args;", conf, nom)
+            self.assertNotIn("/ressources", conf, nom)
             self.assertIn("hors-ligne\\.html", conf, nom)
 
     def test_page_hors_ligne_sans_script_ni_ressource_externe(self):
@@ -501,7 +949,7 @@ class MenuEtHorsLigne(unittest.TestCase):
         import json
         manifeste = json.loads((self.RACINE / "static" / "manifest.json").read_text(encoding="utf-8"))
         adresses = [r["url"] for r in manifeste.get("shortcuts", [])]
-        self.assertEqual(adresses, ["/?recherche", "/menu/favoris/", "/?flux=personnaliser", "/menu/"])
+        self.assertEqual(adresses, ["/site/?recherche", "/menu/favoris/", "/site/?flux=personnaliser", "/menu/"])
         for r in manifeste["shortcuts"]:
             self.assertTrue(r["name"] and r["icons"][0]["src"].startswith("/"))
 
@@ -560,57 +1008,25 @@ class CartesDePartage(unittest.TestCase):
     def test_version_dans_le_nom(self):
         self.assertTrue(self.p.nom_preview("https://a.org/x").endswith(f"-v{self.p.VERSION_PREVIEW}.jpg"))
 
-    def test_carte_en_jpeg_et_ancienne_png_retiree(self):
-        # v4 : la carte est un JPEG ; l'ancienne carte PNG (v3) est servie en attendant, puis retirée
-        dossier = self.p.BUILD / self.p.DOSSIER_PREVIEWS
+    def test_carte_en_jpeg(self):
+        # v4 : la carte est un JPEG ; sans téléchargement, une carte absente n'est pas remplacée par une ancienne
         lien = "https://a.org/jpeg"
-        ancienne = dossier / f"{self.p.chemin_preview(lien)}-v3.png"
-        ancienne.write_bytes(b"ancienne")
-        self.assertEqual(self.p.preview_local(lien, None, "T", "01/01/2026 · S", telecharger=False),
-                         f"{self.p.DOSSIER_PREVIEWS}/{ancienne.name}")
+        self.assertEqual(self.p.preview_local(lien, None, "T", "01/01/2026 · S", telecharger=False), "")
         chemin = self.p.preview_local(lien, None, "T", "01/01/2026 · S", telecharger=True)
         self.assertTrue(chemin.endswith(".jpg"))
         self.assertEqual((self.p.BUILD / chemin).read_bytes()[:3], b"\xff\xd8\xff", "en-tête JPEG")
-        self.assertFalse(ancienne.exists(), "ancienne carte PNG retirée")
 
-    def test_anciennes_cartes_refaites_par_lots(self):
+    def test_pas_d_ancienne_carte_servie(self):
+        # les cartes des versions précédentes ne sont plus lues : une carte absente de la version actuelle est refaite
         from datetime import datetime, timezone
         dossier = self.p.BUILD / self.p.DOSSIER_PREVIEWS
-        articles = [{"link": f"https://a.org/{i}", "title": f"Titre {i}", "source": "Source",
-                     "date": datetime(2026, 11, 10 + i, tzinfo=timezone.utc)} for i in range(3)]
-        for a in articles:   # cartes de l'ancienne version (sans suffixe)
-            (dossier / f"{self.p.chemin_preview(a['link'])}.png").write_bytes(b"ancienne")
-        resultat = self.p.generer_previews(articles, {}, telecharger=True, refaites_max=1)
-        recent = articles[2]["link"]   # la plus récente est refaite d'abord
-        self.assertEqual(resultat[recent], f"{self.p.DOSSIER_PREVIEWS}/{self.p.nom_preview(recent)}")
-        self.assertFalse((dossier / f"{self.p.chemin_preview(recent)}.png").exists(), "ancienne carte retirée")
-        for a in articles[:2]:   # au-delà de la limite : l'ancienne carte reste servie
-            self.assertEqual(resultat[a["link"]], f"{self.p.DOSSIER_PREVIEWS}/{self.p.chemin_preview(a['link'])}.png")
-        nouveau = {"link": "https://a.org/neuf", "title": "Neuf", "source": "S", "date": None}
-        resultat = self.p.generer_previews([nouveau], {}, telecharger=True, refaites_max=0)
-        self.assertIn("-v", resultat["https://a.org/neuf"], "une carte neuve n'est pas limitée")
-
-    def test_build_simple_ne_refait_rien(self):
-        from datetime import datetime, timezone
-        dossier = self.p.BUILD / self.p.DOSSIER_PREVIEWS
-        a = {"link": "https://a.org/s", "title": "T", "source": "S", "date": datetime(2026, 11, 1, tzinfo=timezone.utc)}
-        (dossier / f"{self.p.chemin_preview(a['link'])}.png").write_bytes(b"ancienne")
-        resultat = self.p.generer_previews([a], {}, telecharger=True, refaites_max=0)
-        self.assertTrue(resultat[a["link"]].endswith(f"{self.p.chemin_preview(a['link'])}.png"))
-        self.assertFalse((dossier / self.p.nom_preview(a["link"])).exists())
-
-    def test_duree_bornee(self):
-        from datetime import datetime, timezone
-        dossier = self.p.BUILD / self.p.DOSSIER_PREVIEWS
-        a = {"link": "https://a.org/d", "title": "T", "source": "S", "date": datetime(2026, 11, 1, tzinfo=timezone.utc)}
-        (dossier / f"{self.p.chemin_preview(a['link'])}.png").write_bytes(b"ancienne")
-        self.p.generer_previews([a], {}, telecharger=True, duree_max=0)
-        self.assertFalse((dossier / self.p.nom_preview(a["link"])).exists())
-
-    def test_build_simple_passe_la_consigne(self):
-        source = (Path(__file__).resolve().parent.parent / "kioske" / "construction.py").read_text(encoding="utf-8")
-        self.assertIn("ecrire_pages_articles(items, previews, simple=args.simple)", source)
-        self.assertIn("refaites_max=0 if simple else REFAITES_PAR_BUILD", source)
+        a = {"link": "https://a.org/ancienne", "title": "T", "source": "S", "date": datetime(2026, 11, 1, tzinfo=timezone.utc)}
+        ancienne = dossier / f"{self.p.chemin_preview(a['link'])}.png"
+        ancienne.write_bytes(b"ancienne")
+        resultat = self.p.generer_previews([a], {}, telecharger=True)
+        self.assertEqual(resultat[a["link"]], f"{self.p.DOSSIER_PREVIEWS}/{self.p.nom_preview(a['link'])}")
+        self.assertTrue(ancienne.exists(), "l'ancien fichier n'est plus touché par le build")
+        ancienne.unlink()
 
     def test_carte_prend_l_image_de_l_apercu(self):
         source = (Path(__file__).resolve().parent.parent / "kioske" / "construction.py").read_text(encoding="utf-8")
@@ -678,8 +1094,8 @@ class PlusLus(unittest.TestCase):
                 "date": datetime(2026, 11, 1, tzinfo=timezone.utc)}
         html = render_galerie_plus_lus([(item, 3)], {}, 7)
         self.assertIn('class="galerie-plus-lus"', html)
-        self.assertIn(">Les + vus de la semaine</h2>", html)
-        self.assertIn('aria-label="Les plus vus de la semaine"', html)
+        self.assertIn(">Les plus vus des 7 derniers jours</h2>", html)
+        self.assertIn('aria-label="Les plus vus des 7 derniers jours"', html)
         self.assertIn("Un &lt;titre&gt;", html)
         self.assertIn("galerie-carte-sans-image", html)
         self.assertEqual(render_galerie_plus_lus([], {}, 7), "")
@@ -707,6 +1123,7 @@ class PlusLus(unittest.TestCase):
                 "date": datetime(2026, 11, 1, tzinfo=timezone.utc)}
         html = render_galerie([item], {})
         self.assertIn('<h2 class="galerie-titre">Les derniers articles</h2>', html)
+        self.assertIn('data-liste="principale"', html)
         self.assertLess(html.index('class="galerie-derniers"'), html.index("galerie-titre"))   # masqué avec elle
 
 
@@ -783,6 +1200,67 @@ class EspacesDuMarkdown(unittest.TestCase):
         self.assertIn("<li>sous</li>", html)
         self.assertIn("x\n\n\ny", html)        # le bloc de code garde ses lignes vides telles quelles
         self.assertNotIn("menu-espace", html)
+
+
+class FluxDuMenu(unittest.TestCase):
+    """Flux RSS du Menu (build/rss-menu.xml) : documents datés par l'en-tête « date », les plus récents d'abord."""
+
+    def test_date_de_l_en_tete(self):
+        from kioske.menu import _date_de_menu
+        self.assertEqual(_date_de_menu("21/11/2026").date().isoformat(), "2026-11-21")
+        self.assertEqual(_date_de_menu("2026-11-20").date().isoformat(), "2026-11-20")
+        self.assertIsNone(_date_de_menu(""))
+        self.assertIsNone(_date_de_menu("31/02/2026"))
+        self.assertIsNone(_date_de_menu("bientôt"))
+
+    def test_flux_ne_garde_que_les_documents_dates(self):
+        from kioske.menu import _date_de_menu, flux_du_menu
+        arbre = [{"entrees": [
+            {"titre": "Daté", "chemin": "fonctionnement", "description": "d", "date": _date_de_menu("20/11/2026")},
+            {"titre": "Sans date", "chemin": "discord", "description": "", "date": None},
+        ], "sous": [{"entrees": [{"titre": "Sous", "chemin": "edito/sous", "description": "", "date": _date_de_menu("01/11/2026")}]}]}]
+        items = flux_du_menu(arbre)
+        self.assertEqual([i["title"] for i in items], ["Daté", "Sous"])
+        self.assertTrue(items[0]["link"].endswith("/menu/fonctionnement/"))
+
+    def test_changelog_un_point_par_entree_datee(self):
+        import tempfile
+        from kioske.menu import flux_des_mises_a_jour
+        with tempfile.TemporaryDirectory() as tmp:
+            fichier = Path(tmp) / "maj.md"
+            fichier.write_text("## 20/11/2026 :\n\n### Soir\n- **Nouveau** [lien](https://ex.org) ici\n- Deuxième point\n\n## Sans date\n- Ignoré\n", encoding="utf-8")
+            items = flux_des_mises_a_jour(fichier)
+        self.assertEqual([i["summary"] for i in items], ["Nouveau lien ici", "Deuxième point"])
+        self.assertEqual(items[0]["date"].date().isoformat(), "2026-11-20")
+        self.assertNotEqual(items[0]["guid"], items[1]["guid"])
+        self.assertTrue(items[0]["link"].endswith("/mise-a-jours/#20112026"))   # ancre du titre de la section
+
+    def test_changelog_guid_stable_quand_on_ajoute_en_haut(self):
+        import tempfile
+        from kioske.menu import flux_des_mises_a_jour
+        with tempfile.TemporaryDirectory() as tmp:
+            fichier = Path(tmp) / "maj.md"
+            fichier.write_text("## 20/11/2026\n- Ancien point\n- Ancien point\n", encoding="utf-8")
+            avant = {i["summary"] + str(n): i["guid"] for n, i in enumerate(flux_des_mises_a_jour(fichier))}
+            fichier.write_text("## 21/11/2026\n- Nouveau\n\n## 20/11/2026\n- Ancien point\n- Ancien point\n", encoding="utf-8")
+            apres = flux_des_mises_a_jour(fichier)
+        self.assertEqual([i["guid"] for i in apres[1:]], list(avant.values()))
+        self.assertEqual(len(set(avant.values())), 2)   # deux points identiques : deux identifiants
+
+    def test_changelog_date_impossible_ne_casse_pas_le_build(self):
+        import tempfile
+        from kioske.menu import flux_des_mises_a_jour
+        with tempfile.TemporaryDirectory() as tmp:
+            fichier = Path(tmp) / "maj.md"
+            fichier.write_text("## 31/11/2026\n- Ignoré\n\n## 20/11/2026\n- Gardé\n", encoding="utf-8")
+            items = flux_des_mises_a_jour(fichier)
+        self.assertEqual([i["summary"] for i in items], ["Gardé"])
+
+    def test_nginx_laisse_passer_le_flux(self):
+        for nom in ("deployer_nginx.sh", "kioske-nginx.conf"):
+            conf = (Path(__file__).resolve().parent.parent / "deploy" / nom).read_text(encoding="utf-8")
+            self.assertIn("rss-menu\\.xml", conf, nom)
+            self.assertIn("rss-mises-a-jour\\.xml", conf, nom)
 
 
 class FonctionsDuMarkdown(unittest.TestCase):
@@ -1006,3 +1484,19 @@ class SourcesFrancaises(unittest.TestCase):
         with unittest.mock.patch.object(rendu, "SOURCES_FRANCAISES", frozenset({"POLITIS"})), \
              unittest.mock.patch.object(rendu, "PRIORITE_FRANCAIS_HEURES", 0):
             self.assertEqual(_ordre_avec_priorite(items), [0, 2, 1, 3])   # sans avance : tri par date seul
+
+
+class GaleriesDeLaSemaine(unittest.TestCase):
+    """La grande galerie parcourt la semaine : premières cartes dans la page, liste complète retenue."""
+
+    def test_liste_complete_et_premieres_cartes(self):
+        from datetime import datetime, timedelta, timezone
+        from kioske.rendu import render_galerie
+        maintenant = datetime.now(timezone.utc)
+        items = [{"link": f"https://a.org/{i}", "title": f"T{i}", "image": f"https://a.org/{i}.jpg", "source": f"S{i}",
+                  "date": maintenant - timedelta(days=i % 9)} for i in range(30)]
+        html = render_galerie(items, {})
+        dans_la_semaine = sum(1 for i in range(30) if i % 9 <= 6)   # 7 jours pile : juste au-delà
+        self.assertEqual(len(rendu._listes_galeries["principale"]), dans_la_semaine)
+        self.assertEqual(html.count('class="galerie-carte-wrapper"'), CARTES_DANS_LA_PAGE)
+        self.assertNotIn("data-visibles", html)

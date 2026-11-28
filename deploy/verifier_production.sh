@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Vérifie le site en ligne, en lecture seule (aucune connexion au serveur, aucune modification) :
-# HTTPS et redirection, redirection des anciens flux RSS, icône, version du service worker.
+# HTTPS et redirection, absence des anciens flux RSS (404), icône, version du service worker.
 # Lancer depuis le PC après une mise en ligne :  bash deploy/verifier_production.sh
 # Code de sortie : 0 si tout est bon, 1 sinon.
 set -u
@@ -33,9 +33,8 @@ echo "== Flux RSS"
 s=$(statut "https://$DOMAINE/rss.xml")
 [[ "$s" == "200" ]] && bon "rss.xml répond 200" || mauvais "rss.xml répond « ${s:-rien} »"
 s=$(statut "https://$DOMAINE/rss/general.xml")
-loc=$(entetes "https://$DOMAINE/rss/general.xml" | awk -F': ' 'tolower($1)=="location" {print $2}' | tr -d '\r')
-[[ "$s" == "301" && "$loc" == "https://$DOMAINE/rss.xml" ]] && bon "ancien flux /rss/general.xml : 301 vers rss.xml" \
-    || mauvais "ancien flux /rss/general.xml : $s, location « ${loc:-aucune} »"
+[[ "$s" == "404" ]] && bon "ancien flux /rss/general.xml : 404 (redirection retirée)" \
+    || mauvais "ancien flux /rss/general.xml : « ${s:-rien} » (attendu : 404)"
 
 echo "== Icône"
 if [[ -f "$STATIC/icon-512.png" ]]; then

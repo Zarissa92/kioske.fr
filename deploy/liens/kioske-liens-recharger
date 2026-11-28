@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# kioske-liens-recharger : installé dans /usr/local/sbin, lancé en root par kioske-liens-recharger.service
+# (déclenché par kioske-liens-recharger.path quand le service des liens dépose « demande »).
+# Aucun argument, aucune entrée venue du réseau.
+#
+# La table est incluse dans la configuration que nginx lit en root : avant tout rechargement, chaque ligne doit avoir
+# une forme permise (en-tête du bloc, lien daté ou non, commentaire, fermeture). Une ligne de plus ⇒ refus. Le service
+# des liens ne peut donc pas faire entrer une directive nginx, même s'il était compromis.
+# Le service écrit sa copie de travail ($ETAT/liens.map) ; ce script la vérifie, la met en place dans /etc/nginx
+# d'un seul coup (mv), teste nginx et recharge. Si nginx refuse, l'ancienne table revient et la copie de travail est
+# remise au contenu accepté. Si la table en place est refusée, on remet la sauvegarde (vérifiée elle aussi).
+# Tout est journalisé (journalctl -t kioske-liens).
+set -euo pipefail
+
+TABLE=/etc/nginx/kioske-liens.map
+ETAT=/var/lib/kioske-liens
+DEMANDE="$ETAT/demande"
+SAUVEGARDE="$ETAT/liens.map.bak"
+VERROU="$ETAT/verrou"
+TRAVAIL="$ETAT/liens.map"          # copie de travail écrite par le service des liens
+COMPTE=kioske-liens                # compte du service (deploy/liens/deployer_liens.sh)
+
+# Seules les formes ci-dessous sont acceptées (expressions étendues) : commentaire ou ligne vide, en-tête du bloc,
+# valeur par défaut, lien (/l/<code> entre guillemets, adresse https, date facultative), fermeture du bloc.
+MOTIF_AUTORISE='^[[:space:]]*(#.*)?$|^map \$uri \$kioske_lien \{$|^[[:space:]]*default ""[[:space:]]*;$|^\}$|^[[:space:]]*/l/[a-z0-9-]{1,32} "https://[A-Za-z0-9._/#=-]+";([[:space:]]*# [0-9]{4}-[0-9]{2}-[0-9]{2})?[[:space:]]*$'
+
+# Vrai si le fichier a la forme permise : seulement des lignes autorisées, un seul bloc map
+valide() {
+    local fichier="$1" hors debuts fins
+    [[ -f "$fichier" ]] || return 1
+    hors="$(grep -Ev -e "$MOTIF_AUTORISE" "$fichier" | wc -l)"
+    [[ "$hors" -eq 0 ]] || return 1
+    debuts="$(grep -c '^map \$uri \$kioske_lien {$' "$fichier" || true)"
+    fins="$(grep -c '^}$' "$fichier" || true)"
+    [[ "$debuts" -eq 1 && "$fins" -eq 1 ]]
+}
+
+# Remet la copie de travail du service au contenu de la table en place (après un refus), pour que la création
+# suivante reparte d'une table acceptée et non de la ligne refusée.
+# mktemp (création exclusive) puis mv : rien n'est écrit à travers un lien que le service aurait posé.
+remettre_copie() {
+    local tmp
+    tmp="$(mktemp "$ETAT/liens.map.XXXXXX")" || return 1
+    cat "$TABLE" > "$tmp" && chown "$COMPTE:$COMPTE" "$tmp" && chmod 640 "$tmp" && mv -f "$tmp" "$TRAVAIL"
+}
+
+# Même verrou que le service des liens : aucune écriture ne se croise avec le test
+exec 9>"$VERROU"
+flock 9
+
+rm -f "$DEMANDE"
+
+# 1. Copie de travail du service : vérifiée, puis mise en place d'un seul coup (mv dans le même dossier).
+#    nginx ne lit jamais une table à moitié écrite, même si un rechargement vient d'ailleurs (logrotate…).
+if [[ -L "$TRAVAIL" ]]; then
+    logger -t kioske-liens -p user.err "copie de travail refusée : c'est un lien symbolique"
+    rm -f "$TRAVAIL"
+    exit 1
+fi
+if [[ -f "$TRAVAIL" ]]; then
+    if ! valide "$TRAVAIL"; then
+        logger -t kioske-liens -p user.err "copie de travail refusée : une ligne n'a pas la forme permise"
+        remettre_copie || true
+        exit 1
+    fi
+    if ! cmp -s "$TRAVAIL" "$TABLE"; then
+        install -m 640 -o root -g "$COMPTE" "$TRAVAIL" "$TABLE.nouveau"
+        cp -p "$TABLE" "$TABLE.avant"
+        mv -f "$TABLE.nouveau" "$TABLE"
+        if sortie="$(nginx -t 2>&1)"; then
+            rm -f "$TABLE.avant"
+            systemctl reload nginx
+            logger -t kioske-liens "table mise en place et rechargée"
+            exit 0
+        fi
+        mv -f "$TABLE.avant" "$TABLE"
+        logger -t kioske-liens -p user.err "nginx refuse la nouvelle table, ancienne remise : $sortie"
+        remettre_copie || true
+        exit 1
+    fi
+fi
+
+# 2. Pas de copie de travail (ou identique) : test et rechargement de la table en place, comme avant.
+sortie=""
+if valide "$TABLE" && sortie="$(nginx -t 2>&1)"; then
+    systemctl reload nginx
+    logger -t kioske-liens "table rechargée"
+    exit 0
+fi
+
+if ! valide "$TABLE"; then
+    logger -t kioske-liens -p user.err "table refusée : une ligne n'a pas la forme permise"
+else
+    logger -t kioske-liens -p user.err "nginx refuse la table : $sortie"
+fi
+
+if valide "$SAUVEGARDE"; then
+    cp -p "$SAUVEGARDE" "$TABLE"
+    if valide "$TABLE" && nginx -t >/dev/null 2>&1; then
+        systemctl reload nginx
+        logger -t kioske-liens -p user.err "sauvegarde remise en place, nginx rechargé"
+    else
+        logger -t kioske-liens -p user.err "la sauvegarde n'est pas utilisable : intervention manuelle"
+    fi
+else
+    logger -t kioske-liens -p user.err "pas de sauvegarde valide : intervention manuelle"
+fi
+exit 1

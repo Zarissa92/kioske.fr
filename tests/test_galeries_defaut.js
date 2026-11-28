@@ -6,19 +6,19 @@ const inverse = (html) => html.replace(/"galeries": \{[^}]*\}/, '"galeries": {"p
 
 (async () => {
   const t = suite('Galeries par défaut (kioske.cfg)');
-  let r = charger('index.html', '/');
+  let r = charger('site/index.html', '/site/');
   await attendre(100);
   const racine = r.d.documentElement.dataset;
   t.verif('valeurs du dépôt : « Les plus lus » et « Les derniers articles »', racine.galeriePlusLus === 'oui' && racine.grandeGalerie === 'oui' && racine.galeriesBlocs === 'non');
   r.w.close();
 
-  r = charger('index.html', '/', { html: inverse });
+  r = charger('site/index.html', '/site/', { html: inverse });
   await attendre(100);
   const inv = r.d.documentElement.dataset;
   t.verif('valeurs changées dans la page : appliquées', inv.galeriePlusLus === 'non' && inv.grandeGalerie === 'non' && inv.galeriesBlocs === 'oui');
   r.w.close();
 
-  r = charger('index.html', '/', { html: inverse, avant: (w) => w.localStorage.setItem('kioske-grande-galerie', '1') });
+  r = charger('site/index.html', '/site/', { html: inverse, avant: (w) => w.localStorage.setItem('kioske-grande-galerie', '1') });
   await attendre(100);
   t.verif('le choix du visiteur l\'emporte', r.d.documentElement.dataset.grandeGalerie === 'oui');
   t.verif('aucune erreur JavaScript', r.erreurs.length === 0, r.erreurs.join(' | '));

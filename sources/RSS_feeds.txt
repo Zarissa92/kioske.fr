@@ -18,6 +18,7 @@
 "https://www.mediapart.fr/journal/podcasts/rss"
 "https://feeds.audiomeans.fr/feed/d9cd7538-7491-4873-b0c4-90ccba60ccf6.xml"  #lescouillessurlatbale
 "https://www.infolibertaire.net/feed/podcasts/"
+"https://rfpp.net/spip.php?page=backend"
 
 [Vidéo et radio: PeerTube]
 "https://peertube.stream/feeds/videos.xml?videoChannelId=19755" #journal des briques gwen
@@ -37,6 +38,7 @@
 "https://reflets.info/feeds/public"
 "https://disclose.ngo/feed/"
 "https://frustrationmagazine.fr/feed"
+"https://investigaction.net/feed/"
 
 [Médias Libre: General]
 "https://www.monde-diplomatique.fr/rss/"
@@ -59,6 +61,8 @@
 "https://www.revolutionpermanente.fr/spip.php?page=backend&id_mot=151"
 "https://fr.anarchistlibraries.net/opds/new"
 "https://editionslibertalia.com/spip.php?page=backend"
+"https://cerveauxnondisponibles.net/feed/"
+"https://www.lechni.info/feed/"
 [Panneau: International]
 [International: Presse]
 "https://theintercept.com/feeds/"
@@ -75,6 +79,7 @@
 "https://framablog.org/feed/"
 "https://canard.tube/feeds/videos.xml?videoChannelId=2" #CanardRefractaire
 "https://peertube.stream/feeds/videos.xml?videoChannelId=30287" #GwenTech
+"https://www.librealire.org/spip.php?page=backend"
 
 [Technologie: Généraliste]
 "https://next.ink/feed/"
@@ -91,6 +96,8 @@
 "https://revueladeferlante.fr/feed/"
 "https://www.inter-lgbt.org/feed/"
 "https://similiqueer.com/feed/"
+"https://www.actupparis.org/feed/"
+"https://transat-asso.fr/feed/"
 [LGBT: EN]
 "https://thepinktimes.com/rss.xml"
 "https://www.thepinknews.com/feed/"

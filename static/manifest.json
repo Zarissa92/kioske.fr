@@ -4,7 +4,8 @@
   "dir": "ltr",
   "short_name": "KiosKe",
   "description": "Veille automatique des médias indépendants, des luttes et des voix LGBTQIA+.",
-  "start_url": "/",
+  "id": "/",
+  "start_url": "/site/",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#000000",
@@ -67,7 +68,7 @@
       "name": "Rechercher",
       "short_name": "Recherche",
       "description": "Chercher dans les articles de la veille",
-      "url": "/?recherche",
+      "url": "/site/?recherche",
       "icons": [
         {
           "src": "/icon-96.png",
@@ -93,7 +94,7 @@
       "name": "Personnaliser mon flux",
       "short_name": "Mon flux",
       "description": "Choisir les sources affichées",
-      "url": "/?flux=personnaliser",
+      "url": "/site/?flux=personnaliser",
       "icons": [
         {
           "src": "/icon-96.png",

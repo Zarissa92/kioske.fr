@@ -60,11 +60,11 @@ index.avant_*.html
 *.env
 
 # Éditeurs et notes personnelles
+# Obsidian : tout dossier .obsidian (fichiers et dossiers), à n'importe quelle profondeur
+.obsidian/
 CLAUDE.md
-menu/Mastodon.md
 menu/.obsidian/
 menu/.obsidian/app.json
 menu/.obsidian/appearance.json
 menu/.obsidian/core-plugins.json
 menu/.obsidian/workspace.json
-menu/Fonctionnement.md

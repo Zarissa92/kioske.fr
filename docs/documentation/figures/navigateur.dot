@@ -1,0 +1,19 @@
+// Figure : une visite dans le navigateur (chapitre Navigateur)
+digraph navigateur {
+  graph [rankdir=TB, fontname="Inter", fontsize=11, nodesep=0.3, ranksep=0.32];
+  node [shape=box, style="rounded,filled", fillcolor="#f3f0f7", color="#5b4b73", fontname="Inter", fontsize=9.5];
+  edge [color="#7a6a92", fontname="Inter", fontsize=9, arrowsize=0.7];
+  entree [group=principal, label="Page d'entrée (/) puis KiosKe (/site/)", fillcolor="#e3eefc"];
+  theme [group=principal, label="theme.js : thème et mode sobre\n(réglages dans localStorage)"];
+  bundle [group=principal, label="Bundle JS (defer), une seule fois\nkioske.<empreinte>.js"];
+  top [group=principal, label="top-jour.json : top du jour et types\n(bouton « Récupérer », couleurs)"];
+  geste [group=principal, label="Premier geste sur une galerie\nou panneau ouvert ?", shape=diamond, fillcolor="#fff8e1"];
+  donnees [label="Chargement de donnees-accueil.json\n(la semaine d'articles, à la demande)"];
+  favori [group=principal, label="♡ ou « Récupérer » ?", shape=diamond, fillcolor="#fff8e1"];
+  local [label="Écrit dans localStorage\n(kioske_favoris, étiquettes, kioske_mythiques)\njamais envoyé au site"];
+  partage [group=principal, label="Partager : lien #liste=… ;\n« Créer le lien » envoie la liste à /api/lien\n(adresse courte /l/<code>, 30 jours)"];
+  fin [group=principal, label="Seuls quittent le navigateur : les chargements de pages,\nde données et d'images, et une liste partagée par lien court", fillcolor="#e3eefc"];
+  entree -> theme -> bundle -> top -> geste;
+  geste -> donnees [label="oui"]; geste -> favori [label="non"]; donnees -> favori;
+  favori -> local [label="oui"]; favori -> partage [label="non"]; local -> partage; partage -> fin;
+}

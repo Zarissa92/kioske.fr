@@ -5,6 +5,7 @@
 #   serveur    venv et timer de publication (installer_serveur.sh)
 #   veille     construit le site dans build/ (page, flux, images), puis le publie dans la racine web
 #   nginx      configure le site : HTTP, puis HTTPS si le certificat existe (deployer_nginx.sh)
+#   liens      service des liens courts /l/<code> : compte, unités systemd, table (deploy/liens/deployer_liens.sh)
 #   fail2ban   page « Tu es banni », filtres et jails du site ; la jail sans_pitie (ancien serveur) n'est pas requise
 #   statut     contrôle final (verifier_serveur.sh), sans bloquer le déploiement
 #
@@ -14,10 +15,11 @@
 #   deploy/kioske.sh --sans-certificat        # tout, HTTP seulement (nginx)
 #   deploy/kioske.sh --certificat-ok          # tout, nginx seul (config mise à jour, pas de certificats)
 #   deploy/kioske.sh veille nginx             # seulement ces étapes, dans l'ordre donné
+#   deploy/kioske.sh liens                    # seulement le service des liens courts
 #   deploy/kioske.sh --simulation             # affiche ce qui serait fait, sans rien lancer
 #   deploy/kioske.sh aide
 #
-# Étapes : serveur, veille, nginx, fail2ban, statut.
+# Étapes : serveur, veille, nginx, liens, fail2ban, statut.
 # À lancer sur le serveur, en utilisateur normal (<utilisateur>) : les étapes qui en ont besoin demandent sudo.
 # Jamais le Python système : le venv du projet (venv/ sur le serveur, venv_blog/ sur le PC) est utilisé.
 # Domaine et racine web : lus dans kioske.cfg.
@@ -42,7 +44,7 @@ SANS_CERT=0
 NGINX_SIMPLE=0
 SIMULATION=0
 ETAPES=()
-ETAPES_TOUT=(serveur veille nginx fail2ban statut)
+ETAPES_TOUT=(serveur veille nginx liens fail2ban statut)
 
 info()   { printf '\033[1;34m[info]\033[0m %s\n' "$*"; }
 ok()     { printf '\033[1;32m[ok]\033[0m %s\n' "$*"; }
@@ -99,6 +101,11 @@ etape_nginx() {
         fi
         lancer bash "$DOSSIER/deploy/deployer_nginx.sh" "${args[@]}"
     fi
+}
+
+etape_liens() {
+    info "liens : service des liens courts (/l/<code>), compte système et unités systemd"
+    lancer bash "$DOSSIER/deploy/liens/deployer_liens.sh"
 }
 
 etape_fail2ban() {
@@ -178,7 +185,7 @@ while (( $# > 0 )); do
         --sans-certificat) SANS_CERT=1; shift ;;
         --certificat-ok) NGINX_SIMPLE=1; shift ;;
         --simulation) SIMULATION=1; shift ;;
-        serveur|veille|nginx|fail2ban|statut) ETAPES+=("$1"); shift ;;
+        serveur|veille|nginx|liens|fail2ban|statut) ETAPES+=("$1"); shift ;;
         *) erreur "Option ou étape inconnue : $1 (voir deploy/kioske.sh aide)" ;;
     esac
 done

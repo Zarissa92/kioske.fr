@@ -26,9 +26,9 @@ VERROU = DATA / "build.lock"
 
 # Site généré : tout ce qui est publié, et rien d'autre
 BUILD = ROOT / "build"
-NOM_PAGE = "index.html"
+NOM_PAGE = "index.html"           # page d'entrée (racine du site)
+DOSSIER_KIOSQUE = "site"      # le KiosKe complet, derrière la page d'entrée (site/index.html)
 DOSSIER_IMAGES = "img/veille"  # relatif à build/ et à la racine web
-DOSSIER_RSS_CATEGORIES = "rss"  # un flux par catégorie : rss/<nom>.xml
 
 
 def lire_config(chemin: Path = CONFIG) -> configparser.ConfigParser:
@@ -75,6 +75,9 @@ RSS_MAX = entier("veille", "articles_flux_rss")
 TWITCH_SCAN = entier("veille", "videos_par_chaine")
 ARTICLES_PAR_SOURCE = entier("veille", "articles_par_source")  # 0 = tous
 DELAI_ECHEC = entier("veille", "delai_nouvel_essai_heures") * 3600  # secondes
+# Flux qui répond 429 (trop de requêtes) : son site est mis en pause (kioske/flux.py, data/cache/pauses_flux.json).
+PAUSE_429_DEFAUT = entier_opt("veille", "pause_429_minutes", 60) * 60       # sans Retry-After lisible
+PAUSE_429_MAX = entier_opt("veille", "pause_429_max_heures", 24) * 3600     # borne d'un Retry-After trop long
 
 GALERIE_PANNEAU = entier_opt("site", "galerie_panneau", 1)
 
@@ -91,19 +94,13 @@ def charger_sources_francaises(chemin: Path = SOURCES_FRANCAISES_FICHIER) -> fro
 
 
 SOURCES_FRANCAISES = charger_sources_francaises()
-# Tailles des galeries de l'accueil (kioske.cfg, [site]) :
-#   grande_galerie_nombre     : cartes affichées dans « Les derniers articles »
-#   grande_galerie_candidats  : cartes préparées par le site (le navigateur en garde des sources cochées) ; >= nombre
-#   galeries_blocs_nombre     : cartes par galerie de catégorie
-#   plus_lus_nombre           : cartes de « Les + vus » (déjà plus haut, voir PLUS_LUS_NOMBRE)
-GALERIE_VISIBLES = entier_opt("site", "grande_galerie_nombre", 20)
-GALERIE_CANDIDATS = entier_opt("site", "grande_galerie_candidats", 80)
-NB_GALERIE_BLOC = entier_opt("site", "galeries_blocs_nombre", 12)
+# Galeries de l'accueil (kioske.cfg, [site]) : plus de nombre de cartes, elles parcourent la semaine entière
+# (rendu.py, JOURS_GALERIES). Reste le tirage aléatoire de la grande galerie :
+#   grande_galerie_fenetre_heures / grande_galerie_par_source (rendu.py, _ordre_galerie)
+GALERIE_FENETRE_HEURES = entier_opt("site", "grande_galerie_fenetre_heures", 6)   # tirage au hasard sur ces heures
+GALERIE_PAR_SOURCE = entier_opt("site", "grande_galerie_par_source", 3)          # plafond d'articles par source
 # Avance accordée aux articles des sources françaises dans les galeries (en heures). 0 = pas de priorité.
 PRIORITE_FRANCAIS_HEURES = entier_opt("site", "priorite_francais_heures", 6)
-if GALERIE_CANDIDATS < GALERIE_VISIBLES:
-    raise SystemExit(f"{CONFIG.name} : grande_galerie_candidats ({GALERIE_CANDIDATS}) doit être au moins "
-                     f"grande_galerie_nombre ({GALERIE_VISIBLES})")
 # Galerie « Les plus lus » (kioske/plus_lus.py) : journal d'accès de nginx, période et nombre d'articles.
 JOURNAL_PAR_DEFAUT = Path(f"/var/log/nginx/{DOMAINE}.access.log")
 
@@ -125,7 +122,8 @@ def journal_acces(valeur_cfg: str) -> Path:
 
 JOURNAL_ACCES = journal_acces(CFG.get("site", "plus_lus_journal", fallback=""))
 PLUS_LUS_JOURS = entier_opt("site", "plus_lus_jours", 7)
-PLUS_LUS_NOMBRE = entier_opt("site", "plus_lus_nombre", 10)
+PLUS_LUS_NOMBRE = entier_opt("site", "plus_lus_nombre", 10)   # articles du flux plus-lus.xml (la galerie a toute la semaine)
+TOP_JOUR_NOMBRE = entier_opt("site", "top_jour_nombre", 10)   # articles du top du jour (00h-24h, heure de Paris) : « Récupérer »
 IP_JAMAIS_COMPTEES = CFG.get("serveur", "ip_jamais_bannies", fallback="")
 # Galeries de l'accueil affichées par défaut (1) ou masquées (0), avant tout choix du visiteur dans Paramètres.
 # Écrites dans la page (kioske/themes.py), appliquées par static/theme.js.

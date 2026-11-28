@@ -1,0 +1,25 @@
+// Figure : logigramme du build (chapitre Construction du site)
+digraph build {
+  graph [rankdir=TB, fontname="Inter", fontsize=11, nodesep=0.3, ranksep=0.3];
+  node [shape=box, style="rounded,filled", fillcolor="#f3f0f7", color="#5b4b73", fontname="Inter", fontsize=9.5];
+  edge [color="#7a6a92", fontname="Inter", fontsize=9, arrowsize=0.7];
+  debut [label="Début : bin/build_site.py [options]", fillcolor="#e3eefc"];
+  verrou [label="Verrou data/build.lock\ndéjà pris ?", shape=diamond, fillcolor="#fff8e1"];
+  stop1 [label="Arrêt : un autre build tourne", fillcolor="#fde2e2"];
+  cfg [label="kioske.cfg valide ?\n(valeur, couleur, type de mythique)", shape=diamond, fillcolor="#fff8e1"];
+  stop2 [label="Arrêt avec un message clair", fillcolor="#fde2e2"];
+  e1 [label="1. Sources : sources/*.txt, menu/, panneaux"];
+  e2 [label="2. Articles : flux RSS, Twitch (sauf --no-twitch, --simple),\nhistorique.db ; un site qui répond 429 est mis en pause"];
+  e3 [label="3. Aperçus : cartes de partage (sauf --no-previews, --simple)"];
+  e4 [label="4. Images : adresses https gardées telles quelles"];
+  e5 [label="5. Catégories, galeries, « Les plus vus » (journal nginx)"];
+  e6 [label="6. Pages d'articles et de catégories"];
+  e7 [label="7. Données : articles-index.json, donnees-accueil.json,\ntop-jour.json (top du jour et types de mythiques)"];
+  e8 [label="8. Pages : entrée (/), KiosKe (/site/), Menu, Mes favoris,\néditos, flux RSS, sitemap.xml, robots.txt"];
+  e9 [label="9. static/, CSS des thèmes et des mythiques,\nbundle JS avec empreinte, service worker"];
+  fin [label="Fin : build/ complet (hors git)", fillcolor="#e3eefc"];
+  debut -> verrou;
+  verrou -> stop1 [label="oui"]; verrou -> cfg [label="non"];
+  cfg -> stop2 [label="non"]; cfg -> e1 [label="oui"];
+  e1 -> e2 -> e3 -> e4 -> e5 -> e6 -> e7 -> e8 -> e9 -> fin;
+}

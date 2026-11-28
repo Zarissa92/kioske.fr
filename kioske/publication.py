@@ -15,18 +15,29 @@ import argparse
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import BUILD, DOSSIER_IMAGES, DOSSIER_RSS_CATEGORIES, NOM_PAGE, RACINE_WEB
+from .config import BUILD, DOSSIER_IMAGES, DOSSIER_KIOSQUE, NOM_PAGE, RACINE_WEB
 from .construction import analyser_arguments, construire, copier_si_change
 from .javascript import NOM_BUNDLE
 from .verrou import verrou
 
 # Sans ces fichiers, rien n'est publié.
-OBLIGATOIRES = [NOM_PAGE, "donnees-accueil.json", "favicon.svg", "preview.png", "apple-touch-icon.png", "rss.xml", "fonts/russo-one.woff2", "fonts/inter.woff2",
+OBLIGATOIRES = [NOM_PAGE, f"{DOSSIER_KIOSQUE}/{NOM_PAGE}", "donnees-accueil.json", "favicon.svg", "preview.png", "apple-touch-icon.png", "rss.xml", "fonts/russo-one.woff2", "fonts/inter.woff2",
                "menu/index.html", "code-de-conduite.html",
                f"js/{NOM_BUNDLE}"]   # sans bundle, les pages n'ont aucun JavaScript (plus de script en ligne)
 # Dossiers entièrement générés : un fichier qui n'est plus dans build/ est retiré de la racine web.
-# js/ : les anciens bundles (kioske.<empreinte>.js) sont retirés à chaque publication.
-DOSSIERS_PURGES = [DOSSIER_IMAGES, DOSSIER_RSS_CATEGORIES, "js"]
+# js/ : les anciens bundles (kioske.<empreinte>.js) sont retirés, sauf les BUNDLES_GARDES plus récents (voir plus bas).
+DOSSIERS_PURGES = [DOSSIER_IMAGES, "js"]
+# Anciens bundles gardés dans la racine web après un changement de JavaScript : une page HTML encore en cache chez
+# un visiteur, un robot ou un relais au moment de la mise en ligne appelle l'ancien bundle. Sans lui, elle reste
+# sans JavaScript (404). Le bundle ne change qu'avec le JavaScript (pas à chaque build du timer) : deux suffisent.
+BUNDLES_GARDES = 2
+
+
+def anciens_a_retirer(dossier: Path, attendus: set[str], gardes: int = 0) -> list[Path]:
+    """Fichiers de dossier absents de build/. Les « gardes » plus récents (date de modification) restent servis."""
+    anciens = sorted((f for f in dossier.glob("*") if f.is_file() and f.name not in attendus),
+                     key=lambda f: f.stat().st_mtime, reverse=True)
+    return anciens[gardes:]
 
 
 def publier(public: Path) -> None:
@@ -46,10 +57,9 @@ def publier(public: Path) -> None:
     retires = 0
     for dossier in DOSSIERS_PURGES:
         attendus = {f.name for f in (BUILD / dossier).glob("*")}
-        for ancien in (public / dossier).glob("*"):
-            if ancien.is_file() and ancien.name not in attendus:
-                ancien.unlink()
-                retires += 1
+        for ancien in anciens_a_retirer(public / dossier, attendus, BUNDLES_GARDES if dossier == "js" else 0):
+            ancien.unlink()
+            retires += 1
     print(f"OK : site publié dans {public} ({copies} fichier(s) copié(s), "
           f"{len(fichiers) - copies} déjà à jour, {retires} retiré(s))", flush=True)
 

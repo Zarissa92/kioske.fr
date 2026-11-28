@@ -7,7 +7,7 @@ function adresseImage(image) {
   return /^\/https?:\/\//.test(image || '') ? image.slice(1) : (image || '');
 }
 
-function creerCarte({ adresse, image, source, meta, titre, extrait, favori = false }) {
+function creerCarte({ adresse, image, source, meta, titre, extrait, favori = false, doree = false }) {
   image = adresseImage(image);
   const span = (classe, texte) => {
     const s = document.createElement('span');
@@ -21,7 +21,7 @@ function creerCarte({ adresse, image, source, meta, titre, extrait, favori = fal
   };
   const carte = document.createElement('a');
   carte.href = adresse;
-  carte.className = favori ? 'carte carte-favori' : 'carte';
+  carte.className = favori ? (doree ? 'carte carte-favori carte-mythique' : 'carte carte-favori') : 'carte';   // carte-mythique : favori récupéré (mythiques.js)
   const cadre = span('carte-image');
   cadre.setAttribute('aria-hidden', 'true');
   if (image) {

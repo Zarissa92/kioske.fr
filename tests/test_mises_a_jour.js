@@ -17,7 +17,7 @@ class FauxNotification {
   const envoyees = [];
 
   function chargerAvec(points, stockage) {
-    return charger('index.html', '/', {
+    return charger('site/index.html', '/site/', {
       avant: (f) => {
         if (stockage) for (const [k, v] of Object.entries(stockage)) f.localStorage.setItem(k, v);
         f.localStorage.setItem('kioske_notif_site', '1');

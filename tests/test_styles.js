@@ -4,25 +4,24 @@
 //   node tests/test_styles.js                 : compare à la référence
 //   node tests/test_styles.js --mettre-a-jour : écrit la nouvelle référence (après une modification voulue)
 // Limite : jsdom ne calcule pas les états (:hover, :focus) ni les requêtes de largeur d'écran.
+// Entrées figées dans tests/fixtures/ (accueil, un article, feuilles des thèmes) : le contenu du build change
+// chaque jour, la référence ne doit pas en dépendre. Pour refaire les fixtures, voir tests/fixtures/README.md.
 const { JSDOM } = require('jsdom');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const RACINE = path.join(__dirname, '..');
-const BUILD = path.join(RACINE, 'build');
+const FIXTURES = path.join(__dirname, 'fixtures');
 const REFERENCE = path.join(__dirname, 'reference', 'styles.json');
 
-// Pages testées : l'accueil et la première page d'article construite
-const dossierArticles = path.join(BUILD, 'articles');
-const article = fs.readdirSync(dossierArticles).sort()[0];
+// Pages testées : l'accueil et un article, figés dans tests/fixtures/
 const PAGES = {
-  'index.html': path.join(BUILD, 'index.html'),
-  'article': path.join(dossierArticles, article, 'index.html'),
+  'index.html': path.join(FIXTURES, 'accueil.html'),
+  'article': path.join(FIXTURES, 'article.html'),
 };
 
 // Thèmes : le défaut est dans la page ; chaque autre est une surcouche chargée après (comme theme.js)
-const themes = ['default', ...fs.readdirSync(BUILD)
+const themes = ['default', ...fs.readdirSync(FIXTURES)
   .filter(f => /^style_.+\.css$/.test(f) && f !== 'style_sobre.css')
   .map(f => f.replace(/^style_|\.css$/g, ''))
   .filter(t => t !== 'default' && t !== 'favoris' && t !== 'menu')];
@@ -30,7 +29,7 @@ const themes = ['default', ...fs.readdirSync(BUILD)
 function html(page, theme) {
   let texte = fs.readFileSync(PAGES[page], 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
   if (theme !== 'default') {
-    const surcouche = fs.readFileSync(path.join(BUILD, `style_${theme}.css`), 'utf8');
+    const surcouche = fs.readFileSync(path.join(FIXTURES, `style_${theme}.css`), 'utf8');
     texte = texte.replace('</head>', `<style>${surcouche}</style></head>`);
   }
   return texte;

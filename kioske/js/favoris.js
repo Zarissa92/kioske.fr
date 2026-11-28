@@ -20,6 +20,17 @@ function saveFavorites(fav) {
   document.dispatchEvent(new Event('kioske-favoris'));
 }
 
+// Favori d'un article de l'accueil ou d'un panneau (index des articles : link, url, title, date, host, source…),
+// écrit comme le ♡ le fait depuis une page d'article. La clé des favoris est le lien d'origine (a.link).
+function favoriDepuisArticle(a) {
+  return {
+    ajoute: Date.now(),
+    titre: a.title || 'Sans titre', title: a.title || 'Sans titre',
+    lien: a.link, url: a.url, image: a.image || '',
+    date: a.date || '', host: a.host || '', source: a.source || '', summary: a.summary || ''
+  };
+}
+
 // Animation du ♡ à l'ajout : il pulse et des étoiles jaillissent autour de lui. Désactivée par « réduire les
 // animations » du système et par le mode sobre. Rien n'est écrit dans la page : des éléments temporaires,
 // retirés à la fin de l'animation.
@@ -80,6 +91,7 @@ function toggleFavorite(event) {
     }
 
     favorites[articleLink] = {
+      ajoute: Date.now(),   // date d'ajout aux favoris (tri « date d'ajout »)
       titre: titre,
       title: titre,
       lien: articleLink,
@@ -95,12 +107,40 @@ function toggleFavorite(event) {
   saveFavorites(favorites);
 }
 
-// Colore les ♡ des articles en favori
+// Colore les ♡ des articles en favori, et marque les cartes des favoris (updateCartesFavorites)
 function updateHearts() {
   const favorites = getFavorites();
   document.querySelectorAll('.fav-heart').forEach(heart => {
     const articleLink = heart.getAttribute('data-article-link');
     heart.classList.toggle('active', Boolean(articleLink && favorites[articleLink]));
+  });
+  updateCartesFavorites();
+}
+
+// Cartes et vignettes des articles en favori, partout (accueil, panneaux, galeries) : classe carte-favori ou
+// galerie-favori, qui porte la bordure et le reflet (style_favoris.css). Les autres n'ont ni l'un ni l'autre.
+// Les cartes de « Mes favoris » (#fav-grille) gardent leur classe, posée à leur affichage.
+// Carte d'article ouverte : seul un article mythique a son effet brillant (halo, anneau, reflet). Mythique : du top
+// du jour (récupéré ou non) ou déjà récupéré (mythiques.js). Classe carte-mythique-ouverte sur le panneau
+// (style_favoris.css). L'identifiant de l'article est posé par afficherCarte (carte_ouverte.js).
+function marquerCarteOuverte() {
+  const article = document.querySelector('.carte-ouverte .panel-article');
+  if (!article) return;
+  const id = article.dataset.articleId || '';
+  const mythique = Boolean(id) && typeof estMythique === 'function' && estMythique(id);
+  article.classList.toggle('carte-mythique-ouverte', mythique);
+  if (typeof colorerMythique === 'function') colorerMythique(article, mythique ? id : '');   // type de mythique (mythiques.js)
+}
+
+function updateCartesFavorites() {
+  marquerCarteOuverte();
+  const adresses = new Set(Object.values(getFavorites()).map(f => f && f.url).filter(Boolean));
+  document.querySelectorAll('a.carte, a.galerie-carte').forEach(a => {
+    if (a.closest('#fav-grille')) return;
+    let chemin = '';
+    try { chemin = new URL(a.getAttribute('href') || '', location.href).pathname; } catch (e) {}
+    const favori = adresses.has(chemin);
+    a.classList.toggle(a.classList.contains('galerie-carte') ? 'galerie-favori' : 'carte-favori', favori);
   });
 }
 

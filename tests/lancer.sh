@@ -25,6 +25,9 @@ done
 
 echo "== Tests Python"
 ( cd "$RACINE" && "$PYTHON" -m unittest -q tests.test_python 2>&1 | sed 's/^/  /'; exit "${PIPESTATUS[0]}" ) || echecs=$((echecs + 1))
+( cd "$RACINE" && "$PYTHON" -m unittest -q tests.test_liens_courts 2>&1 | sed 's/^/  /'; exit "${PIPESTATUS[0]}" ) || echecs=$((echecs + 1))
+( cd "$RACINE" && "$PYTHON" -m unittest -q tests.test_top_jour 2>&1 | sed 's/^/  /'; exit "${PIPESTATUS[0]}" ) || echecs=$((echecs + 1))
+( cd "$RACINE" && "$PYTHON" -m unittest -q tests.test_images_affichables 2>&1 | sed 's/^/  /'; exit "${PIPESTATUS[0]}" ) || echecs=$((echecs + 1))
 
 if [[ "${1:-}" != "--sans-build" ]]; then
     echo "== Build local (--simple, sans réseau)"

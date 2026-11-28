@@ -11,7 +11,7 @@ const { attendre, charger, suite } = require('./outils');
   };
 
   // 1. Catégorie masquée : sa section est cachée ; une autre reste visible
-  let r = charger('index.html', '/', { html: h => h.replace('<head>', '<head>' + preparer({ panneaux: [], categories: ['Youtube'] })) });
+  let r = charger('site/index.html', '/site/', { html: h => h.replace('<head>', '<head>' + preparer({ panneaux: [], categories: ['Youtube'] })) });
   await attendre(400);
   const youtube = sectionDe(r.d, 'Youtube');
   const economie = sectionDe(r.d, 'Economie');
@@ -24,7 +24,7 @@ const { attendre, charger, suite } = require('./outils');
   r.w.close();
 
   // 2. Panneau masqué : toutes ses catégories sont cachées (Youtube est dans « Vidéo et radio »)
-  r = charger('index.html', '/', { html: h => h.replace('<head>', '<head>' + preparer({ panneaux: ['Vidéo et radio'], categories: [] })) });
+  r = charger('site/index.html', '/site/', { html: h => h.replace('<head>', '<head>' + preparer({ panneaux: ['Vidéo et radio'], categories: [] })) });
   await attendre(400);
   const panneau = [...r.d.querySelectorAll('section.groupe.panneau')].find(s => {
     const h = s.querySelector('.titre-du-panneau[data-category-name]');
@@ -37,7 +37,7 @@ const { attendre, charger, suite } = require('./outils');
   r.w.close();
 
   // 5. Boutons sur les titres de l'accueil : 👁 masque la catégorie et affiche le bandeau
-  r = charger('index.html', '/');
+  r = charger('site/index.html', '/site/');
   await attendre(400);
   const titreEco = [...r.d.querySelectorAll('.titre-categorie[data-category-name]')].find(h => h.dataset.categoryName === 'Economie');
   const oeilYoutube = [...r.d.querySelectorAll('.accueil-outil[data-action="masquer"]')].find(b => b.dataset.nom === 'Youtube');
@@ -55,7 +55,7 @@ const { attendre, charger, suite } = require('./outils');
   r.w.close();
 
   // 6. Régression : masquer des titres ne doit pas réafficher les galeries de catégorie que le réglage garde cachées
-  r = charger('index.html', '/', { html: h => h.replace('<head>', '<head><script>try{localStorage.setItem("kioske-galeries-blocs","1");localStorage.setItem("kioske-galerie-cat-fr","1");}catch(e){}</script>') });
+  r = charger('site/index.html', '/site/', { html: h => h.replace('<head>', '<head><script>try{localStorage.setItem("kioske-galeries-blocs","1");localStorage.setItem("kioske-galerie-cat-fr","1");}catch(e){}</script>') });
   await attendre(400);
   const galDivers = r.d.querySelector('.galerie-slider-bloc[data-categorie="divers"]');
   const galFr = r.d.querySelector('.galerie-slider-bloc[data-categorie="fr"]');

@@ -41,7 +41,10 @@ def render_rss(items: list[dict], titre: str = DOMAINE, adresse_flux: str = f"{U
         lignes.append("<item>")
         lignes.append(f"<title>{esc(it['source'] + ' : ' + it['title'])}</title>")
         lignes.append(f"<link>{esc(it['link'])}</link>")
-        lignes.append(f'<guid isPermaLink="true">{esc(it["link"])}</guid>')
+        if it.get("guid"):   # identifiant stable donné par l'élément (points de la page Mise à jour)
+            lignes.append(f'<guid isPermaLink="false">{esc(it["guid"])}</guid>')
+        else:
+            lignes.append(f'<guid isPermaLink="true">{esc(it["link"])}</guid>')
         if it["date"]:
             lignes.append(f"<pubDate>{date_rss(it['date'])}</pubDate>")
         lignes.append(f"<category>{esc(it['source'])}</category>")

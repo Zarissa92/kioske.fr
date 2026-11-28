@@ -1,6 +1,6 @@
 // Accueil : au chargement, rouvre le panneau indiqué par l'adresse (#source=…, #cat=…, &p=…) ou lance la
 // recherche ?q=…
-// Au chargement : rouvrir le panneau indiqué par l'adresse, ou lancer la recherche /?q=…
+// Au chargement : rouvrir le panneau indiqué par l'adresse, ou lancer la recherche /site/?q=…
 function ouvrirDepuisAdresse(historique = 'remplacer') {
   const ancre = new URLSearchParams(location.hash.slice(1));
   const page = parseInt(ancre.get('p'), 10) || 1;
@@ -36,13 +36,11 @@ function ouvrirDepuisAdresse(historique = 'remplacer') {
 }
 ouvrirDepuisAdresse();
 
-// Raccourcis de l'app installée (static/manifest.json) : /?recherche place le curseur dans la recherche,
-// /?favoris (ancienne adresse) mène à la page « Mes favoris ». Après DOMContentLoaded : tout le bundle est alors lu (fonctions et constantes).
+// Raccourcis de l'app installée (static/manifest.json) : /site/?recherche place le curseur dans la recherche.
+// Après DOMContentLoaded : tout le bundle est alors lu (fonctions et constantes).
 function ouvrirRaccourci() {
   const params = new URLSearchParams(location.search);
-  // Ancienne adresse du raccourci (/?favoris, app installée avant le 2026-11-20) : vers la page « Mes favoris »
-  if (params.has('favoris')) location.replace('/menu/favoris/');
-  else if (params.has('recherche') && rechercheInput) rechercheInput.focus();
+  if (params.has('recherche') && rechercheInput) rechercheInput.focus();
 }
 if (document.readyState === 'complete') ouvrirRaccourci();
 else document.addEventListener('DOMContentLoaded', ouvrirRaccourci);

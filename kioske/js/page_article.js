@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Bouton retour
   const btnRetour = document.getElementById('btn-retour');
   if (btnRetour) {
-    const returnUrl = fromParam || '/';
+    const returnUrl = fromParam || '/site/';
     btnRetour.addEventListener('click', () => {
       window.location.href = returnUrl;
     });

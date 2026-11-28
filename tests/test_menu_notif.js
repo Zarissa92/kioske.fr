@@ -7,7 +7,7 @@ const { attendre, charger, suite } = require('./outils');
 const SOMMAIRE = fs.readFileSync(path.join(__dirname, '..', 'build', 'menu', 'index.html'), 'utf8');
 
 function chargerAvec(extra, stockage, actif = true) {
-  return charger('index.html', '/', {
+  return charger('site/index.html', '/site/', {
     avant: (f) => {
       if (stockage) for (const [k, v] of Object.entries(stockage)) f.localStorage.setItem(k, v);
       if (!stockage || !('kioske_notif_site' in stockage)) f.localStorage.setItem('kioske_notif_site', actif ? '1' : '0');
@@ -58,17 +58,6 @@ const notifsMenu = (w) => JSON.parse(w.localStorage.getItem('kioske_notifs') || 
   t.verif('effacée : ne revient pas', notifsMenu(r.w).length === 0, '(' + notifsMenu(r.w).length + ')');
   t.verif('aucune erreur JavaScript', r.erreurs.length === 0, r.erreurs.join(' | '));
 
-  // Navigateur d'avant le renommage : ancienne clé kioske_ressources_vues, adresses /ressources/… : pas « nouveaux »
-  const anciens = JSON.parse(apres1.kioske_menu_vues).map(h => h.replace(/^\/menu\//, '/ressources/'));
-  const ancienStockage = Object.assign({}, apres1, { kioske_ressources_vues: JSON.stringify(anciens) });
-  delete ancienStockage.kioske_menu_vues;
-  r = chargerAvec('', ancienStockage);
-  await attendre(300);
-  t.verif('ancienne clé : aucune notification', notifsMenu(r.w).length === 0, '(' + notifsMenu(r.w).length + ')');
-  t.verif('ancienne clé : adresses reprises sous /menu/',
-    JSON.parse(r.w.localStorage.getItem('kioske_menu_vues') || '[]').length === anciens.length
-    && JSON.parse(r.w.localStorage.getItem('kioske_menu_vues')).every(h => h.startsWith('/menu/')));
-  t.verif('ancienne clé : effacée', r.w.localStorage.getItem('kioske_ressources_vues') === null);
   // « Mises à jour » et « vie du site » sont séparées : le changelog seul n'annonce pas les documents du Menu
   const seul = (vie) => {
     const stockage = { kioske_notif_site: '1', kioske_notif_vie: vie, kioske_menu_vues: JSON.stringify(['/menu/ancien/']) };

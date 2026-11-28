@@ -1,6 +1,7 @@
 // Accueil : barre de recherche. Le résultat ouvre le panneau « Résultats » (index des articles en JSON).
 // Deux façons de chercher :
-//  - Entrée ou la loupe : recherche immédiate ;
+//  - Entrée (ou la touche « Rechercher » du clavier du téléphone, enterkeyhint) : recherche immédiate. Pas de bouton :
+//    la loupe n'est qu'un dessin dans le champ ;
 //  - en direct : pendant la frappe, après une courte pause (RECHERCHE_PAUSE), dès RECHERCHE_MIN caractères.
 // L'index n'est chargé qu'une fois par page (indexArticles), pas à chaque lettre tapée.
 const rechercheInput = document.getElementById('recherche');
@@ -60,6 +61,12 @@ function lancerRecherche(texte) {
         return terms.every(term => searchText.includes(term));
       });
 
+      // Les derniers articles d'abord (date jj/mm/aaaa de l'index ; sans date valable, à la fin)
+      const cleDate = (d) => {
+        const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || '');
+        return m ? Number(m[3] + m[2] + m[1]) : 0;
+      };
+      results.sort((x, y) => cleDate(y.date) - cleDate(x.date));
       results.forEach(article => {
         resultGrid.appendChild(carteArticle(article, article.url));
       });

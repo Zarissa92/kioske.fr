@@ -10,7 +10,6 @@ Usage (voir bin/build_site.py) :
 from __future__ import annotations
 
 import argparse
-import concurrent.futures as cf
 import filecmp
 import hashlib
 import re
@@ -22,19 +21,20 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from . import apercus
-from .config import (ARTICLES_PAR_SOURCE, BUILD, CHAINES_TWITCH, DOMAINE, DOSSIER_RSS_CATEGORIES, FLUX_RSS,
-                     HISTORIQUE_DB, NOM_PAGE, PAQUET, REGLAGES_FLUX, ROOT, STATIC, TWITCH_SCAN, URL_SITE, RSS_MAX,
+from .config import (ARTICLES_PAR_SOURCE, BUILD, CHAINES_TWITCH, FLUX_RSS, TOP_JOUR_NOMBRE,
+                     HISTORIQUE_DB, NOM_PAGE, DOSSIER_KIOSQUE, PAQUET, REGLAGES_FLUX, ROOT, STATIC, TWITCH_SCAN, URL_SITE, RSS_MAX,
                      IP_JAMAIS_COMPTEES, JOURNAL_ACCES, PLUS_LUS_JOURS, PLUS_LUS_NOMBRE, NOM_SITE, DATA)
-from .flux import load_feed
+from .flux import charger_flux
 from .historique import Historique
-from .images import appliquer_images, purger_images, telecharger_images
-from .previews import REFAITES_PAR_BUILD, generer_previews
+from .images import appliquer_images, image_affichable, purger_images, telecharger_images
+from .previews import generer_previews
 from .menu import ecrire_menu
+from .mythiques import types_des_articles
 from .javascript import JS_BUNDLE, NOM_BUNDLE
 from .rendu import FICHIER_DONNEES_PANNEAUX, render_page, render_rss_page
 from .rendu_statique import render_article_page, render_category_page
 from .rss import render_rss
-from .sources import AUTRES, ordre_des_categories, read_categories, read_feeds, read_local, read_twitch, read_panneaux
+from .sources import AUTRES, read_categories, read_feeds, read_local, read_twitch, read_panneaux
 from .texte import slugs_categories, article_id, slug_article
 from .twitch import load_twitch
 from .verrou import verrou
@@ -115,9 +115,15 @@ def copier_css_themes() -> None:
         pass  # kioske.cfg vide ou incohérent, thèmes non disponibles
 
 
-# Robots d'IA (entraînement de modèles, agents, aspirateurs de contenu) : autorisés, mais priés d'aller
-# lentement (Crawl-delay, en secondes entre deux pages). La limite réelle est appliquée par nginx
-# (30 pages/min, réponse 429) puis fail2ban (kioske-debit) pour ceux qui ignorent cette consigne.
+# Robots des moteurs de recherche : seuls autorisés par robots.txt (texte_robots). Tous les autres robots
+# sont exclus. Jetons user-agent publiés par chaque moteur.
+ROBOTS_MOTEURS = [
+    "Googlebot", "Bingbot", "Slurp", "DuckDuckBot", "Qwantbot", "YandexBot", "Baiduspider", "Applebot",
+    "SeznamBot", "Yeti", "Sogou web spider", "MojeekBot",
+]
+
+# Robots d'IA (entraînement de modèles, agents, aspirateurs de contenu) : exclus par robots.txt. nginx limite
+# ceux qui passent quand même (zone kioske_robots_ia, 6 pages/min) ; la liste doit rester identique à celle de nginx.
 ROBOTS_IA = [
     "GPTBot", "ChatGPT-User", "ClaudeBot", "Claude-Web", "anthropic-ai", "CCBot", "Google-Extended",
     "Applebot-Extended", "Bytespider", "PerplexityBot", "Perplexity-User", "Amazonbot", "meta-externalagent",
@@ -125,16 +131,21 @@ ROBOTS_IA = [
     "Omgilibot", "omgili", "ImagesiftBot", "YouBot", "AI2Bot", "Timpibot", "MistralAI-User", "img2dataset",
     "DuckAssistBot", "PanguBot", "Kangaroo Bot", "Webzio-Extended", "VelenPublicWebCrawler",
 ]
-DELAI_ROBOTS_IA = 10  # secondes entre deux pages, soit 6 pages/min ; nginx applique la même limite (zone kioske_robots_ia)
+# Robots des aperçus de liens (la carte avec titre et image quand on partage une adresse) : autorisés comme les
+# moteurs. Sans eux, un lien partagé sur Mastodon, Discord, X, LinkedIn… s'affiche sans carte (leur robot lit
+# robots.txt et respecte le « Disallow: / » du bloc « * »). Ce ne sont pas des robots d'IA (aucun n'est dans ROBOTS_IA).
+ROBOTS_APERCUS = [
+    "Twitterbot", "LinkedInBot", "facebookexternalhit", "Discordbot", "Mastodon", "TelegramBot",
+    "Slackbot-LinkExpanding", "WhatsApp", "Cardyb",
+]
 
 
 def texte_robots() -> str:
-    """robots.txt : les robots d'IA sont autorisés avec un délai entre deux pages ; tout est autorisé aux autres."""
-    groupe_ia = ("".join(f"User-agent: {nom}\n" for nom in ROBOTS_IA)
-                 + f"Allow: /\nCrawl-delay: {DELAI_ROBOTS_IA}\n")
-    return (f"# Robots d'IA : autorisés, une page toutes les {DELAI_ROBOTS_IA} secondes au plus, s'il vous plaît. "
-            "Au-delà, le serveur répond 429 puis bannit.\n" + groupe_ia
-            + f"\nUser-agent: *\nAllow: /\nSitemap: {URL_SITE}/sitemap.xml\n")
+    """robots.txt, d'après le gabarit kioske/gabarits/robots.txt : seuls les robots des moteurs de recherche
+    et des aperçus de liens sont autorisés ; tous les autres sont exclus (bloc « * »)."""
+    from .gabarits import remplir
+    groupe_moteurs = "".join(f"User-agent: {nom}\n" for nom in ROBOTS_MOTEURS + ROBOTS_APERCUS)
+    return remplir("robots.txt", groupe_moteurs=groupe_moteurs, url_site=URL_SITE)
 
 
 def copier_statiques() -> None:
@@ -156,7 +167,7 @@ def ecrire_sitemap() -> int:
     et Menu. Chaque adresse porte sa date de modification (<lastmod>, date du fichier) : les moteurs ne
     reviennent que sur ce qui a changé. Renvoie le nombre d'adresses."""
     from xml.sax.saxutils import escape
-    pages = [(f"{URL_SITE}/", BUILD / NOM_PAGE)]
+    pages = [(f"{URL_SITE}/site/", BUILD / DOSSIER_KIOSQUE / NOM_PAGE)]
     if (BUILD / "code-de-conduite.html").is_file():
         pages.append((f"{URL_SITE}/code-de-conduite.html", BUILD / "code-de-conduite.html"))
     for dossier in DOSSIERS_SITEMAP:
@@ -210,10 +221,11 @@ def version_service_worker() -> str:
 
 
 def classement_du_site(items: list[dict]) -> list[tuple[dict, int]]:
-    """Les articles les plus lus (galerie « Les + vus » et flux plus-lus.xml), calculé une seule fois par build."""
+    """Les articles les plus lus, calculé une seule fois par build : classement complet de la période (galerie
+    « Les plus vus », toute la semaine) ; le flux plus-lus.xml n'en prend que les PLUS_LUS_NOMBRE premiers."""
     from .plus_lus import compter, plus_lus
     compte = compter(JOURNAL_ACCES, PLUS_LUS_JOURS, IP_JAMAIS_COMPTEES)
-    classement = plus_lus(items, compte, PLUS_LUS_NOMBRE, article_id)
+    classement = plus_lus(items, compte, None, article_id)
     if classement:
         print(f"   • Les plus lus : {len(classement)} article(s) sur {PLUS_LUS_JOURS} jours ({JOURNAL_ACCES})")
     else:
@@ -291,24 +303,55 @@ def ecrire_flux_plus_lus(classement: list[tuple[dict, int]], maintenant: datetim
     print(f"OK : flux des plus lus écrit ({sortie.name}, {len(articles)} article(s), figé depuis {cle[:16]})")
 
 
+def top_du_jour(items: list[dict]) -> list[str]:
+    """Identifiants (12 caractères) des articles les plus lus depuis minuit, heure de Paris : TOP_JOUR_NOMBRE,
+    du plus lu au moins lu. Même journal que « Les plus vus », fenêtre du jour seulement. Vide sans journal."""
+    from .plus_lus import compter, plus_lus
+    maintenant = datetime.now(timezone.utc)
+    minuit = maintenant.astimezone(ZoneInfo("Europe/Paris")).replace(hour=0, minute=0, second=0, microsecond=0)
+    compte = compter(JOURNAL_ACCES, 1, IP_JAMAIS_COMPTEES, maintenant=maintenant, depuis=minuit)
+    ids = [article_id(item["link"]) for item, _ in plus_lus(items, compte, TOP_JOUR_NOMBRE, article_id)]
+    print(f"   • Top du jour : {len(ids)} article(s) depuis minuit (heure de Paris)")
+    return ids
+
+
 def ecrire_page(items: list[dict], previews: dict[str, dict], categories: dict[str, str], panneaux: dict[str, str] | None = None,
-                classement: list[tuple[dict, int]] | None = None) -> None:
-    """Écrit build/index.html, avec la galerie « Les plus lus » quand le journal d'accès est lisible."""
+                classement: list[tuple[dict, int]] | None = None, top: list[str] | None = None) -> None:
+    """Écrit build/site/index.html (le KiosKe, sous /site/), avec la galerie « Les plus lus » quand le journal
+    d'accès est lisible. build/index.html est la page d'entrée : voir ecrire_entree."""
     panneaux = panneaux or {}
     if classement is None:
         classement = classement_du_site(items)
-    page, donnees_panneaux = render_page(items, previews, categories, panneaux, classement, PLUS_LUS_JOURS)
+    if top is None:
+        top = top_du_jour(items)
+    # Identifiants du top du jour, pour les pages qui ne sont pas l'accueil (panneaux, catégories, recherche, article),
+    # et type de mythique de chaque article qui en a un (couleurs de sa carte mythique : kioske/mythiques.py)
+    types = types_des_articles(items)
+    print(f"   • Types de mythiques : {len(types)} article(s) concerné(s)")
+    tmp = BUILD / "top-jour.json.tmp"
+    BUILD.mkdir(parents=True, exist_ok=True)
+    tmp.write_text(json.dumps({"top": top, "types": types}, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(BUILD / "top-jour.json")
+    page, donnees_panneaux = render_page(items, previews, categories, panneaux, classement, PLUS_LUS_JOURS, top_jour=top)
     BUILD.mkdir(parents=True, exist_ok=True)
     # Données des panneaux d'abord : la nouvelle page ne doit pas précéder ses données
     donnees = BUILD / FICHIER_DONNEES_PANNEAUX
     tmp = donnees.with_name(donnees.name + ".tmp")
     tmp.write_text(donnees_panneaux, encoding="utf-8")
     tmp.replace(donnees)
-    sortie = BUILD / NOM_PAGE
+    sortie = BUILD / DOSSIER_KIOSQUE / NOM_PAGE
+    sortie.parent.mkdir(parents=True, exist_ok=True)
     tmp = sortie.with_name(sortie.name + ".tmp")
     tmp.write_text(page, encoding="utf-8")
     tmp.replace(sortie)
     print(f"OK : {len(items)} article(s) écrits dans {sortie.relative_to(ROOT)}")
+
+
+def ecrire_entree() -> None:
+    """Écrit build/index.html : la page d'entrée, qui demande d'activer JavaScript."""
+    from .menu import ecrire_fichier
+    from .rendu import render_entree
+    ecrire_fichier(BUILD / NOM_PAGE, render_entree())
 
 
 def ecrire_code_de_conduite(items: list[dict]) -> None:
@@ -324,6 +367,39 @@ def ecrire_page_favoris(items: list[dict]) -> None:
     from .rendu import ADRESSE_FAVORIS, render_page_favoris
     ecrire_fichier(BUILD / ADRESSE_FAVORIS.strip("/") / "index.html",
                    render_page_favoris(len(items), len({i["key"] for i in items})))
+
+
+def ecrire_flux_mises_a_jour() -> None:
+    """build/rss-mises-a-jour.xml : le changelog du site, un élément par point de la page Mise à jour."""
+    from .menu import flux_des_mises_a_jour
+    from .rss import render_rss
+    items = flux_des_mises_a_jour()
+    sortie = BUILD / "rss-mises-a-jour.xml"
+    if not items:
+        sortie.unlink(missing_ok=True)
+        return
+    sortie.write_text(render_rss(
+        items, titre=f"{NOM_SITE} : mises à jour",
+        adresse_flux=f"{URL_SITE}/rss-mises-a-jour.xml",
+        description="Le changelog du site : chaque point de la page Mise à jour, daté de sa section."), encoding="utf-8")
+    print(f"OK : flux des mises à jour écrit ({sortie.name}, {len(items)} point(s))")
+
+
+def ecrire_flux_menu() -> None:
+    """build/rss-menu.xml : les documents du Menu qui ont une date (en-tête « date »), du plus récent au plus ancien.
+    Sans document daté, le fichier est retiré : pas de flux vide."""
+    from .menu import charger_arbre, flux_du_menu
+    from .rss import render_rss
+    items = flux_du_menu(charger_arbre())
+    sortie = BUILD / "rss-menu.xml"
+    if not items:
+        sortie.unlink(missing_ok=True)
+        return
+    sortie.write_text(render_rss(
+        items, titre=f"{NOM_SITE} : le Menu",
+        adresse_flux=f"{URL_SITE}/rss-menu.xml",
+        description="Les documents du Menu de KiosKe, datés par leur en-tête « date »."), encoding="utf-8")
+    print(f"OK : flux du Menu écrit ({sortie.name}, {len(items)} document(s))")
 
 
 def ecrire_flux_rss(items: list[dict], categories: dict[str, str]) -> None:
@@ -345,9 +421,8 @@ def ecrire_page_rss(categories: dict[str, str], items: list[dict]) -> None:
     print(f"OK : page RSS écrite dans {sortie.relative_to(ROOT)}")
 
 
-def ecrire_pages_articles(items: list[dict], previews: dict[str, dict], simple: bool = False) -> None:
-    """Écrit les pages statiques pour chaque article dans build/articles/. simple : build --simple, aucune
-    ancienne carte de partage n'est refaite (ce serait télécharger les images des articles)."""
+def ecrire_pages_articles(items: list[dict], previews: dict[str, dict]) -> dict[str, str]:
+    """Écrit les pages statiques pour chaque article dans build/articles/."""
     from .rendu import valeurs_barre
     barre = valeurs_barre(len(items), len({i["key"] for i in items}))
     articles_dossier = BUILD / "articles"
@@ -358,7 +433,7 @@ def ecrire_pages_articles(items: list[dict], previews: dict[str, dict], simple: 
     # Même image que la page de l'article (rendu_statique.py) : celle de l'aperçu d'abord, sinon celle du flux.
     # Avant, seule celle du flux était prise : les sources sans image dans leur flux avaient une carte sans photo.
     images_map = {item["link"]: previews.get(item["link"], {}).get("image") or item.get("image") or "" for item in items}
-    article_previews = generer_previews(items, images_map, telecharger=True, refaites_max=0 if simple else REFAITES_PAR_BUILD)
+    article_previews = generer_previews(items, images_map, telecharger=True)
 
     # Trier par date décroissante (plus récents en premier) pour Précédent/Suivant
     epoque = datetime.min.replace(tzinfo=timezone.utc)
@@ -396,6 +471,18 @@ def ecrire_pages_articles(items: list[dict], previews: dict[str, dict], simple: 
                 print(f"supprimé (article disparu) : {ancien.relative_to(ROOT)}")
 
     print(f"OK : {written} page(s) d'article(s) écrite(s) dans {articles_dossier.relative_to(ROOT)}/")
+    return article_previews
+
+
+def avec_cartes_apercu(items: list[dict], cartes: dict[str, str]) -> list[dict]:
+    """Articles dont l'image de repli est la carte « carte Pokémon » générée, quand ni l'aperçu ni le flux n'ont
+    d'image. Les pages, les panneaux, les galeries et la recherche lisent « aperçu, puis flux » : ils prennent
+    cette carte comme les autres images, comme la fenêtre de l'article ouvert (qui la montre en image de partage)."""
+    def adresse(carte: str) -> str:
+        if not carte or carte.startswith(("/", "http")):
+            return carte
+        return "/" + carte
+    return [{**item, "image": item.get("image") or adresse(cartes.get(item["link"], ""))} for item in items]
 
 
 def ecrire_pages_categories(items: list[dict], previews: dict[str, dict],
@@ -462,7 +549,10 @@ def ecrire_index_articles(items: list[dict], previews: dict[str, dict], categori
         source = item.get("source", "")
         category = categories.get(item["key"], "")
         link = item.get("link", "")
-        image = item.get("image", "")
+        # Même image que la page de l'article et que les cartes des panneaux (images_map, construire) : celle de
+        # l'aperçu d'abord, sinon celle du flux. Avant, seule celle du flux : des cartes de recherche sans photo.
+        # Filtrée par image_affichable, comme les cartes et les pages : jamais un fichier local disparu (404).
+        image = image_affichable(previews.get(link, {}).get("image") or item.get("image", "") or "")
         date = item.get("date")
 
         # Générer l'ID et le slug pour construire l'URL
@@ -538,9 +628,7 @@ def construire(args: argparse.Namespace) -> None:
         if not args.simple:
             items = []
             print(f"   • Lecture des flux RSS...")
-            with cf.ThreadPoolExecutor(max_workers=6) as pool:
-                for feed_items in pool.map(lambda u: load_feed(u, names), urls):
-                    items.extend(feed_items)
+            items.extend(charger_flux(urls, names))   # sites en pause après un 429 : sautés (flux.py)
             print(f"      → {len(items)} article(s) trouvé(s)")
 
             if not args.no_twitch:
@@ -599,25 +687,27 @@ def construire(args: argparse.Namespace) -> None:
 
         # === Génération des pages statiques ===
         print("6. GÉNÉRATION DES PAGES STATIQUES")
-        ecrire_pages_articles(items, previews, simple=args.simple)
-        ecrire_pages_categories(items, previews, categories)
+        cartes = ecrire_pages_articles(items, previews)
+        items_apercu = avec_cartes_apercu(items, cartes)   # image de repli : la carte générée
+        ecrire_pages_categories(items_apercu, previews, categories)
 
         # === Index JSON ===
         print("7. GÉNÉRATION DE L'INDEX")
-        ecrire_index_articles(items, previews, categories)
+        ecrire_index_articles(items_apercu, previews, categories)
         print()
 
         # === Pages principales ===
         print("8. GÉNÉRATION DES PAGES PRINCIPALES")
-        classement = classement_du_site(items)
-        ecrire_page(items, previews, categories, panneaux, classement)
-        ecrire_flux_plus_lus(classement)
+        classement = classement_du_site(items_apercu)
+        ecrire_page(items_apercu, previews, categories, panneaux, classement)
+        ecrire_flux_plus_lus(classement[:PLUS_LUS_NOMBRE])   # le flux garde ses N premiers ; la galerie a tout
+        ecrire_flux_menu()   # avant la page RSS, qui liste les flux présents
+        ecrire_flux_mises_a_jour()
         ecrire_page_rss(categories, items)
+        ecrire_entree()
         ecrire_code_de_conduite(items)
         if not args.simple:
             ecrire_flux_rss(items, categories)
-        # Flux par catégorie : supprimés (leur adresse dépend du nom de la catégorie)
-        shutil.rmtree(BUILD / DOSSIER_RSS_CATEGORIES, ignore_errors=True)
         print("   • Page Menu (documents de menu/)")
         ecrire_menu(len(items), len({i["key"] for i in items}))
         ecrire_page_favoris(items)   # dans build/menu/ : après ecrire_menu, qui reconstruit ce dossier

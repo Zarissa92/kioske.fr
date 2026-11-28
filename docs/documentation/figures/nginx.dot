@@ -1,0 +1,31 @@
+// Figure : décisions de nginx pour une requête (chapitre Serveur)
+digraph nginx {
+  graph [rankdir=TB, fontname="Inter", fontsize=11, nodesep=0.3, ranksep=0.28];
+  node [shape=box, style="rounded,filled", fillcolor="#f3f0f7", color="#5b4b73", fontname="Inter", fontsize=9.5];
+  edge [color="#7a6a92", fontname="Inter", fontsize=9, arrowsize=0.7];
+  req [group=principal, label="Requête reçue (HTTPS)", fillcolor="#e3eefc"];
+  banni [group=principal, label="Adresse bannie\npar fail2ban ?", shape=diamond, fillcolor="#fff8e1"];
+  r403 [label="403 : page « Tu es banni·e »", fillcolor="#fde2e2"];
+  methode [group=principal, label="GET ou HEAD ?\n(POST seulement pour /api/lien)", shape=diamond, fillcolor="#fff8e1"];
+  r405 [label="405 (compté : kioske-interdit)", fillcolor="#fde2e2"];
+  debit [group=principal, label="Débit dépassé ?\n(10 pages/s, 100 fichiers/s,\n40 connexions, liens : 6/min)", shape=diamond, fillcolor="#fff8e1"];
+  r429 [label="429 (compté : kioske-debit)", fillcolor="#fde2e2"];
+  cache [group=principal, label="Fichier caché, sonde\n(.env, .git, *.php…) ?", shape=diamond, fillcolor="#fff8e1"];
+  r404s [label="404 (kioske-scan : ban immédiat)", fillcolor="#fde2e2"];
+  blanche [group=principal, label="Adresse dans la\nliste blanche ?", shape=diamond, fillcolor="#fff8e1"];
+  servie [group=principal, label="Servie depuis la racine web\n(cache selon le type de fichier)", fillcolor="#e8f4e8"];
+  lien [label="/l/<code> : 302 vers la liste\n/api/lien : service kioske-liens", fillcolor="#e8f4e8"];
+  r301 [label="301 : anciennes adresses\n(/ressources, /contact…)"];
+  r404 [label="404 + ligne dans le journal hors-site\n(kioske-hors-site)", fillcolor="#fde2e2"];
+  req -> banni; banni -> r403 [label="oui"]; banni -> methode [label="non"];
+  methode -> r405 [label="non"]; methode -> debit [label="oui"];
+  debit -> r429 [label="oui"]; debit -> cache [label="non"];
+  cache -> r404s [label="oui"]; cache -> blanche [label="non"];
+  blanche -> servie [label="oui"]; blanche -> lien [label="lien court"];
+  blanche -> r301 [label="ancienne adresse"]; blanche -> r404 [label="non"];
+  { rank=same; banni; r403; }
+  { rank=same; methode; r405; }
+  { rank=same; debit; r429; }
+  { rank=same; cache; r404s; }
+  { rank=same; servie; lien; r301; r404; }
+}

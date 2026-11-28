@@ -94,13 +94,25 @@ chmod 644 "$BANNED_LIST"
 
 cat > "$SNIPPET" <<'EOF'
 # fail2ban-banni : IP bannies par fail2ban (voir geo $banned_ip)
-if ($banned_ip) {
+# /banni.html est exemptée : error_page 403 y fait une redirection interne, qui repasse par cette
+# règle. Sans l'exemption, elle repartait vers /banni (403 dans le traitement d'erreur), et nginx
+# affichait sa page 403 par défaut au lieu de « Tu es banni ». nginx n'a pas de « et » dans un if :
+# d'où la variable intermédiaire.
+set $f2b_banni $banned_ip;
+if ($uri = /banni.html) {
+    set $f2b_banni 0;
+}
+if ($f2b_banni) {
     rewrite ^ /banni last;
 }
 
 location = /banni {
-    default_type text/html;
-    return 403 "<!doctype html><meta charset=utf-8><h1>Tu es banni</h1>";
+    error_page 403 =403 /banni.html;
+    return 403;
+}
+
+location = /banni.html {
+    internal;
 }
 EOF
 

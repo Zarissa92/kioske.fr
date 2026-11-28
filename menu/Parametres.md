@@ -18,6 +18,9 @@ Ces réglages sont gardés dans ton navigateur : rien n'est envoyé.
 
 <p><button type="button" class="menu-button" data-reglage="sobre" aria-pressed="false">✨ Mode sobre : désactivé</button></p>
 
+<p><label for="reglage-echelle-galeries">Taille des cartes des galeries : <output id="echelle-galeries-valeur">100 %</output></label><br>
+<input type="range" id="reglage-echelle-galeries" min="90" max="130" step="5" value="100"></p>
+
 <details class="reglages">
 <summary><h4>Galeries de l'accueil</h4></summary>
 
@@ -41,7 +44,7 @@ Ces réglages sont gardés dans ton navigateur : rien n'est envoyé.
 <details class="reglages">
 <summary><h3>Flux</h3></summary>
 
-<p><a href="/?flux=personnaliser">Personnaliser mon flux</a> · <a href="/rss.html">Flux RSS</a></p>
+<p><a href="/site/?flux=personnaliser">Personnaliser mon flux</a> · <a href="/rss.html">Flux RSS</a></p>
 
 </details>
 

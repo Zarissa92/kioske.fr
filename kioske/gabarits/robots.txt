@@ -1,0 +1,9 @@
+# Seuls les robots des moteurs de recherche et des aperçus de liens sont autorisés. Les autres robots sont exclus.
+${groupe_moteurs}Allow: /
+Disallow: /l/
+Disallow: /api/
+
+User-agent: *
+Disallow: /
+
+Sitemap: ${url_site}/sitemap.xml

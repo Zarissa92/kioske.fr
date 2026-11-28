@@ -113,26 +113,55 @@ const touche = (w, el, key) => el.dispatchEvent(new w.KeyboardEvent('keydown', {
   touche(w, champ, 'Enter'); await attendre();
   t.verif('l\'étiquette créée se pose sur un favori (même écriture)', favoris(w)['https://exemple.test/b'].etiquettes.includes('À trier') && barre(d).includes('À trier (1)'));
 
+  // Sélectionner : un clic sur une carte la choisit (sans ouvrir l'article) ; le bandeau propose les actions
+  const cle = (k) => 'https://exemple.test/' + k;
   clic(w, bouton(d.getElementById('fav-bandeau'), 'selectionner')); await attendre();
-  clic(w, bouton(d.getElementById('fav-etiquettes'), 'filtrer', 'Écologie')); await attendre();
-  t.verif('Sélectionner : une étiquette', cartes(d).length === 2 && /1 étiquette sélectionnée/.test(d.getElementById('fav-bandeau').textContent));
-  clic(w, bouton(d.getElementById('fav-etiquettes'), 'filtrer', 'À trier')); await attendre();
-  t.verif('Sélectionner : deux étiquettes, favoris qui ont les deux', cartes(d).map(c => c.dataset.cle).join('|') === 'https://exemple.test/b'
-    && /2 étiquettes sélectionnées/.test(d.getElementById('fav-bandeau').textContent));
-  clic(w, bouton(d.getElementById('fav-etiquettes'), 'filtrer', 'Écologie')); await attendre();
-  t.verif('Sélectionner : second clic, retirée de la sélection', cartes(d).length === 1 && /1 étiquette/.test(d.getElementById('fav-bandeau').textContent));
-  clic(w, bouton(d.getElementById('fav-bandeau'), 'supprimer-selection')); await attendre();
-  t.verif('Supprimer la sélection : confirmation dans le bandeau', /Supprimer « À trier » de tous les favoris/.test(d.getElementById('fav-bandeau').textContent)
-    && JSON.stringify(favoris(w)).includes('À trier'));
-  clic(w, bouton(d.getElementById('fav-bandeau'), 'confirmer-suppression')); await attendre();
-  t.verif('Supprimer la sélection : étiquette supprimée partout', !barre(d).some(x => x.startsWith('À trier')) && !JSON.stringify(favoris(w)).includes('À trier') && cartes(d).length === 3);
+  t.verif('Sélectionner : bandeau d\'invite, aucune carte choisie', /Clique sur des cartes/.test(d.getElementById('fav-bandeau').textContent) && !d.querySelector('.carte-fav.choisie'));
+  clic(w, carte(d, cle('b')).querySelector('a.carte')); await attendre();
+  t.verif('Sélectionner : une carte choisie (coche, bandeau)', !!carte(d, cle('b')).classList.contains('choisie') && cartes(d).length === 3
+    && /1 favori sélectionné/.test(d.getElementById('fav-bandeau').textContent));
+  clic(w, carte(d, cle('b')).querySelector('a.carte')); await attendre();
+  t.verif('Sélectionner : second clic, carte retirée de la sélection', !d.querySelector('.carte-fav.choisie'));
+  clic(w, bouton(d.getElementById('fav-bandeau'), 'tout-selectionner')); await attendre();
+  t.verif('Tout sélectionner : les cartes affichées sont choisies', d.querySelectorAll('.carte-fav.choisie').length === 3
+    && /3 favoris sélectionnés/.test(d.getElementById('fav-bandeau').textContent) && bouton(d.getElementById('fav-bandeau'), 'tout-selectionner').disabled);
+  clic(w, bouton(d.getElementById('fav-bandeau'), 'tout-deselectionner')); await attendre();
+  t.verif('Tout désélectionner : aucune carte choisie', !d.querySelector('.carte-fav.choisie'));
+  clic(w, carte(d, cle('b')).querySelector('a.carte')); await attendre();
+  clic(w, bouton(d.getElementById('fav-bandeau'), 'appliquer-etiquette')); await attendre();
+  const champAjout = d.querySelector('#fav-bandeau .etiquette-saisie');
+  champAjout.value = 'Lutte';
+  touche(w, champAjout, 'Enter'); await attendre();
+  t.verif('Appliquer une étiquette : posée sur la carte choisie, les autres intactes', (favoris(w)[cle('b')].etiquettes || []).includes('Lutte')
+    && !(favoris(w)[cle('a')].etiquettes || []).includes('Lutte') && barre(d).some(x => x.startsWith('Lutte')));
+  clic(w, bouton(d.getElementById('fav-bandeau'), 'retirer-etiquette')); await attendre();
+  const champRetrait = d.querySelector('#fav-bandeau .etiquette-saisie');
+  champRetrait.value = 'Lutte';
+  touche(w, champRetrait, 'Enter'); await attendre();
+  t.verif('Retirer une étiquette : retirée de la carte choisie', !(favoris(w)[cle('b')].etiquettes || []).includes('Lutte'));
+  clic(w, bouton(d.getElementById('fav-bandeau'), 'supprimer-cartes')); await attendre();
+  t.verif('Supprimer : confirmation dans le bandeau, favori encore là', /Supprimer ce favori/.test(d.getElementById('fav-bandeau').textContent) && !!favoris(w)[cle('b')]);
+  clic(w, bouton(d.getElementById('fav-bandeau'), 'annuler-suppression-cartes')); await attendre();
+  t.verif('Supprimer : Non, rien ne part', !!favoris(w)[cle('b')] && cartes(d).length === 3);
+  clic(w, bouton(d.getElementById('fav-bandeau'), 'supprimer-cartes')); await attendre();
+  clic(w, bouton(d.getElementById('fav-bandeau'), 'confirmer-suppression-cartes')); await attendre();
+  t.verif('Supprimer : Oui, le favori est retiré (les étiquettes restent)', !favoris(w)[cle('b')] && cartes(d).length === 2 && barre(d).some(x => x.startsWith('À trier')));
   clic(w, bouton(d.getElementById('fav-bandeau'), 'selectionner')); await attendre();
-  t.verif('Terminé : retour au bandeau normal', !!bouton(d.getElementById('fav-bandeau'), 'creer'));
+  t.verif('Terminé : retour au bandeau normal, sans sélection', !!bouton(d.getElementById('fav-bandeau'), 'creer') && !d.querySelector('.carte-fav.choisie'));
 
   // Trier : par étiquettes, les favoris suivent l'ordre de la barre ; sans étiquette à la fin
   const tri = d.getElementById('fav-tri');
-  t.verif('Trier : menu dans le bandeau, ordre d\'ajout par défaut', tri && tri.value === 'ajout'
-    && cartes(d).map(c => c.dataset.cle.slice(-1)).join('') === 'abc');
+  t.verif('Trier : menu dans le bandeau, date de l\'article par défaut', tri && tri.value === 'date'
+    && cartes(d).map(c => c.dataset.cle.slice(-1)).join('') === 'ac');   // b supprimé plus haut (Sélectionner) ; sans date : ordre d'ajout
+  // Dates : le plus récent d'abord, pour la date de l'article comme pour la date d'ajout aux favoris
+  const f0 = favoris(w);
+  f0[cle('a')].date = '01/01/2020'; f0[cle('c')].date = '10/03/2022';
+  f0[cle('a')].ajoute = 3000; f0[cle('c')].ajoute = 2000;
+  w.localStorage.setItem('kioske_favoris', JSON.stringify(f0));
+  const trier = async (v) => { tri.value = v; tri.dispatchEvent(new w.Event('change', { bubbles: true })); await attendre(); return cartes(d).map(c => c.dataset.cle.slice(-1)).join(''); };
+  t.verif('Trier par date de l\'article : le plus récent d\'abord', (await trier('date')) === 'ca');
+  t.verif('Trier par date d\'ajout : le plus récemment ajouté d\'abord', (await trier('ajout')) === 'ac');
+  await trier('date');
   tri.value = 'etiquettes';
   tri.dispatchEvent(new w.Event('change', { bubbles: true })); await attendre();
   const ordreCartes = cartes(d).map(c => c.dataset.cle.slice(-1)).join('');
@@ -168,7 +197,7 @@ const touche = (w, el, key) => el.dispatchEvent(new w.KeyboardEvent('keydown', {
     const ordreM = () => cartes(m.d).map(c => c.dataset.cle.slice(-1)).join('');
     const choisir = async (id, v) => { const s = m.d.getElementById(id); s.value = v; s.dispatchEvent(new m.w.Event('change', { bubbles: true })); await attendre(); };
     t.verif('bandeau : sélecteurs Trier, Média, Étiquette côte à côte', ['fav-tri', 'fav-media', 'fav-etiquette'].every(id => m.d.querySelector('#fav-bandeau .bandeau-choix #' + id)));
-    t.verif('Trier : « par média » proposé', [...m.d.getElementById('fav-tri').options].map(o => o.value).join(',') === 'ajout,media,etiquettes');
+    t.verif('Trier : « par média » proposé', [...m.d.getElementById('fav-tri').options].map(o => o.value).join(',') === 'date,ajout,media,etiquettes,mythiques');
     await choisir('fav-tri', 'media');
     t.verif('Trier par média : A → Z, sans média à la fin', ordreM() === '2413' || ordreM() === '4213', ordreM());
     t.verif('Média : liste des médias avec leur nombre', [...m.d.getElementById('fav-media').options].map(o => o.textContent).join('|') === 'Tous les médias|Basta! (1)|basta! (1)|Reporterre (1)|Sans média (1)'
@@ -355,20 +384,24 @@ const touche = (w, el, key) => el.dispatchEvent(new w.KeyboardEvent('keydown', {
   t.verif('article : ligne des étiquettes cachée sans étiquette', p.d.querySelector('.panel-article > .etiquettes-article').hidden);
   clic(p.w, btn);
   const lien = p.d.querySelector('.fav-heart').dataset.articleLink;
-  t.verif('article : « + » ajoute aux favoris', !!favoris(p.w)[lien] && p.d.querySelector('.fav-heart').classList.contains('active'));
   champ = p.d.querySelector('.etiquettes-article .etiquette-saisie');
-  t.verif('article : champ de saisie', !!champ && p.d.activeElement === champ);
+  t.verif('article : 🏷 ouvre le champ sans ajouter aux favoris', !(favoris(p.w) || {})[lien] && !!champ && p.d.activeElement === champ);
   t.verif('article : pas de menu sans étiquette existante', !p.d.querySelector('.etiquette-propositions'));
   champ.value = 'Lu, À relire';
   touche(p.w, champ, 'Enter'); await attendre();
+  t.verif('article : l\'étiquette appliquée ajoute l\'article aux favoris', !!favoris(p.w)[lien] && p.d.querySelector('.fav-heart').classList.contains('active'));
   t.verif('article : étiquettes enregistrées et affichées', JSON.stringify(favoris(p.w)[lien].etiquettes) === '["Lu","À relire"]'
     && [...p.d.querySelectorAll('.etiquettes-article .etiquette-texte')].map(s => s.textContent).join('|') === 'Lu|À relire');
   clic(p.w, p.d.querySelector('.article-nav > .etiquette-btn'));
-  const menuArt = p.d.querySelector('.article-nav > .etiquette-propositions');
+  const menuArt = p.d.querySelector('.panel-article > .etiquette-propositions');
   t.verif('article : 🏷 propose les étiquettes existantes (hors celles de l\'article)', !!menuArt && ![...menuArt.querySelectorAll('.etiquette-proposition')].some(b => ['Lu', 'À relire'].includes(b.textContent)) || !menuArt);
   touche(p.w, p.d.querySelector('.etiquettes-article .etiquette-saisie'), 'Escape'); await attendre();
   clic(p.w, p.d.querySelector('.etiquettes-article [data-action="retirer-article"][data-etiquette="Lu"]')); await attendre();
   t.verif('article : × retire l\'étiquette', JSON.stringify(favoris(p.w)[lien].etiquettes) === '["À relire"]');
+  clic(p.w, p.d.querySelector('.article-nav > .etiquette-btn')); await attendre();
+  t.verif('article : 🏷 ouvre le champ', !!p.d.querySelector('.etiquettes-article .etiquette-saisie'));
+  clic(p.w, p.d.querySelector('.article-nav > .etiquette-btn')); await attendre();
+  t.verif('article : second 🏷 referme le champ', !p.d.querySelector('.etiquettes-article .etiquette-saisie') && !p.d.querySelector('.etiquette-propositions'));
   clic(p.w, p.d.querySelector('.fav-heart')); await attendre();
   t.verif('article : ♡ retiré, les tuiles disparaissent', !p.d.querySelector('.etiquettes-article .etiquette') && p.d.querySelector('.etiquettes-article').hidden);
   t.verif('article : aucune erreur JavaScript', p.erreurs.length === 0, p.erreurs.join(' | '));

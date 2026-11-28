@@ -3,14 +3,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import time
 from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .config import BUILD, CACHE_DIR, DELAI_ECHEC, DOSSIER_IMAGES, STATIC
+from .config import BUILD, CACHE_DIR, DELAI_ECHEC, STATIC
 from .images import telecharger_en_memoire
 
 ECHECS_PREVIEWS = CACHE_DIR / "previews_echecs.json"
@@ -23,7 +22,6 @@ PREVIEW_IMAGE_RATIO = 0.55  # Image occupe 55% de la hauteur
 
 # Couleurs
 COLOR_BG = (8, 0, 0)  # Noir
-COLOR_RED = (255, 26, 26)  # Rouge du thème
 COLOR_RED_DIM = (153, 26, 26)  # Rouge dim
 COLOR_RED_LIGHT = (255, 153, 153)  # Rouge clair
 COLOR_WHITE = (255, 255, 255)
@@ -55,20 +53,16 @@ FONT_TITLE = _police(60, 700)
 FONT_META = _police(40)
 FONT_LETTRE = _police(360, 800)   # lettre de repli, au centre de la zone d'image
 
-# Version des cartes : elle entre dans le nom du fichier (<empreinte>-v3.png). L'augmenter fait refaire toutes
-# les cartes, par lots (REFAITES_PAR_BUILD par build, les plus récentes d'abord) ; une carte pas encore refaite
-# garde son ancien fichier. v2 (2026-11-19) : police du site, lettre de repli tirée de la source.
-# Refaire une carte télécharge l'image de l'article (jusqu'à 15 s si le site est lent) : nombre ET durée bornés,
-# pour rester loin de la limite du timer (TimeoutStartSec=900). Rien n'est refait en build --simple (sans réseau).
+# Version des cartes : elle entre dans le nom du fichier (<empreinte>-v4.jpg). Une carte d'une autre version n'est
+# plus lue ni retirée par le build : quand on augmente VERSION_PREVIEW, il faut refaire et retirer les anciennes
+# à la main. Les cartes v1 à v3 ont toutes été refaites et retirées (2026-11-24).
+# v2 (2026-11-19) : police du site, lettre de repli tirée de la source.
 # v3 (2026-11-19) : image de l'aperçu de la page quand le flux n'en donne pas.
 # v4 (2026-11-20) : JPEG au lieu de PNG. Le PNG gardait la photo presque sans compression (1 à 2 Mo par carte,
 # téléchargés par chaque robot qui lit og:image) ; en JPEG, 200 à 300 Ko pour la même carte.
 VERSION_PREVIEW = 4
 EXTENSION_PREVIEW = ".jpg"
 QUALITE_JPEG = 82
-EXTENSIONS_ANCIENNES = (".png", ".jpg")   # cartes des versions précédentes, retirées une fois refaites
-REFAITES_PAR_BUILD = 150
-REFAITES_DUREE_MAX = 180   # secondes par build
 
 
 def chemin_preview(link: str) -> str:
@@ -192,30 +186,16 @@ def generer_preview(image_path: str | None, titre: str, meta: str, link: str) ->
     return buffer.getvalue()
 
 
-def _anciennes_cartes(link: str) -> list[Path]:
-    """Cartes d'une version précédente pour ce lien (<empreinte>.png, <empreinte>-v1.png, -v3.png…), la plus
-    récente d'abord : c'est elle qui est servie tant que la carte n'est pas refaite."""
-    dossier = BUILD / DOSSIER_PREVIEWS
-    base = chemin_preview(link)
-    candidates = []
-    for ext in EXTENSIONS_ANCIENNES:
-        candidates += [dossier / f"{base}{ext}", *dossier.glob(f"{base}-v*{ext}")]
-    anciennes = {f for f in candidates if f.exists() and f.name != nom_preview(link)}
-    return sorted(anciennes, key=lambda f: f.stat().st_mtime, reverse=True)
-
-
 def preview_local(link: str, image_path: str | None, titre: str, meta: str, telecharger: bool = True) -> str:
-    """Chemin relatif à la racine de la carte d'un lien (ex. img/previews/<empreinte>-v2.png). La génère si elle
-    n'existe pas dans la version actuelle ; une fois générée, les cartes des versions précédentes sont retirées
-    de build/. Chaîne vide en cas d'erreur, ou si telecharger est faux et qu'aucune carte n'existe."""
+    """Chemin relatif à la racine de la carte d'un lien (ex. img/previews/<empreinte>-v4.jpg). La génère si elle
+    n'existe pas. Chaîne vide si telecharger est faux et qu'elle n'existe pas, ou en cas d'erreur."""
     nom = nom_preview(link)
     preview_path = BUILD / DOSSIER_PREVIEWS / nom
     if preview_path.exists():
         return f"{DOSSIER_PREVIEWS}/{nom}"
 
     if not telecharger:
-        anciennes = _anciennes_cartes(link)
-        return f"{DOSSIER_PREVIEWS}/{anciennes[0].name}" if anciennes else ""
+        return ""
 
     try:
         preview_path.parent.mkdir(parents=True, exist_ok=True)
@@ -223,8 +203,6 @@ def preview_local(link: str, image_path: str | None, titre: str, meta: str, tele
         tmp = preview_path.with_name(preview_path.name + ".tmp")
         tmp.write_bytes(data)
         tmp.replace(preview_path)
-        for ancienne in _anciennes_cartes(link):
-            ancienne.unlink(missing_ok=True)
         return f"{DOSSIER_PREVIEWS}/{nom}"
     except Exception as exc:
         print(f"[preview] erreur lors de la génération du preview pour {link} : {exc}", flush=True)
@@ -233,29 +211,21 @@ def preview_local(link: str, image_path: str | None, titre: str, meta: str, tele
         echecs[link] = datetime.now(timezone.utc).timestamp()
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
         ECHECS_PREVIEWS.write_text(json.dumps(echecs, indent=1), encoding="utf-8")
-        anciennes = _anciennes_cartes(link)
-        return f"{DOSSIER_PREVIEWS}/{anciennes[0].name}" if anciennes else ""
+        return ""
 
 
-def generer_previews(articles: list[dict], images: dict[str, str], telecharger: bool = True,
-                     refaites_max: int = REFAITES_PAR_BUILD, duree_max: float = REFAITES_DUREE_MAX) -> dict[str, str]:
+def generer_previews(articles: list[dict], images: dict[str, str], telecharger: bool = True) -> dict[str, str]:
     """Génère les cartes d'une liste d'articles (les plus récents d'abord).
 
     articles : liste des articles avec 'link', 'title', 'source', 'date'
     images : dict qui mappe link -> chemin_local_image
     telecharger : si True, génère les cartes manquantes ; si False, retourne seulement les existantes
-    refaites_max : au plus ce nombre de cartes d'une version précédente refaites dans ce build (les autres
-                   gardent leur ancien fichier jusqu'aux builds suivants). Les cartes neuves ne sont pas limitées.
-                   0 en build --simple.
-    duree_max : au-delà de ce nombre de secondes passées à refaire des cartes, on s'arrête pour ce build.
 
     Retourne un dict qui mappe link -> chemin_relatif_preview
     """
     previews = {}
     echecs = json.loads(ECHECS_PREVIEWS.read_text(encoding="utf-8")) if ECHECS_PREVIEWS.exists() else {}
     maintenant = datetime.now(timezone.utc).timestamp()
-    refaites = 0
-    debut = time.monotonic()
     plus_ancienne = datetime.min.replace(tzinfo=timezone.utc)
 
     def date_tri(article):
@@ -265,18 +235,9 @@ def generer_previews(articles: list[dict], images: dict[str, str], telecharger: 
     for article in sorted(articles, key=date_tri, reverse=True):
         link = article["link"]
 
-        # Vérifier le cache des erreurs
+        # Vérifier le cache des erreurs : pas de nouvel essai avant DELAI_ECHEC
         if link in echecs and maintenant - echecs[link] < DELAI_ECHEC:
-            anciennes = _anciennes_cartes(link)
-            if anciennes:
-                previews[link] = f"{DOSSIER_PREVIEWS}/{anciennes[0].name}"
             continue
-
-        # Carte d'une version précédente : refaite seulement dans la limite du build
-        a_refaire = telecharger and not (BUILD / DOSSIER_PREVIEWS / nom_preview(link)).exists() and bool(_anciennes_cartes(link))
-        generer = telecharger and (not a_refaire or (refaites < refaites_max and time.monotonic() - debut < duree_max))
-        if a_refaire and generer:
-            refaites += 1
 
         image_path = images.get(link)
         # Corriger le chemin de l'image (BUILD/ / dossier)
@@ -289,10 +250,8 @@ def generer_previews(articles: list[dict], images: dict[str, str], telecharger: 
         meta = f"{date_str} · {article.get('source', '')}"[:60]
         titre = article.get('title', '')
 
-        preview = preview_local(link, image_path, titre, meta, generer)
+        preview = preview_local(link, image_path, titre, meta, telecharger)
         if preview:
             previews[link] = preview
 
-    if refaites:
-        print(f"[previews] {refaites} carte(s) refaite(s) en version {VERSION_PREVIEW}", flush=True)
     return previews

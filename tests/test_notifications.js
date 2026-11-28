@@ -15,7 +15,7 @@ const { attendre, charger, suite } = require('./outils');
   }
 
   let index = [];
-  const { w, d, erreurs } = charger('index.html', '/', {
+  const { w, d, erreurs } = charger('site/index.html', '/site/', {
     avant: (f) => { f.Notification = FauxNotification; },
     index: () => index,
   });

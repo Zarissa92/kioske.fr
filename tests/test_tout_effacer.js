@@ -4,7 +4,7 @@ const { attendre, charger, suite } = require('./outils');
 
 (async () => {
   const t = suite('Tout effacer : bloc Mises à jour sans notification non lue');
-  const { w, d, erreurs } = charger('index.html', '/', {
+  const { w, d, erreurs } = charger('site/index.html', '/site/', {
     avant: (f) => {
       f.localStorage.setItem('kioske_notif_site', '1');
       f.Notification = class { static get permission() { return 'granted'; } static requestPermission() { return Promise.resolve('granted'); } };

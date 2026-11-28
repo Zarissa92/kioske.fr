@@ -47,6 +47,11 @@ CHEMINS_SYSTEME=(
     /etc/fail2ban
     /etc/systemd/system/kioske-veille.service
     /etc/systemd/system/kioske-veille.timer
+    /etc/systemd/system/kioske-liens.service
+    /etc/systemd/system/kioske-liens-purge.service
+    /etc/systemd/system/kioske-liens-purge.timer
+    /etc/systemd/system/kioske-liens-recharger.service
+    /etc/systemd/system/kioske-liens-recharger.path
     /etc/systemd/system/mastodon-articles.service
     /etc/systemd/system/mastodon-articles.timer
     /etc/systemd/system/mastodon-plus-lus.service

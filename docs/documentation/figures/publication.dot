@@ -1,0 +1,22 @@
+// Figure : logigramme de la publication (chapitre Publication sur le serveur)
+digraph publication {
+  graph [rankdir=TB, fontname="Inter", fontsize=11, nodesep=0.35, ranksep=0.35];
+  node [shape=box, style="rounded,filled", fillcolor="#f3f0f7", color="#5b4b73", fontname="Inter", fontsize=9.5];
+  edge [color="#7a6a92", fontname="Inter", fontsize=9, arrowsize=0.7];
+  debut [label="Début : publier_public.py\n(lancé par le timer, toutes les 30 min)", fillcolor="#e3eefc"];
+  verrou [label="Verrou data/build.lock\npris ?", shape=diamond, fillcolor="#fff8e1"];
+  attend [label="Attend la fin de l'autre\nbuild ou publication"];
+  build [label="Construire (sauf --sans-build)\nvoir le logigramme du build"];
+  present [label="build/ présent ?", shape=diamond, fillcolor="#fff8e1"];
+  stop [label="Arrêt : lancer d'abord un build", fillcolor="#fde2e2"];
+  comparer [label="Comparer chaque fichier de build/\navec la racine web"];
+  change [label="Contenu changé\nou fichier absent ?", shape=diamond, fillcolor="#fff8e1"];
+  copier [label="Copier le fichier"];
+  rien [label="Rien à copier"];
+  retirer [label="Retirer images et fichiers disparus ;\ngarder les deux bundles JS précédents"];
+  fin [label="Fin : racine web à jour\n(le timer applique ensuite chown www-data)", fillcolor="#e3eefc"];
+  debut -> verrou; verrou -> attend [label="oui"]; attend -> build; verrou -> build [label="non"];
+  build -> present; present -> stop [label="non"]; present -> comparer [label="oui"];
+  comparer -> change; change -> copier [label="oui"]; change -> rien [label="non"];
+  copier -> retirer; rien -> retirer; retirer -> fin;
+}

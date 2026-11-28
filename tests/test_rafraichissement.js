@@ -8,7 +8,7 @@ const { attendre, charger, clic, suite } = require('./outils');
   let rechargements = 0;
   const heads = [];
 
-  const { w, d, erreurs } = charger('index.html', '/', {
+  const { w, d, erreurs } = charger('site/index.html', '/site/', {
     avant: (f) => {
       const ancien = f.fetch;
       f.fetch = (adresse, options) => {
@@ -24,7 +24,7 @@ const { attendre, charger, clic, suite } = require('./outils');
   w.rechargerPage = () => { rechargements++; };
   await attendre(200);
 
-  t.verif('première vérification : version de référence, sans recharger', rechargements === 0 && heads.length >= 1 && heads[0] === '/index.html');
+  t.verif('première vérification : version de référence, sans recharger', rechargements === 0 && heads.length >= 1 && heads[0] === '/site/index.html');
 
   // Nouvelle version, rien d'ouvert : rechargement
   versionServeur = 'Mon, 16 Nov 2026 05:30:00 GMT';

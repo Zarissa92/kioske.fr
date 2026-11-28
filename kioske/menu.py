@@ -30,18 +30,22 @@ menu/<catégorie>/[<sous-catégorie>/]<document>/index.html, avec le même somma
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 from pathlib import Path
 
 import markdown
 
-from .config import BUILD, NOM_SITE, MENU
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from .config import BUILD, NOM_SITE, MENU, URL_SITE
 from .rendu import page_statique
 from .themes import CHOIX_THEME
 from .texte import cle_alphabetique, esc, slug_categorie
 
-DOSSIER_WEB = "menu"                # build/menu/ et adresse /menu/ (ancienne /ressources/ : 301 dans nginx)
+DOSSIER_WEB = "menu"                # build/menu/ et adresse /menu/
 URL_MENU = "/" + DOSSIER_WEB + "/"
 DOSSIER_IMAGES = "img"              # menu/img/ : images des documents, jamais une catégorie
 EXTENSIONS_IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif"}
@@ -235,6 +239,26 @@ def _meta_dossier(dossier: Path) -> dict[str, str]:
     return meta
 
 
+_DATE_SLASH = re.compile(r"^(\d{2})/(\d{2})/(\d{4})$")
+_DATE_ISO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+
+
+def _date_de_menu(valeur: str) -> datetime | None:
+    """Date de l'en-tête « date » d'un document : jj/mm/aaaa ou aaaa-mm-jj. À midi, heure de Paris (le flux
+    RSS n'a pas d'heure). Vide ou illisible : None, le document n'entre pas dans le flux."""
+    m = _DATE_SLASH.match(valeur or "") or _DATE_ISO.match(valeur or "")
+    if not m:
+        return None
+    if _DATE_SLASH.match(valeur or ""):
+        jour, mois, annee = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    else:
+        annee, mois, jour = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    try:
+        return datetime(annee, mois, jour, 12, 0, tzinfo=ZoneInfo("Europe/Paris"))
+    except ValueError:
+        return None
+
+
 def _entree(fichier: Path, parents: list[str], slug: str, racine: Path) -> dict:
     meta, corps = separer_front_matter(fichier.read_text(encoding="utf-8"))
     html = _html_du_markdown(corps)
@@ -243,6 +267,7 @@ def _entree(fichier: Path, parents: list[str], slug: str, racine: Path) -> dict:
         "slug": slug,
         "chemin": "/".join([*parents, slug]),
         "description": meta.get("description", ""),
+        "date": _date_de_menu(meta.get("date", "")),
         "ordre": _ordre(meta),
         "html": _ameliorer(_choix_theme(html), _base_images(fichier, racine)),
     }
@@ -399,6 +424,63 @@ def copier_images(dossier: Path, racine: Path = MENU) -> int:
         shutil.copyfile(source, cible)
         n += 1
     return n
+
+
+_TITRE_MAJ = re.compile(r"^##\s+(\d{2})/(\d{2})/(\d{4})\b")
+_POINT_MAJ = re.compile(r"^\s*[-*+]\s+(.+)$")
+_LIEN_MD = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+
+
+def flux_des_mises_a_jour(fichier: Path | None = None) -> list[dict]:
+    """Un élément par point de la page Mise à jour (menu/Mise_à_jours.md), daté de sa section « ## jj/mm/aaaa ».
+    Les points sans date de section, ou sous une date impossible (« ## 31/11/2026 »), ne sont pas repris.
+    Lien : la section de la date dans la page Mise à jour (ancre « jjmmaaaa », produite par le rendu du titre).
+    Identifiant (guid) : la date et une empreinte du texte. Il ne dépend pas de la place du point dans le fichier :
+    ajouter un point en haut ne change pas les identifiants des anciens (sinon les lecteurs RSS les reverraient
+    comme nouveaux). Deux points identiques le même jour reçoivent « -2 », « -3 »."""
+    fichier = fichier or (MENU / "Mise_à_jours.md")
+    if not fichier.is_file():
+        return []
+    items, date = [], None
+    vus: dict[str, int] = {}
+    for ligne in fichier.read_text(encoding="utf-8").splitlines():
+        titre = _TITRE_MAJ.match(ligne)
+        if titre:
+            jour, mois, annee = (int(titre.group(i)) for i in (1, 2, 3))
+            try:
+                date = datetime(annee, mois, jour, 12, 0, tzinfo=ZoneInfo("Europe/Paris"))
+            except ValueError:   # date impossible : section non datée, le build continue
+                date = None
+            continue
+        if ligne.startswith("## "):   # une autre section (sans date) : les points suivants ne sont pas datés
+            date = None
+            continue
+        point = _POINT_MAJ.match(ligne)
+        if point and date:
+            texte = _LIEN_MD.sub(r"\1", point.group(1)).replace("**", "").replace("__", "").strip()
+            if not texte:
+                continue
+            base = f"maj-{date:%Y%m%d}-{hashlib.sha1(texte.encode('utf-8')).hexdigest()[:10]}"
+            vus[base] = vus.get(base, 0) + 1
+            guid = base if vus[base] == 1 else f"{base}-{vus[base]}"
+            titre_court = texte if len(texte) <= 120 else texte[:117].rstrip() + "…"
+            items.append({"source": "KiosKe", "title": titre_court,
+                          "link": f"{URL_SITE}/{DOSSIER_WEB}/mise-a-jours/#{date:%d%m%Y}",
+                          "guid": f"{URL_SITE}/{DOSSIER_WEB}/mise-a-jours/{guid}",
+                          "summary": texte, "content": "", "date": date})
+    return items
+
+
+def flux_du_menu(arbre: list[dict]) -> list[dict]:
+    """Entrées du flux RSS du Menu : les documents qui ont une date (en-tête « date »). Les autres n'y entrent pas."""
+    entrees = []
+    for cat in arbre:
+        entrees += cat["entrees"]
+        for sous in cat["sous"]:
+            entrees += sous["entrees"]
+    return [{"source": "Menu", "title": e["titre"], "link": f"{URL_SITE}/{DOSSIER_WEB}/{e['chemin']}/",
+             "summary": e["description"], "content": "", "date": e["date"]}
+            for e in entrees if e.get("date")]
 
 
 def ecrire_menu(nb_articles: int, nb_sources: int) -> int:

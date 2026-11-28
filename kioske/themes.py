@@ -97,7 +97,7 @@ def charger_css_theme() -> str:
     themes, defaut = charger_themes()
     theme_defaut = next(t for t in themes if t["id"] == defaut)
     css_url = theme_defaut.get("css", "")
-    # Si c'est une URL web (/style_red_neon.css), enlever le slash et trouver le fichier local
+    # Si c'est une URL web (/style_trans.css), enlever le slash et trouver le fichier local
     if css_url.startswith("/"):
         css_fichier = css_url.lstrip("/")
     else:
@@ -143,9 +143,11 @@ def _morceaux_de_page() -> tuple[str, str, str, str]:
 
 
 # CSS : feuille de style du thème par défaut (chargée au build).
-CSS = charger_css_theme()
+CSS = charger_css_theme() + "\n" + (PAQUET / "style_porte.css").read_text(encoding="utf-8")
 # CSS_FAVORIS : halo et reflet des cartes de favoris (kioske/style_favoris.css), ajouté à la page d'accueil seule.
-CSS_FAVORIS = (PAQUET / "style_favoris.css").read_text(encoding="utf-8")
+# Les couleurs des types de mythiques (kioske.cfg, [mythique.<nom>]) suivent, générées par kioske/mythiques.py.
+from .mythiques import css_types  # noqa: E402
+CSS_FAVORIS = (PAQUET / "style_favoris.css").read_text(encoding="utf-8") + "\n" + css_types()
 # CSS_MENU : mise en page de la page Menu et de la barre du haut (kioske/style_menu.css),
 # ajouté à l'accueil et à la page Menu.
 CSS_MENU = (PAQUET / "style_menu.css").read_text(encoding="utf-8")
@@ -154,3 +156,13 @@ CSS_MENU = (PAQUET / "style_menu.css").read_text(encoding="utf-8")
 # SCRIPT_THEME   : à mettre dans <head> — liste des thèmes, puis static/theme.js.
 # CHOIX_THEME    : boutons de choix du thème (sans JavaScript, seul le thème par défaut s'affiche).
 ATTRIBUTS_HTML, VARIABLES_HTML, SCRIPT_THEME, CHOIX_THEME = _morceaux_de_page()
+
+def attributs_du_theme(identifiant: str) -> tuple[str, str]:
+    """Attributs et variables de <html> pour un thème donné (la page d'entrée reprend le néon trans)."""
+    themes, _ = charger_themes()
+    d = next((t for t in themes if t["id"] == identifiant), None)
+    if d is None:   # message clair au lieu d'un StopIteration nu (ex. [theme.trans] renommé dans kioske.cfg)
+        connus = ", ".join(t["id"] for t in themes)
+        raise SystemExit(f"thème « {identifiant} » absent de kioske.cfg (thèmes connus : {connus})")
+    attributs = f'data-theme="{esc(d["id"])}" data-fond="{d["fond"]}" data-pluie="{"oui" if d["pluie"] else "non"}"'
+    return attributs, f"--panneau-opacite: {d['opacite_panneau'] / 100:g};"

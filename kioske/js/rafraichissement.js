@@ -30,7 +30,9 @@ function afficherBandeauNouveautes() {
 async function verifierNouvelleVersion() {
   let reponse;
   try {
-    reponse = await fetch('/index.html', { method: 'HEAD', cache: 'no-cache' });
+    // /site/index.html : la page du KiosKe, réécrite à chaque build. /index.html est la page d'entrée,
+    // qui ne change jamais : son Last-Modified resterait figé.
+    reponse = await fetch('/site/index.html', { method: 'HEAD', cache: 'no-cache' });
   } catch (e) { return; }            // hors ligne : on réessaiera
   if (!reponse.ok) return;
   const version = reponse.headers.get('Last-Modified');

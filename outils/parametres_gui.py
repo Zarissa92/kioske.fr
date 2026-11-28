@@ -1,6 +1,7 @@
-"""Éditeur graphique de kioske.cfg (tkinter, bibliothèque standard seulement).
+"""Onglet « Réglages » de l'application outils/kioske_gui.py : éditeur de kioske.cfg (tkinter seulement).
 
-Lancement, avec le Python du projet :
+Lancement, avec le Python du projet (les deux commandes ouvrent la même application) :
+    venv_blog/bin/python outils/kioske_gui.py
     venv_blog/bin/python outils/parametres_gui.py
 
 Le fichier n'est modifié qu'au clic sur « Enregistrer ». Avant, la copie kioske.cfg.bak est faite ; le texte
@@ -17,15 +18,18 @@ from tkinter import messagebox, ttk
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from outils import cfg_editeur as ce  # noqa: E402
 
-SECTIONS_FIXES = [("site", "Site"), ("veille", "Veille"), ("serveur", "Serveur"), ("reseaux", "Réseaux")]
+# Sections modifiables ici. Les sections [mythique.<nom>] ne le sont pas : éditer kioske.cfg.
+SECTIONS_FIXES = [("site", "Site"), ("veille", "Veille"), ("serveur", "Serveur"), ("reseaux", "Réseaux"),
+                  ("panneaux", "Panneaux")]
 
 LIBELLES = {
     "domaine": "Domaine", "nom": "Nom du site", "theme": "Thème par défaut",
     "galerie_principale": "Galerie principale", "galerie_panneau": "Galeries dans les panneaux",
     "articles_flux_rss": "Articles par flux RSS", "videos_par_chaine": "Vidéos par chaîne Twitch",
     "articles_par_source": "Articles par source", "delai_nouvel_essai_heures": "Délai de nouvel essai (heures)",
+    "pause_429_minutes": "Pause après un 429 (minutes)", "pause_429_max_heures": "Pause maximale après un 429 (heures)",
     "ip_jamais_bannies": "Adresses jamais bannies", "ip_publique": "IP publique", "intervalle_timer": "Intervalle de publication",
-    "discord": "Discord", "mastodon": "Mastodon", "rss": "Page RSS",
+    "discord": "Discord", "mastodon": "Mastodon", "rss": "Page RSS", "ordre": "Ordre des panneaux",
     "nom_theme": "Nom affiché", "fond": "Fond", "pluie": "Pluie matricielle", "opacite_panneau": "Opacité du panneau (%)",
     "css": "Feuille de style", "pluie_tete": "Pluie : tête", "pluie_haut": "Pluie : haut",
     "pluie_moyen": "Pluie : milieu", "pluie_bas": "Pluie : bas",
@@ -50,12 +54,12 @@ def indication(section: str, cle: str, doc: ce.Document) -> str:
     return ""
 
 
-class Parametres(tk.Tk):
-    def __init__(self, chemin: Path = ce.CHEMIN_CFG):
-        super().__init__()
+class Parametres(ttk.Frame):
+    """Les réglages de kioske.cfg, en sous-onglets par section."""
+
+    def __init__(self, parent, chemin: Path = ce.CHEMIN_CFG):
+        super().__init__(parent, padding=8)
         self.chemin = chemin
-        self.title(f"KiosKe : réglages ({chemin.name})")
-        self.minsize(640, 480)
         self.doc = ce.lire_fichier(chemin)
         self.originaux: dict[tuple[str, str], str] = {}
         self.variables: dict[tuple[str, str], tk.StringVar] = {}
@@ -67,8 +71,7 @@ class Parametres(tk.Tk):
 
     # ---------- construction ----------
     def _construire(self) -> None:
-        cadre = ttk.Frame(self, padding=8)
-        cadre.pack(fill="both", expand=True)
+        cadre = self
         self.onglets = ttk.Notebook(cadre)
         self.onglets.pack(fill="both", expand=True)
 
@@ -82,10 +85,8 @@ class Parametres(tk.Tk):
         barre = ttk.Frame(cadre)
         barre.pack(fill="x", pady=(8, 0))
         ttk.Label(barre, textvariable=self.statut).pack(side="left")
-        ttk.Button(barre, text="Quitter", command=self._quitter).pack(side="right")
         ttk.Button(barre, text="Annuler les modifications", command=self._annuler).pack(side="right", padx=6)
         ttk.Button(barre, text="Enregistrer", command=self._enregistrer).pack(side="right")
-        self.protocol("WM_DELETE_WINDOW", self._quitter)
 
     def _page(self, section: str, cles: list[str], parent=None) -> ttk.Frame:
         page = ttk.Frame(parent or self.onglets, padding=12)
@@ -150,8 +151,10 @@ class Parametres(tk.Tk):
 
     # ---------- état ----------
     def _charger(self) -> None:
-        for cle, valeur in self.doc.valeurs().items():
-            self.originaux[cle] = valeur
+        # Toutes les valeurs d'origine d'abord : remplir un champ recalcule le statut, qui les compare toutes.
+        # Seulement les réglages qui ont un champ (pas les sections [mythique.<nom>]).
+        self.originaux.update({cle: v for cle, v in self.doc.valeurs().items() if cle in self.variables})
+        for cle, valeur in self.originaux.items():
             self.variables[cle].set(valeur)
         self._maj_statut()
 
@@ -171,11 +174,9 @@ class Parametres(tk.Tk):
         for label in self.erreurs_labels.values():
             label.config(text="")
 
-    def _quitter(self) -> None:
-        if self._modifications() and not messagebox.askyesno(
-                "Quitter", "Des modifications ne sont pas enregistrées. Quitter quand même ?"):
-            return
-        self.destroy()
+    def modifie(self) -> bool:
+        """Vrai s'il reste des modifications non enregistrées (vérifié par la fenêtre avant de quitter)."""
+        return bool(self._modifications())
 
     # ---------- enregistrement ----------
     def _enregistrer(self) -> None:
@@ -186,17 +187,17 @@ class Parametres(tk.Tk):
             for cle, message in erreurs.items():
                 self.erreurs_labels[cle].config(text="✗ " + message)
             messagebox.showerror("Réglages refusés", "\n".join(
-                f"[{s}] {c} : {m}" for (s, c), m in erreurs.items()))
+                f"[{s}] {c} : {m}" for (s, c), m in erreurs.items()), parent=self)
             return
         modifs = self._modifications()
         if not modifs:
-            messagebox.showinfo("Rien à enregistrer", "Aucune modification.")
+            messagebox.showinfo("Rien à enregistrer", "Aucune modification.", parent=self)
             return
         ce.appliquer(self.doc, modifs)
         try:
             sauvegarde = ce.enregistrer(self.doc, self.chemin)
         except (ValueError, OSError) as erreur:
-            messagebox.showerror("Enregistrement impossible", str(erreur))
+            messagebox.showerror("Enregistrement impossible", str(erreur), parent=self)
             return
         for cle, valeur in saisies.items():
             self.originaux[cle] = valeur
@@ -204,11 +205,13 @@ class Parametres(tk.Tk):
         messagebox.showinfo("Enregistré", (
             f"{len(modifs)} réglage(s) enregistré(s).\n"
             f"Ancienne version : {sauvegarde.name}\n\n"
-            "Pour que le site en tienne compte : reconstruire (bin/build_site.py), puis publier."))
+            "Pour que le site en tienne compte : reconstruire (bin/build_site.py), puis publier."), parent=self)
 
 
 def main() -> None:
-    Parametres().mainloop()
+    """Ancienne commande : ouvre l'application complète (onglet Réglages et onglet Éditos)."""
+    from outils import kioske_gui
+    kioske_gui.main()
 
 
 if __name__ == "__main__":

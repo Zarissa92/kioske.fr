@@ -43,7 +43,7 @@ body[data-page="accueil"] > main.panel { box-shadow: 0 0 8px var(--neon-coeur), 
 .btn-favs {
   color: var(--neon-halo);
   border-color: var(--neon-halo);
-  box-shadow: 0 0 2px var(--neon-halo), 0 0 6px rgba(var(--neon-halo-rgb), 0.35), inset 0 0 3px rgba(var(--neon-halo-rgb), 0.25);
+  box-shadow: 0 0 4px var(--neon-halo), 0 0 10px var(--neon-halo), 0 0 20px rgba(var(--neon-halo-rgb), 0.6), inset 0 0 8px rgba(var(--neon-halo-rgb), 0.45);
 }
 button.fav-heart.active { background: rgba(var(--neon-halo-rgb), .25); }
 
@@ -53,3 +53,48 @@ button.fav-heart.active { background: rgba(var(--neon-halo-rgb), .25); }
   text-shadow: 0 0 6px var(--neon-coeur), 0 0 12px var(--neon-coeur), 0 0 24px var(--neon-coeur), 0 0 36px rgba(var(--neon-coeur-rgb), 0.8);
 }
 
+
+/* Néons du thème trans sur la barre du haut, la recherche, le panneau principal et le pied de page (demandés le
+   2026-11-24 : ils n'en avaient pas). Même réglage que le ♡ (.btn-favs) ; la barre garde son trait bleu. */
+.btn-settings, .btn-menu, .btn-favs {
+  border-color: var(--neon-halo);
+  text-shadow: 0 0 6px var(--neon-halo);
+  box-shadow: 0 0 4px var(--neon-halo), 0 0 10px var(--neon-halo), 0 0 20px rgba(var(--neon-halo-rgb), 0.6), inset 0 0 8px rgba(var(--neon-halo-rgb), 0.45);
+}
+.navbar-search input {
+  border-color: var(--neon-halo);
+  box-shadow: 0 0 4px var(--neon-halo), 0 0 10px var(--neon-halo), 0 0 20px rgba(var(--neon-halo-rgb), 0.6), inset 0 0 8px rgba(var(--neon-halo-rgb), 0.45);
+}
+.kioske-navbar {
+  border-bottom-color: var(--neon-coeur);
+  box-shadow: 0 2px 8px -2px var(--neon-coeur), 0 4px 16px -4px var(--neon-halo);
+}
+body[data-page="accueil"] > main.panel {
+  box-shadow: 0 0 12px var(--neon-coeur), 0 0 30px var(--neon-halo), inset 0 0 12px rgba(var(--neon-coeur-rgb), 0.3);
+}
+.pied-page {
+  border-color: var(--neon-halo);
+  box-shadow: 0 0 4px var(--neon-coeur), 0 0 12px var(--neon-halo);
+}
+
+/* Phrase d'accroche de la barre du haut : texte néon (demandé le 2026-11-24), comme les titres du thème trans */
+.navbar-accroche {
+  text-shadow: 0 0 6px var(--neon-coeur), 0 0 12px var(--neon-coeur), 0 0 22px var(--neon-halo);
+}
+
+/* Icônes RSS, Mastodon et Discord de la barre : sans cadre, en néon (demandé le 2026-11-24). Couleurs du thème. */
+.navbar-rss, .navbar-mastodon, .navbar-discord {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--neon-halo);
+  box-shadow: none;
+  text-shadow: none;
+  filter: drop-shadow(0 0 2px var(--neon-halo)) drop-shadow(0 0 6px var(--neon-halo));
+}
+.navbar-rss:hover, .navbar-rss:focus-visible, .navbar-mastodon:hover, .navbar-discord:hover, .navbar-mastodon:focus-visible, .navbar-discord:focus-visible {
+  color: var(--neon-coeur);
+  border: 0;
+  outline: 2px solid var(--neon-coeur);
+  outline-offset: 3px;
+}

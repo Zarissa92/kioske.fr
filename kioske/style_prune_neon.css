@@ -1,4 +1,4 @@
-/* Thème « prune_neon » (néon blanc, blanc remplacé par #993399) : seulement ce qui le différencie de style_default.css (variables et ajouts). */
+/* Thème « prune_neon » (néon prune, #993399) : seulement ce qui le différencie de style_default.css (variables et ajouts). */
 :root {
   --tag-survol: var(--color-text-main);   /* les néons gardent le survol de leur couleur */
   --panneau-fond:rgba(35, 21, 32, 0.7);
@@ -25,3 +25,20 @@
 /* Bordures des titres de panneaux : néon (repos et survol) */
 .groupe :is(h2, h3).titre-categorie, .groupe :is(h2, h3).titre-du-panneau { box-shadow: 0 0 6px #993399, 0 0 14px #993399, inset 0 0 8px rgba(153, 51, 153, 0.4); }
 .groupe :is(h2, h3).titre-categorie:hover, .groupe :is(h2, h3).titre-du-panneau:hover { box-shadow: 0 0 10px #993399, 0 0 24px #993399, inset 0 0 12px rgba(153, 51, 153, 0.5); }
+
+/* Icônes RSS, Mastodon et Discord de la barre : sans cadre, en néon (demandé le 2026-11-24). Couleurs du thème. */
+.navbar-rss, .navbar-mastodon, .navbar-discord {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--neon-halo);
+  box-shadow: none;
+  text-shadow: none;
+  filter: drop-shadow(0 0 2px var(--neon-halo)) drop-shadow(0 0 6px var(--neon-halo));
+}
+.navbar-rss:hover, .navbar-rss:focus-visible, .navbar-mastodon:hover, .navbar-discord:hover, .navbar-mastodon:focus-visible, .navbar-discord:focus-visible {
+  color: var(--neon-coeur);
+  border: 0;
+  outline: 2px solid var(--neon-coeur);
+  outline-offset: 3px;
+}

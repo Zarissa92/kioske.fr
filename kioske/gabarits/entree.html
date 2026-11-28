@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr" ${attributs_html} style="${variables_html}">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="content-language" content="fr">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${titre}</title>
+<meta name="description" content="${description}">
+<!-- Aperçu des liens partagés (Discord, Mastodon…) : mêmes balises que l'accueil (accueil.html) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${nom_site}">
+<meta property="og:title" content="${titre}">
+<meta property="og:description" content="${description}">
+<meta property="og:url" content="${url_site}/">
+<meta property="og:image" content="${url_site}/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${titre}">
+<meta name="twitter:description" content="${description}">
+<meta name="twitter:image" content="${url_site}/preview.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- Flux RSS : juste avant <style> (un « s », pas de href), pour la détection d'Akregator. Test : DetectionDuFlux. -->
+<link rel="alternate" type="application/rss+xml" href="/rss.xml" title="${nom_site} (flux RSS)">
+<style>${css}</style>
+<style>.entree-bouton { display: inline-block; margin-top: 1rem; padding: 0.5rem 1rem; }</style>
+</head>
+<body>
+<main>
+<h1>${nom_site}</h1>
+<div class="panel">
+<p>Pour accéder à kioske.fr, tu dois malheureusement avoir JavaScript d'activé. Merci les robots 🤖</p>
+<p><a class="entree-bouton" href="/site/">Accéder à kioske.fr</a></p>
+</div>
+</main>
+<script src="/entree.js"></script>
+</body>
+</html>

@@ -51,6 +51,11 @@ function afficherCarte(contenu, u) {
   if (ancienne) ancienne.remove();
   carteOuverte.appendChild(contenu.carte);
   carteOuverte.hidden = false;
+  // Identifiant de l'article ouvert : sert à savoir s'il est mythique (top du jour ou récupéré, favoris.js)
+  const panneau = contenu.carte.matches('.panel-article') ? contenu.carte : contenu.carte.querySelector('.panel-article');
+  if (panneau) panneau.dataset.articleId = idArticleDuLien(u.pathname);
+  marquerCarteOuverte();   // effet brillant coupé pour un favori ordinaire (favoris.js)
+  if (panneau && typeof preparerArticle === 'function') preparerArticle(panneau);   // « Récupérer » du top du jour (mythiques.js)
 
   const retour = contenu.carte.querySelector('.btn-retour');
   if (retour) retour.addEventListener('click', fermerCarte);
@@ -61,9 +66,79 @@ function afficherCarte(contenu, u) {
       a.setAttribute('href', a.getAttribute('href').split('?')[0] + '?from=' + encodeURIComponent(from));
     });
   }
+  // Ouverte depuis une tuile de média : Précédent/Suivant suivent les articles de ce média, pas la catégorie
+  const voisins = voisinsDansOrigine(u, from);
+  if (voisins) {
+    const liens = [[contenu.carte.querySelector('a.nav-prev'), voisins.prev], [contenu.carte.querySelector('a.nav-next'), voisins.next]];
+    liens.forEach(([lien, adresse]) => {
+      if (!lien) return;
+      if (adresse) lien.setAttribute('href', adresse + '?from=' + encodeURIComponent(from));
+      else lien.remove();   // premier ou dernier du média : pas de lien, comme sur la page statique
+    });
+  }
+  const voisinsFavoris = voisinsDansGrille(u);
+  if (voisinsFavoris) {
+    poserLienVoisin(contenu.carte, 'nav-prev', voisinsFavoris.prev);
+    poserLienVoisin(contenu.carte, 'nav-next', voisinsFavoris.next);
+  }
   document.title = contenu.titre || titreAccueil;
   updateHearts();
   rafraichirEtiquettesArticles();   // « + » des étiquettes en bas à gauche (etiquettes.js)
+}
+
+// Articles voisins de la carte dans la liste de son média (sourcesData), quand la carte a été ouverte depuis
+// le panneau d'un média (adresse « from » en #source=…). Sens : précédent = plus récent, suivant = plus ancien,
+// comme sur la page statique. Null si l'origine n'est pas un média : la page statique reste alors valable.
+function voisinsDansOrigine(u, from) {
+  if (!from) return null;
+  let hash;
+  try { hash = new URL(from, location.href).hash; } catch (e) { return null; }
+  const cle = new URLSearchParams(hash.slice(1)).get('source');
+  if (!cle || !window.sourcesData || !Object.hasOwn(window.sourcesData, cle)) return null;
+  const liste = window.sourcesData[cle];
+  const id = idArticleDuLien(u.pathname);
+  const i = liste.findIndex(a => a.id === id);
+  if (i < 0) return null;
+  return {
+    prev: i > 0 ? liste[i - 1].url : null,
+    next: i < liste.length - 1 ? liste[i + 1].url : null,
+  };
+}
+
+// Ouverte depuis la grille de « Mes favoris » : Précédent/Suivant parcourent les favoris affichés, dans l'ordre de
+// la grille (tri, étiquettes, média et recherche compris), et non la catégorie de la page statique. La grille est
+// relue à chaque carte : un favori retiré entre-temps n'est plus proposé.
+let grilleOrigine = null;
+function voisinsDansGrille(u) {
+  if (!grilleOrigine || !grilleOrigine.isConnected) return null;
+  const adresses = [...grilleOrigine.querySelectorAll('.carte-fav > a.carte')]
+    .map(a => articleDuSite(a.getAttribute('href') || ''))
+    .filter(x => x)
+    .map(x => x.pathname);
+  const i = adresses.indexOf(u.pathname);
+  if (i < 0) return null;
+  return { prev: i > 0 ? adresses[i - 1] : null, next: i < adresses.length - 1 ? adresses[i + 1] : null };
+}
+
+// Pose (ou retire) le lien Précédent ou Suivant de la barre d'une carte ouverte. Créé s'il manque (premier ou dernier
+// article de sa catégorie) : Précédent en tête de la barre, Suivant à la fin.
+function poserLienVoisin(carte, classe, adresse) {
+  const nav = carte.querySelector('.article-nav');
+  let lien = carte.querySelector('a.' + classe);
+  if (!adresse) {
+    if (lien) lien.remove();
+    return;
+  }
+  if (!lien && nav) {
+    lien = document.createElement('a');
+    const prec = classe === 'nav-prev';
+    lien.className = 'nav-btn ' + classe;
+    lien.textContent = prec ? 'Précédent' : 'Suivant';
+    lien.setAttribute('aria-label', prec ? 'Favori précédent' : 'Favori suivant');
+    if (prec) nav.prepend(lien);
+    else nav.append(lien);
+  }
+  if (lien) lien.setAttribute('href', adresse);
 }
 
 function masquerCarte() {
@@ -114,6 +189,8 @@ document.addEventListener('click', (e) => {
   const u = articleDuSite(lien.href);
   if (!u) return;
   e.preventDefault();
+  // Une carte cliquée fixe l'origine (grille de « Mes favoris » ou non) ; Précédent/Suivant la gardent
+  if (!lien.matches('.carte-ouverte a.nav-btn')) grilleOrigine = lien.closest('#fav-grille');
   const dejaOuverte = carteOuverte && !carteOuverte.hidden;
   ouvrirCarte(u, dejaOuverte ? 'remplacer' : 'ajouter');
 });

@@ -1,9 +1,7 @@
-# Fichiers et dossiers exclus de rsync (kioske_update)
-# Les fichiers avec chemins locaux serveur ne sont pas synchronisés.
-#
-# UTILISATION : ajoute à la fonction fish kioske_update :
-#   rsync ... --filter='. .rsync-filter' ...
-# Ou passe manuellement : rsync -a --delete --filter='. .rsync-filter' ...
+# Filtre rsync de secours, pour un envoi à la main : rsync -a --delete --filter='. .rsync-filter' …
+# Il n'est PAS utilisé par kioske_update : la fonction fish a sa propre liste blanche (bin/, kioske/, accueil/,
+# sources/, static/, menu/, deploy/, data/immuable.json, kioske.cfg, requirements.txt), qui fait foi.
+# Attention : ce filtre exclut kioske.cfg, que kioske_update envoie.
 
 # Fichiers avec chemin serveur en dur (racine web)
 - kioske.cfg
@@ -13,6 +11,9 @@
 - data/cache/
 - .venv
 - venv_blog/
+
+# Obsidian (fichiers et dossiers .obsidian, à tout niveau)
+- .obsidian/
 
 # Répertoires de développement
 - .git/

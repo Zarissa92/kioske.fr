@@ -48,7 +48,7 @@ const { attendre, charger, suite } = require('./outils');
 
   // ---------- menu : Menu et Code de conduite sont des liens vers les pages
   {
-    const { w, d } = charger('index.html', '/');
+    const { w, d } = charger('site/index.html', '/site/');
     await attendre(60);
     t.verif('barre : bouton Menu vers /menu/', !!d.querySelector('.kioske-navbar a.btn-settings[href="/menu/"]'));
     t.verif('menu ⚙️ : pas de lien vers le code de conduite', !d.querySelector('#navbar-menu a[href="/code-de-conduite.html"]'));
@@ -57,7 +57,7 @@ const { attendre, charger, suite } = require('./outils');
 
   // ---------- barre du haut identique sur l'accueil et sur une page statique
   {
-    const accueil = charger('index.html', '/');
+    const accueil = charger('site/index.html', '/site/');
     const statique = charger('code-de-conduite.html', '/code-de-conduite.html');
     await attendre(120);
     // le bouton « Galeries » n'existe que sur l'accueil : on le retire de la comparaison

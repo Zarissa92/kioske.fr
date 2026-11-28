@@ -235,8 +235,9 @@ function saisirEtiquette(bouton, { libelle, valider, annuler, ancre = null, excl
     titre.className = 'propositions-titre';
     titre.textContent = 'Étiquettes existantes';
     menu.appendChild(titre);
+    const couleurs = lireCouleurs();
     existantes.forEach(nom => {
-      const b = document.createElement('button');
+      const b = appliquerCouleur(document.createElement('button'), nom, couleurs);   // couleur choisie, sinon celle du thème
       b.type = 'button';
       b.className = 'etiquette-proposition';
       b.textContent = nom;
@@ -301,7 +302,7 @@ function saisirEtiquette(bouton, { libelle, valider, annuler, ancre = null, excl
 }
 
 // ----- Carte d'article (ouverte ou page d'article). Bouton 🏷 dans la barre du bas, à côté de 📤, même style que
-// ♡ et 📤 : il ouvre la saisie ; un article qui n'est pas en favori y est ajouté d'abord (comme un clic sur ♡).
+// ♡ et 📤 : il ouvre la saisie ; un article qui n'est pas en favori n'est ajouté aux favoris (comme un clic sur ♡) qu'une fois une étiquette appliquée.
 // Les étiquettes de l'article sont sur leur ligne, au-dessus de la barre (cachée s'il n'y en a pas).
 // Les étiquettes d'un article sont une colonne dans le coin en haut à droite du panneau de l'article
 // (et non dans la barre des boutons, qui est collante) : la zone est posée dans le panneau.
@@ -349,6 +350,13 @@ function rafraichirEtiquettesArticles() {
   });
 }
 
+// Champ d'étiquette ouvert : le clic sur 🏷 ne doit pas retirer le focus du champ (sinon la saisie se valide
+// à la sortie, puis le clic la rouvrirait). Le clic le referme ensuite (gestionnaire de clic ci-dessous).
+document.addEventListener('mousedown', e => {
+  const bouton = e.target.closest ? e.target.closest('.article-nav > .etiquette-btn') : null;
+  if (bouton && panneauDe(bouton.closest('.article-nav')).querySelector('.etiquettes-article .etiquette-saisie')) e.preventDefault();
+});
+
 document.addEventListener('click', e => {
   const bouton = e.target.closest('.article-nav button[data-action="saisir-article"], .etiquettes-article button[data-action]');
   if (!bouton) return;
@@ -362,9 +370,13 @@ document.addEventListener('click', e => {
     retirerEtiquette(cle, bouton.dataset.etiquette);
     btn()?.focus();
   } else if (bouton.dataset.action === 'saisir-article') {
-    if (!getFavorites()[cle]) coeur.click();   // ajoute aux favoris (♡, avec son animation)
+    // L'article n'est ajouté aux favoris qu'une fois une étiquette appliquée (voir valider plus bas)
     const zone = panneauDe(nav).querySelector(':scope > .etiquettes-article');
-    if (!zone || !getFavorites()[cle] || zone.querySelector('.etiquette-saisie')) return;
+    // Le champ est déjà ouvert : un second clic sur 🏷 le referme (comme Échap)
+    const ouvert = zone && zone.querySelector('.etiquette-saisie');
+    if (ouvert) { ouvert.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return; }
+    if (!zone) return;
+    const favori = getFavorites()[cle];
     // Le champ s'ouvre au début de la ligne des étiquettes
     const place = document.createElement('span');
     zone.prepend(place);
@@ -372,9 +384,13 @@ document.addEventListener('click', e => {
     const fin = () => { rafraichirEtiquettesArticles(); btn()?.focus(); };
     saisirEtiquette(place, {
       libelle: 'Nouvelle étiquette pour cet article',
-      ancre: nav,
-      exclure: etiquettesDe(getFavorites()[cle]),
-      valider: (texte) => { ajouterEtiquettes(cle, texte); fin(); },
+      ancre: panneauDe(nav),   // menu posé dans le panneau, près de la colonne d'étiquettes (coin haut droit)
+      exclure: favori ? etiquettesDe(favori) : [],
+      valider: (texte) => {
+        if (!getFavorites()[cle]) coeur.click();   // ♡ : ajoute aux favoris, avec son animation
+        ajouterEtiquettes(cle, texte);
+        fin();
+      },
       annuler: fin,
     });
   }
@@ -383,3 +399,39 @@ document.addEventListener('click', e => {
 // Favoris modifiés (♡, étiquettes, import…) : saveFavorites (favoris.js) prévient, les cartes suivent
 document.addEventListener('kioske-favoris', rafraichirEtiquettesArticles);
 rafraichirEtiquettesArticles();   // page d'article ; la carte ouverte appelle la fonction à l'affichage
+
+// ----- Bandeau d'outils : partagé par « Mes favoris » (accueil_favoris.js) et les panneaux (accueil_panneaux.js)
+// Bouton d'outil du bandeau
+function outilBandeau(texte, action, libelle = '') {
+  return boutonEtiquette('etiquette-outil', texte, libelle, action);
+}
+
+// Menu déroulant du bandeau (Trier, Média). change(valeur) met à jour l'état, rafraichir() réaffiche.
+function menuBandeau(id, texte, options, valeur, change, rafraichir) {
+  const etiquette = document.createElement('label');
+  etiquette.className = 'bandeau-tri';
+  etiquette.append(texte + ' : ');
+  const menu = document.createElement('select');
+  menu.id = id;
+  options.forEach(([v, t, desactivee]) => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = t;
+    if (desactivee) o.disabled = true;
+    menu.appendChild(o);
+  });
+  menu.value = valeur;
+  menu.addEventListener('change', () => {
+    change(menu.value);
+    rafraichir();
+    document.getElementById(id)?.focus();
+  });
+  etiquette.appendChild(menu);
+  return etiquette;
+}
+
+// Options du menu Média à partir des médias comptés (Map nom → nombre), « Sans média » à la fin
+function optionsMedia(medias, sansMedia) {
+  const noms = [...medias.keys()].sort((a, b) => (a === sansMedia) - (b === sansMedia) || comparerNoms(a, b));
+  return [['', 'Tous les médias'], ...noms.map(nom => [nom, `${nom} (${medias.get(nom)})`])];
+}

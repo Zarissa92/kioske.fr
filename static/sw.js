@@ -1,12 +1,14 @@
 const CACHE_VERSION = 'kioske-dev'; // remplacé au build par une empreinte du contenu (kioske/construction.py)
 const ASSETS_TO_CACHE = [
   '/',
-  '/index.html',
+  '/site/',
+  '/site/index.html',
   '/rss.html',
   '/hors-ligne.html',        // page montrée sans réseau quand la page demandée n'est pas en cache
   '/menu/',                  // Menu : disponible hors ligne dès l'installation
   '/menu/parametres/',       // page Paramètres
   '/theme.js',
+  '/entree.js',              // page d'entrée : son script envoie au KiosKe, aussi hors ligne
   '/pluie.js',
   '/favicon.svg',
   '/apple-touch-icon.png',
@@ -87,8 +89,14 @@ self.addEventListener('fetch', (event) => {
       url.pathname.endsWith('.xml')) {
     // cache: 'no-cache' : le navigateur revérifie auprès du serveur au lieu de répondre avec sa copie HTTP
     // (sinon une page peut rester ancienne jusqu'à 30 min, et ses nouvelles tuiles n'apparaissent pas).
+    // referrer et referrerPolicy recopiés : avec des options, fetch() prend sinon le service worker comme référent,
+    // et le journal du serveur montrait « https://kioske.fr/sw.js » à la place de la page qui demandait.
     event.respondWith(
-      fetch(event.request, { cache: 'no-cache' })
+      fetch(event.request, {
+        cache: 'no-cache',
+        referrer: event.request.referrer,
+        referrerPolicy: event.request.referrerPolicy,
+      })
         .then((response) => {
           if (response && response.status === 200) {
             const responseClone = response.clone();

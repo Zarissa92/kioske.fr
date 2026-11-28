@@ -5,6 +5,8 @@ et le JavaScript dans kioske/js/. Ce module fabrique les morceaux qui dépendent
 from __future__ import annotations
 
 import json
+import random
+import re
 
 import sys
 from datetime import datetime, timedelta, timezone
@@ -12,9 +14,10 @@ from pathlib import Path
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
-from .config import (CFG, CHAINES_TWITCH, DOMAINE, FLUX_RSS, GALERIE_CANDIDATS, GALERIE_PANNEAU, GALERIE_VISIBLES, NB_GALERIE_BLOC,
+from .config import (BUILD, CHAINES_TWITCH, DOMAINE, FLUX_RSS, valeur, GALERIE_FENETRE_HEURES, GALERIE_PAR_SOURCE, GALERIE_PANNEAU,
                      NOM_SITE, ORDRE_PANNEAUX, PRIORITE_FRANCAIS_HEURES, SOURCES_FRANCAISES, URL_SITE)
 from .gabarits import remplir
+from .images import image_affichable
 from .javascript import json_pour_page
 from .sources import AUTRES, ordre_des_categories, ordres_du_fichier
 from .texte import cle_alphabetique, esc, truncate_label, article_id, slug_article, slug_categorie
@@ -22,23 +25,6 @@ from .themes import ATTRIBUTS_HTML, CHOIX_THEME, CSS, CSS_FAVORIS, CSS_MENU, SCR
 
 # Chemin vers le code de conduite
 CODE_DE_CONDUITE_PATH = Path(__file__).parent.parent / "accueil" / "code-de-conduite.html"
-
-# Icône des flux RSS par catégorie, aux couleurs du drapeau trans.
-
-ICONE_RSS = (
-    '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
-    '<rect y="0" width="20" height="4" fill="#5BCEFA"/>'
-    '<rect y="4" width="20" height="4" fill="#F5A9B8"/>'
-    '<rect y="8" width="20" height="4" fill="#FFFFFF"/>'
-    '<rect y="12" width="20" height="4" fill="#F5A9B8"/>'
-    '<rect y="16" width="20" height="4" fill="#5BCEFA"/>'
-    '<g fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round">'
-    '<circle cx="4.5" cy="15.5" r="1.8" fill="#000" stroke="none"/>'
-    '<path d="M3 10.5a6.5 6.5 0 0 1 6.5 6.5"/>'
-    '<path d="M3 4.5a12.5 12.5 0 0 1 12.5 12.5"/>'
-    "</g></svg>"
-)
-
 
 # Nombre d'images dans la galerie de chaque bloc de catégorie de l'accueil
 
@@ -68,6 +54,87 @@ def _ordre_avec_priorite(items: list[dict]) -> list[int]:
     return sorted(range(len(items)), key=cle, reverse=True)
 
 
+def _ordre_galerie(items: list[dict]) -> list[int]:
+    """Indices des articles pour la grande galerie. Les articles publiés dans les GALERIE_FENETRE_HEURES dernières
+    heures sont tirés au hasard (fenêtre glissante, recalculée à chaque build), au plus GALERIE_PAR_SOURCE par
+    source ; puis le reste, dans l'ordre habituel (_ordre_avec_priorite)."""
+    maintenant = datetime.now(timezone.utc)
+    fenetre = timedelta(hours=GALERIE_FENETRE_HEURES)
+    recents = set()
+    for i, item in enumerate(items):
+        date = item.get("date")
+        if date is None:
+            continue
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=timezone.utc)
+        if maintenant - date <= fenetre:
+            recents.add(i)
+    ordre = _ordre_avec_priorite(items)
+    tirage = [i for i in ordre if i in recents]
+    random.shuffle(tirage)
+    par_source: dict[str, int] = {}
+    tires, restes = [], []
+    for i in tirage:
+        source = items[i].get("source", "")
+        if par_source.get(source, 0) < GALERIE_PAR_SOURCE:
+            par_source[source] = par_source.get(source, 0) + 1
+            tires.append(i)
+        else:
+            restes.append(i)
+    # Ensuite les articles plus anciens que la fenêtre, puis ce qui dépassait le plafond : un flux arrivé d'un coup
+    # ne passe donc pas devant les anciens articles.
+    # Sources françaises tirées : en tête, du plus récent au plus ancien (le tirage au hasard ne les mélange pas)
+    rang = {i: k for k, i in enumerate(ordre)}
+    tires_fr = sorted((i for i in tires if items[i].get("source", "") in SOURCES_FRANCAISES), key=rang.__getitem__)
+    tires_autres = [i for i in tires if items[i].get("source", "") not in SOURCES_FRANCAISES]
+    tires = tires_fr + tires_autres
+    anciens = [i for i in ordre if i not in recents]
+    restes_set = set(restes)
+    return tires + anciens + [i for i in ordre if i in restes_set]
+
+
+# ----- Galeries : la semaine entière, chargée au défilement -----
+# Chaque galerie écrit ses CARTES_DANS_LA_PAGE premières cartes dans la page ; la liste complète (identifiants
+# d'articles, dans l'ordre) et les données des cartes vont dans FICHIER_DONNEES_PANNEAUX (clé « galeries »),
+# que le navigateur charge au premier défilement d'une galerie (galerie.js). Plus de réglage de nombre de cartes :
+# une galerie parcourt les articles des JOURS_GALERIES derniers jours (« Les plus vus » garde son classement).
+CARTES_DANS_LA_PAGE = 12
+JOURS_GALERIES = 7
+_listes_galeries: dict[str, list[str]] = {}      # nom de la galerie → identifiants, dans l'ordre
+_cartes_galeries: dict[str, list[str]] = {}      # identifiant → [titre, image, adresse, source]
+_top_du_jour: list[str] = []                     # identifiants du top du jour (plus lus depuis minuit), dans l'ordre
+
+
+def _dans_la_semaine(item: dict, maintenant: datetime) -> bool:
+    date = item.get("date")
+    if date is None:
+        return False
+    if date.tzinfo is None:
+        date = date.replace(tzinfo=timezone.utc)
+    return maintenant - date <= timedelta(days=JOURS_GALERIES)
+
+
+def _carte(item: dict, previews: dict[str, dict]) -> tuple[str, str, str, str, str]:
+    """(identifiant, titre, image, adresse, source) d'un article, comme les cartes de galerie l'affichent."""
+    apercu = previews.get(item["link"], {})
+    title = apercu.get("title") or item["title"]
+    image = image_affichable(apercu.get("image") or item["image"] or "")
+    art_id = article_id(item["link"])
+    return art_id, title, image, f'/articles/{art_id}-{slug_article(title, item["link"])}/', item.get("source", "")
+
+
+def _attribut_top(art_id: str) -> str:
+    """Marque une carte du top du jour : le navigateur y pose le bouton « Récupérer » (mythiques.js)."""
+    return ' data-top="1"' if art_id in _top_du_jour else ""
+
+
+def _retenir(nom: str, cartes: list[tuple[str, str, str, str, str]]) -> None:
+    """Garde la liste complète d'une galerie pour FICHIER_DONNEES_PANNEAUX (render_page)."""
+    _listes_galeries[nom] = [c[0] for c in cartes]
+    for art_id, titre, image, adresse, source in cartes:
+        _cartes_galeries[art_id] = [titre, image, adresse, source]
+
+
 def render_galerie_bloc(categorie: str, items: list[dict], previews: dict[str, dict]) -> str:
     """Petite galerie d'un bloc de catégorie de l'accueil : ses derniers articles ayant une image.
 
@@ -75,35 +142,35 @@ def render_galerie_bloc(categorie: str, items: list[dict], previews: dict[str, d
     n'a d'image. Même balisage que la grande galerie (flèches < et >) : le script de celle-ci,
     brancherGalerie(), branche toutes les « .galerie-slider » de la page.
     """
-    cartes = []
     # Les articles arrivent source par source, pas par date : on trie d'abord, pour que la galerie montre
-    # les plus récents de la catégorie (et non les premiers de la première source).
-    for item in (items[i] for i in _ordre_avec_priorite(items)):
-        if len(cartes) >= NB_GALERIE_BLOC:
-            break
-        apercu = previews.get(item["link"], {})
-        image = apercu.get("image") or item["image"] or ""
-        title = apercu.get("title") or item["title"]
-        article_url = f'/articles/{article_id(item["link"])}-{slug_article(title, item["link"])}/'
-        source_name = item.get("source", "")
+    # les plus récents de la catégorie (et non les premiers de la première source). Les articles de la semaine.
+    maintenant = datetime.now(timezone.utc)
+    semaine = [_carte(items[i], previews) for i in _ordre_avec_priorite(items) if _dans_la_semaine(items[i], maintenant)]
+    if not semaine:
+        return ""
+    nom = "cat:" + slug_categorie(categorie)
+    _retenir(nom, semaine)
+    cartes = []
+    for art_id, title, image, article_url, source_name in semaine[:CARTES_DANS_LA_PAGE]:
         # Sans image : la carte affiche le titre. Image qui ne charge pas : images_repli.js met le titre à sa place (data-repli="carte").
         if image:
+            # Titre sous l'image, comme dans les galeries de l'accueil
             media = (f'<img src="{esc(image)}" alt="{esc(title)}" loading="lazy" referrerpolicy="no-referrer" '
-                     f'data-repli="carte">')
+                     f'data-repli="carte">'
+                     f'<div class="galerie-carte-titre">{esc(title)}</div>')
             classe = "galerie-carte"
         else:
             media = f'<span class="galerie-carte-texte">{esc(title)}</span>'
             classe = "galerie-carte galerie-carte-sans-image"
         cartes.append(
-            f'<a href="{esc(article_url)}" class="{classe}" title="{esc(title)}" data-source="{esc(source_name)}">{media}</a>'
+            f'<div class="galerie-carte-wrapper" data-source="{esc(source_name)}" data-id="{art_id}"{_attribut_top(art_id)}>'
+            f'<a href="{esc(article_url)}" class="{classe}" title="{esc(title)}">{media}</a></div>'
         )
-    if not cartes:
-        return ""
     return (
         f'<section class="galerie-slider galerie-slider-bloc" data-categorie="{slug_categorie(categorie)}" '
         f'aria-label="Derniers articles en images : {esc(categorie)}">'
         '<button class="galerie-arrow-left" type="button" aria-label="Défiler vers la gauche">&lt;</button>'
-        f'<div class="galerie galerie-bloc">{"".join(cartes)}</div>'
+        f'<div class="galerie galerie-bloc" data-liste="{esc(nom)}" data-cartes="enveloppe" data-repli="carte">{"".join(cartes)}</div>'
         '<button class="galerie-arrow-right" type="button" aria-label="Défiler vers la droite">&gt;</button>'
         '</section>'
     )
@@ -115,70 +182,55 @@ def render_galerie_plus_lus(classement: list[tuple[dict, int]], previews: dict[s
     article sans image affiche son titre. Classement vide (pas de journal) : rien n'est écrit."""
     if not classement:
         return ""
+    tout = [_carte(item, previews) for item, _visiteurs in classement]
+    _retenir("plus_lus", tout)
     cartes = []
-    for item, visiteurs in classement:
-        apercu = previews.get(item["link"], {})
-        title = apercu.get("title") or item["title"]
-        image = apercu.get("image") or item["image"] or ""
-        article_url = f'/articles/{article_id(item["link"])}-{slug_article(title, item["link"])}/'
+    for art_id, title, image, article_url, source_name in tout[:CARTES_DANS_LA_PAGE]:
         if image:
             media = (f'<img src="{esc(image)}" alt="{esc(title)}" loading="lazy" referrerpolicy="no-referrer" '
                      'data-repli="carte">'
-                     f'<div class="galerie-carte-titre">{esc(truncate_label(title))}</div>')
+                     f'<div class="galerie-carte-titre">{esc(title)}</div>')
             classe = "galerie-carte"
         else:
             # Sans image, le titre est déjà affiché dans la carte : pas de second libellé (il se chevauchait)
             media = f'<span class="galerie-carte-texte">{esc(title)}</span>'
             classe = "galerie-carte galerie-carte-sans-image"
         cartes.append(
-            f'<div class="galerie-carte-wrapper" data-source="{esc(item.get("source", ""))}">'
+            f'<div class="galerie-carte-wrapper" data-source="{esc(source_name)}" data-id="{art_id}"{_attribut_top(art_id)}>'
             f'<a href="{esc(article_url)}" class="{classe}" title="{esc(title)}">{media}</a></div>'
         )
-    titre_galerie = "Les + vus " + ("de la semaine" if jours == 7 else f"des {jours} derniers jours")
+    titre_galerie = f"Les plus vus des {jours} derniers jours"
     return (
         '<div class="galerie-plus-lus">'
         f'<h2 class="galerie-titre">{titre_galerie}</h2>'
         f'<section class="galerie-slider" aria-label="{titre_galerie.replace("+", "plus")}">'
         '<button class="galerie-arrow-left" type="button" aria-label="Défiler vers la gauche">&lt;</button>'
-        f'<div class="galerie">{"".join(cartes)}</div>'
+        f'<div class="galerie" data-liste="plus_lus" data-cartes="enveloppe" data-repli="carte">{"".join(cartes)}</div>'
         '<button class="galerie-arrow-right" type="button" aria-label="Défiler vers la droite">&gt;</button>'
         '</section></div>'
     )
 
 
-# GALERIE_VISIBLES, GALERIE_CANDIDATS et NB_GALERIE_BLOC viennent de kioske.cfg (kioske/config.py).
 FICHIER_DONNEES_PANNEAUX = "donnees-accueil.json"   # articles des panneaux de l'accueil (build/)
 CARTES_IMMEDIATES = 5   # cartes de la grande galerie chargées sans attendre (visibles à l'ouverture)
 
 
 def render_galerie(items: list[dict], previews: dict[str, dict]) -> str:
-    """Grande galerie : les derniers articles avec image (GALERIE_CANDIDATS au plus, GALERIE_VISIBLES affichés)."""
-    cartes_galerie = []
-    gal_count = 0
-    gal_indices = []  # Indice réels des articles avec image
-
-    for real_idx in _ordre_avec_priorite(items):
+    """Grande galerie : les articles de la semaine ayant une image, dans l'ordre du tirage (_ordre_galerie).
+    Les CARTES_DANS_LA_PAGE premières sont dans la page ; les autres arrivent au défilement (galerie.js)."""
+    maintenant = datetime.now(timezone.utc)
+    semaine = []
+    for real_idx in _ordre_galerie(items):
         item = items[real_idx]
-        if gal_count >= GALERIE_CANDIDATS:
-            break
-        title = previews.get(item["link"], {}).get("title") or item["title"]
-        image = previews.get(item["link"], {}).get("image") or item["image"] or ""
-
-        # Sauter les articles sans image
-        if not image:
+        if not _dans_la_semaine(item, maintenant):
             continue
+        carte = _carte(item, previews)
+        if carte[2]:   # sans image : pas dans la grande galerie
+            semaine.append(carte)
+    _retenir("principale", semaine)
 
-        gal_indices.append(real_idx)
-        gal_count += 1
-
-    for rang, real_idx in enumerate(gal_indices):
-          item = items[real_idx]
-          title = previews.get(item["link"], {}).get("title") or item["title"]
-          image = previews.get(item["link"], {}).get("image") or item["image"] or ""
-          date = item["date"]
-          date_paris = date.astimezone(ZoneInfo("Europe/Paris")) if date else None
-          date_time_str = date_paris.strftime("%d/%m/%Y<br>%H:%M") if date_paris else ""
-
+    cartes_galerie = []
+    for rang, (art_id, title, image, article_url, source_name) in enumerate(semaine[:CARTES_DANS_LA_PAGE]):
           # Premières cartes : visibles dès l'ouverture, chargées tout de suite (en différé, elles arrivaient
           # en dernier et retardaient l'affichage du contenu principal, le LCP). Les suivantes : en différé.
           chargement = 'fetchpriority="high" ' if rang == 0 else ('' if rang < CARTES_IMMEDIATES else 'loading="lazy" ')
@@ -186,27 +238,13 @@ def render_galerie(items: list[dict], previews: dict[str, dict]) -> str:
               f'<img src="{esc(image)}" alt="{esc(title)}" '
               f'{chargement}referrerpolicy="no-referrer" data-repli="retirer">'
           )
-
-          # Lien vers la page d'article
-          art_id = article_id(item["link"])
-          art_slug = slug_article(title, item["link"])
-          article_url = f"/articles/{art_id}-{art_slug}/"
-
-          # Titre tronqué pour afficher en dessous de la carte
-          titre_court = truncate_label(title)
-          source_name = item.get("source", "")
-
-          # Au-delà de GALERIE_VISIBLES : candidates cachées dès le HTML (sans JavaScript, la galerie garde
-          # sa taille) ; filtrerGaleriePrincipale (flux_personnalise.js) les réaffiche pour remplacer les filtrées.
-          cache = ' style="display:none"' if rang >= GALERIE_VISIBLES else ""
           cartes_galerie.append(
-              f'<div class="galerie-carte-wrapper" data-source="{esc(source_name)}"{cache}>'
+              f'<div class="galerie-carte-wrapper" data-source="{esc(source_name)}" data-id="{art_id}"{_attribut_top(art_id)}>'
               f'<a href="{esc(article_url)}" class="galerie-carte" '
-              f'title="{esc(title)}">{media}<div class="galerie-carte-titre">{esc(titre_court)}</div></a>'
+              f'title="{esc(title)}">{media}<div class="galerie-carte-titre">{esc(title)}</div></a>'
               f'</div>'
           )
 
-      # Ajouter une seule fois le script de retour, pas une fois par carte
     script_galerie = ""   # galerie et repli d'images : dans le bundle commun (javascript.py)
 
     # Titre visible, dans un bloc qui le masque avec la galerie (interrupteur « Grande galerie » des Paramètres)
@@ -218,7 +256,7 @@ def render_galerie(items: list[dict], previews: dict[str, dict]) -> str:
         &lt;
       </button>
 
-      <div class="galerie" data-visibles="{GALERIE_VISIBLES}">
+      <div class="galerie" data-liste="principale" data-cartes="enveloppe" data-repli="retirer">
         {"".join(cartes_galerie)}
       </div>
 
@@ -298,11 +336,42 @@ def pied_de_page() -> str:
                    date_maj=datetime.now(ZoneInfo("Europe/Paris")).strftime("%d/%m/%Y"))
 
 
+# Mots-clés du site : balise keywords de l'accueil (référencement). Ils ne sont plus affichés dans la barre.
+TAGS_BANDEAU = ["medias", "independance", "Anarchie", "lgbtqia", "luttes", "2027", "Transgenre"]
+
+def duree_en_francais(intervalle: str) -> str:
+    """« 30min » → « 30 minutes », « 1h » → « 1 heure », « 2h » → « 2 heures » (format systemd de kioske.cfg).
+    Un format inconnu est repris tel quel."""
+    m = re.fullmatch(r"(\d+)\s*(min|h)", intervalle.strip())
+    if not m:
+        return intervalle
+    n = int(m.group(1))
+    if m.group(2) == "min":
+        return f"{n} minute{'s' if n > 1 else ''}"
+    return f"{n} heure{'s' if n > 1 else ''}"
+
+
+# Phrase d'accroche de la barre du haut : texte visible, dans le HTML (lu par les moteurs et les lecteurs d'écran).
+# La fréquence vient de kioske.cfg ([serveur] intervalle_timer), comme le timer systemd.
+ACCROCHE_BARRE = ("Veille des médias indépendants, des luttes et des voix LGBTQIA+, "
+                  f"mise à jour toutes les {duree_en_francais(valeur('serveur', 'intervalle_timer'))}.")
+# Titre et description de l'accueil (/site/), repris par la page d'entrée (/) : un lien vers kioske.fr partagé sur
+# Discord, Mastodon… affiche le même aperçu que l'accueil, et non le message sur JavaScript.
+# Longueurs visées par les moteurs : titre 50-60 caractères, description 100-130 (coupée au-delà dans les résultats).
+TITRE_ACCUEIL = f"{NOM_SITE} : veille des médias indépendants et des luttes"
+DESCRIPTION_ACCUEIL = f"{ACCROCHE_BARRE} Sans publicité ni pistage."
+
+
+def accroche_html() -> str:
+    """Phrase d'accroche de la barre du haut, sans lien ni script."""
+    return f'<p class="navbar-accroche"><a href="/site/">{esc(ACCROCHE_BARRE)}</a></p>'
+
+
 def barre_et_panneaux(nb_articles: int, nb_sources: int) -> tuple[str, str]:
-    """Barre du haut (marque, compteurs, recherche, ♡, notifications, bouton Menu) et panneaux communs.
+    """Barre du haut (marque, nuage de tags, recherche, ♡, notifications, bouton Menu) et panneaux communs.
     Les mêmes sur toutes les pages."""
     barre = remplir("partiels/barre_haut.html", domaine=DOMAINE, nb_articles=nb_articles, nb_sources=nb_sources,
-                    choix_theme=CHOIX_THEME)
+                    choix_theme=CHOIX_THEME, accroche=accroche_html(), mastodon=valeur('site', 'mastodon'))
     panneaux = remplir("partiels/panneaux_communs.html")
     return barre, panneaux
 
@@ -311,12 +380,16 @@ def barre_et_panneaux(nb_articles: int, nb_sources: int) -> tuple[str, str]:
 def render_page(items: list[dict], previews: dict[str, dict],
                 categories: dict[str, str] | None = None,
                 panneaux: dict[str, str] | None = None,
-                plus_lus: list[tuple[dict, int]] | None = None, jours_plus_lus: int = 7) -> tuple[str, str]:
+                plus_lus: list[tuple[dict, int]] | None = None, jours_plus_lus: int = 7,
+                top_jour: list[str] | None = None) -> tuple[str, str]:
     """La page d'accueil (le KiosKe) et les données de ses panneaux, à écrire dans FICHIER_DONNEES_PANNEAUX.
     Les articles des panneaux (par source et par catégorie, plusieurs Mo) ne sont plus dans la page : le
     navigateur les télécharge au premier panneau ouvert (chargerDonneesAccueil, donnees_accueil.js)."""
     categories = categories or {}
     panneaux = panneaux or {}
+    _listes_galeries.clear()   # listes complètes des galeries, remplies par les render_galerie_* plus bas
+    _cartes_galeries.clear()
+    _top_du_jour[:] = top_jour or []   # top du jour : en tête des galeries, marqué pour le bouton « Récupérer »
 
     # Regroupement par source (clé : URL du flux ou twitch:nom). Le nom affiché est celui de
     # l'article le plus récent, pour qu'un flux renommé n'apparaisse pas deux fois.
@@ -433,13 +506,12 @@ def render_page(items: list[dict], previews: dict[str, dict],
 
     galerie_html = render_galerie(items, previews) + render_galerie_plus_lus(plus_lus or [], previews, jours_plus_lus)
     # Référencement : le titre et la description décrivent le contenu réel (sources et catégories du jour).
-    # Longueurs visées par les moteurs : titre 50-60 caractères, description 100-130 (coupée au-delà dans les résultats).
-    titre_page = f"{NOM_SITE} : veille des médias indépendants et des luttes"
-    description = ("Veille des médias indépendants, des luttes et des voix LGBTQIA+, mise à jour toutes les 30 minutes. "
-                   "Sans publicité ni pistage.")
+    # Ils sont aussi ceux de la page d'entrée (TITRE_ACCUEIL, DESCRIPTION_ACCUEIL).
+    titre_page = TITRE_ACCUEIL
+    description = DESCRIPTION_ACCUEIL
     keywords = ("kioske, veille, médias indépendants, LGBTQIA+, Mélenchon, RSS, Twitch, informatique libre, "
                 "gauchiasses, gauche, 2027, votez, La France insoumise, Rima Hassan, élections, "
-                "Melenchon2027, gauchiasse, fuck le rn")
+                "Melenchon2027, gauchiasse, fuck le rn, " + ", ".join(TAGS_BANDEAU))
 
     # Préparer les données des groupes pour le JavaScript
     groupes_json = {}
@@ -511,7 +583,11 @@ def render_page(items: list[dict], previews: dict[str, dict],
     donnees_json = json_pour_page(
         {"sources_metadata": sources_metadata, "galerie_panneau": 0,
          "donnees_panneaux": "/" + FICHIER_DONNEES_PANNEAUX})
-    donnees_panneaux = json.dumps({"sources": groupes_json, "categories": categories_json, "references": 1},
+    # « galeries » : liste complète de chaque galerie (identifiants) et données de leurs cartes, chargées au
+    # premier défilement d'une galerie (galerie.js) ; la page n'en contient que les premières cartes.
+    galeries_json = {"listes": dict(_listes_galeries), "cartes": dict(_cartes_galeries)}
+    donnees_panneaux = json.dumps({"sources": groupes_json, "categories": categories_json, "references": 1,
+                                   "galeries": galeries_json, "top_jour": list(_top_du_jour)},
                                   ensure_ascii=False, separators=(",", ":"))
 
     # Données structurées (schema.org) : le site et qui le publie, lus par les moteurs de recherche
@@ -519,10 +595,10 @@ def render_page(items: list[dict], previews: dict[str, dict],
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": NOM_SITE,
-        "url": f"{URL_SITE}/",
+        "url": f"{URL_SITE}/site/",
         "description": description,
         "inLanguage": "fr",
-        "publisher": {"@type": "Organization", "name": NOM_SITE, "url": f"{URL_SITE}/",
+        "publisher": {"@type": "Organization", "name": NOM_SITE, "url": f"{URL_SITE}/site/",
                       "logo": f"{URL_SITE}/icon-512.png"},
     })
 
@@ -552,14 +628,44 @@ def render_page(items: list[dict], previews: dict[str, dict],
     return page, donnees_panneaux
 
 
+def render_entree() -> str:
+    """Page d'entrée, à la racine du site : demande d'activer JavaScript. Avec JavaScript,
+    static/entree.js envoie directement sur le KiosKe (/site/) ; sans JavaScript, la page reste affichée.
+    Titre, description et balises d'aperçu (og:, twitter:) sont ceux de l'accueil : c'est cette page que lisent
+    Discord, Mastodon et les autres quand on partage https://kioske.fr/ (ils n'exécutent pas JavaScript)."""
+    from .config import PAQUET
+    from .themes import attributs_du_theme, charger_css_theme
+    # Thème néon trans (kioske.cfg) : le CSS par défaut et sa surcouche, sans la feuille de porte du site
+    # (qui masque la page tant que JavaScript n'a pas posé js-ok).
+    attributs, variables = attributs_du_theme("trans")
+    css = charger_css_theme() + "\n" + (PAQUET / "style_trans.css").read_text(encoding="utf-8")
+    return remplir("entree.html", titre=esc(TITRE_ACCUEIL), description=esc(DESCRIPTION_ACCUEIL),
+                   url_site=URL_SITE, nom_site=esc(NOM_SITE), css=css,
+                   attributs_html=attributs, variables_html=variables)
+
+
 def render_rss_page(categories: dict[str, str] | None = None, items: list[dict] | None = None) -> str:
     """Page RSS : le flux général (rss.xml). Pas de flux par catégorie (voir ecrire_flux_rss)."""
     # Lien vers le flux RSS général
     flux_principal = f'<a href="rss.xml" class="rss-lien rss-principal"><svg viewBox="0 0 20 20" aria-hidden="true"><rect y="0" width="20" height="4" fill="#5BCEFA"/><rect y="4" width="20" height="4" fill="#F5A9B8"/><rect y="8" width="20" height="4" fill="#FFFFFF"/><rect y="12" width="20" height="4" fill="#F5A9B8"/><rect y="16" width="20" height="4" fill="#5BCEFA"/><g fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round"><circle cx="4.5" cy="15.5" r="1.8" fill="#000" stroke="none"/><path d="M3 10.5a6.5 6.5 0 0 1 6.5 6.5"/><path d="M3 4.5a12.5 12.5 0 0 1 12.5 12.5"/></g></svg> {esc(DOMAINE)}</a>'
 
+    # Autres flux du site, seulement ceux qui existent dans ce build (plus-lus.xml, rss-menu.xml)
+    autres = [(nom, adresse, libelle) for nom, adresse, libelle in [
+        ("plus-lus.xml", "plus-lus.xml", "Les articles les plus lus de la semaine"),
+        ("rss-menu.xml", "rss-menu.xml", "Les documents du Menu, par date"),
+        ("rss-mises-a-jour.xml", "rss-mises-a-jour.xml", "Les mises à jour du site (changelog)"),
+    ] if (BUILD / nom).exists()]
+    autres_flux = ""
+    if autres:
+        liens = "".join(
+            f'<a href="{adresse}" class="rss-lien rss-autre"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="16" r="2.5" fill="currentColor"/><path d="M2 9a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M2 2a16 16 0 0 1 16 16" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>{esc(libelle)}</a>'
+            for nom, adresse, libelle in autres)
+        autres_flux = f'<h3>Autres flux</h3>\n    {liens}'
+
     return remplir(
         "rss.html",
         **valeurs_barre(len(items or []), len({i["key"] for i in (items or [])})),
+        autres_flux=autres_flux,
         attributs_html=ATTRIBUTS_HTML,
         variables_html=VARIABLES_HTML,
         nom_site=esc(NOM_SITE),

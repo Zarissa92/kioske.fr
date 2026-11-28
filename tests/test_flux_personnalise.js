@@ -9,7 +9,7 @@ const NOUVELLE = 'https://www.inter-lgbt.org/feed/';
 
 // Tuiles visibles de la sous-catégorie FR, par nom de source
 async function tuilesVisibles(avant) {
-  const { w, d, erreurs } = charger('index.html', '/', { avant });
+  const { w, d, erreurs } = charger('site/index.html', '/site/', { avant });
   await attendre(300);
   const tuiles = [...d.querySelectorAll('.sous-categorie .nuage .tag')]
     .filter(t => t.closest('.sous-categorie').querySelector('.titre-categorie').dataset.categoryName === 'FR');
@@ -45,13 +45,13 @@ async function tuilesVisibles(avant) {
 
   // Bandeau « nouveau flux ajouté » : affiché à l'ouverture, une seule fois par source.
   async function bandeau(avant) {
-    const { w, d, erreurs } = charger('index.html', '/', { avant });
+    const { w, d, erreurs } = charger('site/index.html', '/site/', { avant });
     await attendre(300);
     return { w, d, texte: d.getElementById('flux-nouveau')?.textContent || null, erreurs };
   }
   // Comme au vrai enregistrement : toutes les sources présentes sur la page sont « connues », sauf NOUVELLE
   // (qui n'existait pas encore au moment du choix).
-  const { d: pageSansChoix } = charger('index.html', '/');
+  const { d: pageSansChoix } = charger('site/index.html', '/site/');
   const presentes = [...new Set([...pageSansChoix.querySelectorAll('.nuage .tag')].map(t => t.dataset.sourceKey))];
   const connusSansNouvelle = presentes.filter(k => k !== NOUVELLE);
   t.verif('la page contient la source nouvelle', presentes.includes(NOUVELLE));

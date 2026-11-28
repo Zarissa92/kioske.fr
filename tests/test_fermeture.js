@@ -5,7 +5,7 @@ const { attendre, charger, clic, touche, panneauOuvert, poserHistorique, surAccu
 (async () => {
   const t = suite('Fermeture des panneaux et de la carte');
   const demandes = [];   // adresses demandées par la page (fetch)
-  const { w, d, erreurs } = charger('index.html', '/', { avant: (f) => {
+  const { w, d, erreurs } = charger('site/index.html', '/site/', { avant: (f) => {
     const original = f.fetch; f.fetch = (a, o) => { demandes.push(String(a)); return original(a, o); };
   } });
   await attendre(300);

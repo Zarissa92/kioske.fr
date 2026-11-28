@@ -1,0 +1,20 @@
+# Retire les liens expirés (plus de 30 jours) de la table. Lancé chaque nuit par kioske-liens-purge.timer.
+[Unit]
+Description=Retrait des liens courts expirés (liens_courts.py --purger)
+
+[Service]
+Type=oneshot
+User=kioske-liens
+Group=kioske-liens
+Environment=KIOSKE_LIENS_TABLE=/etc/nginx/kioske-liens.map
+Environment=KIOSKE_LIENS_ETAT=/var/lib/kioske-liens
+ExecStart=/usr/bin/python3 /usr/local/lib/kioske-liens/liens_courts.py --purger
+StateDirectory=kioske-liens
+StateDirectoryMode=0750
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+# Pas d'écriture dans /etc/nginx : le service écrit sa copie de travail dans son dossier d'état (StateDirectory),
+# et kioske-liens-recharger (root) la met en place.
+ProtectHome=yes
+PrivateTmp=yes

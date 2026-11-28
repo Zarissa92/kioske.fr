@@ -17,10 +17,6 @@ const MAJ_VUES_KEY = 'kioske_maj_vues';              // points de la page Mise �
 const MAJ_EFFACEES_KEY = 'kioske_maj_effacees';      // points effacés avec « Tout effacer » : ils ne reviennent pas
 const MENU_URL = '/menu/';                           // sommaire de la page Menu (documents et catégories)
 const MENU_VUES_KEY = 'kioske_menu_vues';            // documents du Menu déjà connus
-// Avant le 2026-11-19, le Menu s'appelait Ressources : ancienne clé et ancienne adresse (redirigée par nginx),
-// reprises une fois pour ne pas notifier tout le Menu comme nouveau.
-const ANCIENNE_MENU_VUES_KEY = 'kioske_ressources_vues';
-const ANCIENNE_URL_MENU = /^\/ressources\//;
 const NOTIF_VUES_KEY = 'kioske_notifications_vues';  // adresses des articles déjà vus (articles, en pause)
 const NOTIF_INTERVALLE = 30 * 60 * 1000;             // ms entre deux vérifications (articles, en pause)
 const NOTIF_MAX_VUES = 5000;                         // au-delà, les plus anciennes sont oubliées
@@ -190,21 +186,9 @@ async function afficherMisesAJour() {
 // Nouveaux documents dans le Menu : une notification (effaçable avec « Tout effacer »). Première lecture
 // silencieuse. La page Mise à jour est exclue (ses points sont déjà notifiés) ; les catégories aussi, car un lien
 // qui sert de préfixe à un autre lien est une catégorie.
-// Reprise des documents connus sous l'ancien nom (clé kioske_ressources_vues, adresses /ressources/…) :
-// copiés dans la nouvelle clé, adresses ramenées à /menu/, puis l'ancienne clé est effacée.
-function reprendreAnciennesVuesMenu() {
-  let anciennes = null;
-  try { anciennes = localStorage.getItem(ANCIENNE_MENU_VUES_KEY); } catch (e) { return; }
-  if (anciennes === null) return;
-  const repris = lireTableau(ANCIENNE_MENU_VUES_KEY).map(h => String(h).replace(ANCIENNE_URL_MENU, MENU_URL));
-  ecrireTableau(MENU_VUES_KEY, [...new Set([...lireTableau(MENU_VUES_KEY), ...repris])]);
-  try { localStorage.removeItem(ANCIENNE_MENU_VUES_KEY); } catch (e) {}
-}
-
 // « baseline » : les documents déjà présents sont connus, sans notification (à l'activation de la vie du site)
 async function verifierMenu(baseline = false) {
   if (!vieNotifActive()) return;
-  reprendreAnciennesVuesMenu();
   let html;
   try { html = await fetch(MENU_URL, { cache: 'no-cache' }).then(r => r.text()); } catch (e) { return; }
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -471,7 +455,7 @@ function createNotificationsPanel() {
   caseVie.type = 'checkbox';
   caseVie.id = 'notif-vie';
   const libelleVie = document.createElement('span');
-  libelleVie.textContent = 'Me prévenir de la vie du site (nouvelles pages du Menu)';
+  libelleVie.textContent = 'La vie du site (nouvelles pages du Menu)';
   ligneVie.append(caseVie, libelleVie);
 
   // Case « nouveaux flux » (utile seulement avec un flux personnalisé)

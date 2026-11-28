@@ -111,6 +111,8 @@ function appliquerMasquesAccueil(visible = () => true) {
     if (carte.closest('.galerie-principale')) return;
     if (carteMasquee(carte)) carte.style.display = 'none';
   });
+  // Les copies du défilement infini (galerie.js) suivent les cartes visibles de « Les plus vus »
+  if (typeof rafraichirBoucleGalerie === 'function') rafraichirBoucleGalerie();
   majBoutonsAccueil();
 }
 

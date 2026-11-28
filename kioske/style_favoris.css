@@ -1,18 +1,27 @@
 /* Effet « shiny » : halo, bordure en dégradé qui tourne, et reflet qui balaie la carte en continu.
    Appliqué aux cartes des favoris (.carte-favori), aux vignettes de la grande galerie (.galerie-principale) et de la galerie « Les plus lus » (.galerie-plus-lus)
-   et à la carte d'article ouverte par-dessus l'accueil (.carte-ouverte .panel-article).
+   et à la carte d'article ouverte par-dessus l'accueil (.carte-ouverte .panel-article.carte-mythique-ouverte).
    Fichier partagé : il est inséré dans la page d'accueil au build (kioske/rendu.py), quel que soit le thème.
    Les couleurs viennent des variables du thème (--neon-coeur, --neon-halo), donc chaque thème garde les siennes.
    Accessibilité : le reflet est léger et ne reste pas sur le texte ; « réduire les animations » coupe
    les mouvements (la bordure reste en dégradé fixe) ; contraste renforcé et couleurs forcées retirent
    halo, dégradé et reflet. */
 
+/* Bordure et reflet réservés aux articles en favori (classes carte-favori et galerie-favori, updateCartesFavorites) :
+   les autres cartes et vignettes n'ont pas de bordure colorée (choix de l'utilisatrice). */
+.carte:not(.carte-favori), .carte:not(.carte-favori):hover, .carte:not(.carte-favori):focus-visible,
+.galerie-carte:not(.galerie-favori), .galerie-carte:not(.galerie-favori):hover, .galerie-carte:not(.galerie-favori):focus-visible {
+  border-color: transparent;
+}
+
 /* Les grilles et la galerie défilent (overflow): sans marge, le halo qui déborde est coupé. */
 #fav-grille {
   padding: 1.2rem;
 }
+/* Marge intérieure : la carte survolée grossit et se soulève (galerie-carte:hover) ; sans marge, le bord du
+   conteneur la rognait en haut et à gauche. */
 :is(.galerie-principale, .galerie-plus-lus > .galerie-slider) > .galerie {
-  padding: .6rem .5rem;
+  padding: 1rem .75rem;
 }
 
 /* Bouton ♡ d'un article ajouté aux favoris : violet. Spécificité plus forte que les règles du thème
@@ -63,34 +72,16 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
   initial-value: 0deg;
 }
 
-/* Halo permanent, aux couleurs du thème. Vignettes de la galerie : halo plus petit. */
-.carte.carte-favori {
-  box-shadow: 0 0 .6rem -.1rem var(--neon-coeur), 0 0 1.4rem -.4rem var(--neon-halo);
-}
-:is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte {
-  box-shadow: 0 0 .35rem -.05rem var(--neon-coeur), 0 0 .8rem -.25rem var(--neon-halo);
-}
-.carte-ouverte .panel-article {
+/* Halo de la carte ouverte : seulement pour un favori mythique (classe carte-mythique-ouverte, favoris.js). */
+.carte-ouverte .panel-article.carte-mythique-ouverte {
   box-shadow: 0 0 .8rem -.2rem var(--neon-coeur), 0 0 2rem -.5rem var(--neon-halo);
 }
 
-/* Bordure en dégradé des cartes et des vignettes : le fond du dessus couvre l'intérieur (padding-box),
-   le dégradé conique n'est visible que dans la bordure (border-box). L'angle tourne en continu. */
-.carte.carte-favori,
-:is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte {
-  border-color: transparent;
-  background-image:
-    linear-gradient(rgba(8, 0, 0, .92), rgba(8, 0, 0, .92)),
-    conic-gradient(from var(--bordure-angle), var(--neon-coeur), #fff, var(--neon-halo), #fff, var(--neon-coeur));
-  background-origin: padding-box, border-box;
-  background-clip: padding-box, border-box;
-  animation: bordure-favori 4s linear infinite;
-}
 
 /* La carte ouverte a une bordure en !important (style_default.css) : on ne la remplace pas. On pose
    par-dessus un anneau de 2 px en dégradé, dans un masque qui ne garde que l'anneau, et placé sur la
    bordure (inset négatif, car un élément absolu se place à l'intérieur de la bordure). */
-.carte-ouverte .panel-article::after {
+.carte-ouverte .panel-article.carte-mythique-ouverte::after {
   content: "";
   position: absolute;
   inset: -2px;
@@ -98,18 +89,16 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
   pointer-events: none;
   border-radius: inherit;
   padding: 2px;
-  background: conic-gradient(from var(--bordure-angle), var(--neon-coeur), #fff, var(--neon-halo), #fff, var(--neon-coeur));
+  background: conic-gradient(from var(--bordure-angle), var(--mythique-bordure));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   animation: bordure-favori 4s linear infinite;
 }
 
-/* Reflet diagonal. Il est hors de la carte (la carte coupe les débordements), balaie la carte pendant
+/* Reflet diagonal de la carte ouverte (les vignettes favorites n'en ont plus : bordure normale). Il est hors de la carte (la carte coupe les débordements), balaie la carte pendant
    la première partie du cycle, puis reste hors de la carte le reste du temps. Seul transform est animé. */
-.carte.carte-favori::before,
-:is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte::before,
-.carte-ouverte .panel-article::before {
+.carte-ouverte .panel-article.carte-mythique-ouverte::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -122,7 +111,7 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
 
 /* L'image d'article de la carte ouverte est en « position: sticky; z-index: 5 » (style_default.css) :
    elle passerait devant le reflet. Le reflet de la carte ouverte passe au-dessus de l'image. */
-.carte-ouverte .panel-article::before {
+.carte-ouverte .panel-article.carte-mythique-ouverte::before {
   z-index: 6;
 }
 
@@ -137,13 +126,12 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
 
 @media (prefers-reduced-motion: reduce) {
   .carte.carte-favori,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte,
-  .carte-ouverte .panel-article::after {
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte.galerie-favori,
+  .carte-ouverte .panel-article.carte-mythique-ouverte::after {
     animation: none;
   }
-  .carte.carte-favori::before,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte::before,
-  .carte-ouverte .panel-article::before {
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte.galerie-favori::before,
+  .carte-ouverte .panel-article.carte-mythique-ouverte::before {
     animation: none;
     display: none;
   }
@@ -151,22 +139,21 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
 
 @media (prefers-contrast: more), (forced-colors: active) {
   .carte.carte-favori,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte,
-  .carte-ouverte .panel-article {
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte.galerie-favori,
+  .carte-ouverte .panel-article.carte-mythique-ouverte {
     box-shadow: none;
   }
   .carte.carte-favori,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte {
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte.galerie-favori {
     background-image: none;
     border-color: var(--color-text-accent);
     animation: none;
   }
-  .carte-ouverte .panel-article::after {
+  .carte-ouverte .panel-article.carte-mythique-ouverte::after {
     display: none;
   }
-  .carte.carte-favori::before,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte::before,
-  .carte-ouverte .panel-article::before {
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte.galerie-favori::before,
+  .carte-ouverte .panel-article.carte-mythique-ouverte::before {
     display: none;
   }
 }
@@ -175,12 +162,34 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
 /* ----- Étiquettes des favoris (etiquettes.js, accueil_favoris.js)
    La carte est un lien : ses étiquettes (des boutons) sont posées à côté, dans .carte-fav, par-dessus le coin
    en haut à droite de la carte. La boîte entière se soulève au survol, étiquettes comprises.
-   Couleur : celle du ♡ et de 📤 du thème (--color-fav-heart), dans les cinq thèmes. Étiquette choisie : fond
+   Couleur : celle du ♡ et de 📤 du thème (--color-fav-heart), dans tous les thèmes. Étiquette choisie : fond
    plus soutenu, contour épais et texte blanc gras (lisible que la couleur du thème soit claire ou foncée). */
 .etiquettes, .fav-etiquettes, .fav-bandeau, .carte-fav { --couleur-etiquette: var(--color-fav-heart, var(--neon-coeur, #b57bff)); }
 .carte-fav { position: relative; min-width: 0; transition: transform .2s; }
 .carte-fav > .carte:hover, .carte-fav > .carte:focus-visible { transform: none; }
-.carte-fav:hover, .carte-fav:focus-within { transform: translateY(-2px); }
+/* Animation de survol sur chaque étiquette de la carte (et plus sur la carte) : la tuile se soulève, un reflet
+   la traverse, et elle a une lueur. Pas de bordure animée, qui reste celle de la carte. Le reflet ne tourne pas
+   en continu : il n'est joué qu'au survol. */
+.carte-fav .etiquettes .etiquette { position: relative; overflow: hidden; transition: transform .2s, box-shadow .2s; }
+.carte-fav .etiquettes .etiquette::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .35) 50%, transparent 60%);
+  transform: translateX(-100%);
+  animation: reflet-favori 4s ease-in-out infinite;
+}
+.carte-fav .etiquettes .etiquette:hover, .carte-fav .etiquettes .etiquette:focus-within {
+  transform: translateY(-2px);
+  box-shadow: 0 0 .5rem -.1rem var(--couleur-etiquette), 0 0 1.2rem -.4rem var(--neon-halo);
+}
+@media (prefers-reduced-motion: reduce) {
+  .carte-fav .etiquettes .etiquette { transition: none; }
+  .carte-fav .etiquettes .etiquette:hover, .carte-fav .etiquettes .etiquette:focus-within { transform: none; }
+  .carte-fav .etiquettes .etiquette::before { animation: none; display: none; }
+}
+html[data-sobre="oui"] .carte-fav .etiquettes .etiquette { transition: none; }
+html[data-sobre="oui"] .carte-fav .etiquettes .etiquette:hover, html[data-sobre="oui"] .carte-fav .etiquettes .etiquette:focus-within { transform: none; box-shadow: none; }
+html[data-sobre="oui"] .carte-fav .etiquettes .etiquette::before { display: none; }
+
 /* Coin en haut à droite de la carte : une étiquette par ligne, alignées à droite. « + » à part, en bas au centre.
    Au-delà de la place (65 % de la hauteur de la carte), la colonne défile. Fond des tuiles presque opaque :
    elles restent lisibles sur l'image de l'article. */
@@ -251,8 +260,6 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
 .fav-etiquettes .etiquette [aria-pressed="true"],
 .fav-etiquettes > [aria-pressed="true"] { color: #fff; font-weight: 700; }
 .fav-etiquettes > [aria-pressed="true"] { background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000); border-color: var(--couleur-etiquette); }
-/* Mode Sélectionner : les étiquettes non choisies ont un contour pointillé (elles attendent un clic) */
-.fav-etiquettes.selection .etiquette:not(:has([aria-pressed="true"])) { border-style: dashed; }
 .fav-etiquettes > .etiquette-nom:hover, .fav-etiquettes > .etiquette-nom:focus-visible,
 .etiquette-outil:hover:not(:disabled), .etiquette-outil:focus-visible { border-color: var(--couleur-etiquette); outline: none; }
 
@@ -265,7 +272,8 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
 }
 .fav-bandeau .etiquette-outil { color: var(--color-light); }
 .fav-bandeau .etiquette-outil:disabled { opacity: .4; cursor: default; }
-.fav-bandeau [data-action="creer"] { border-color: var(--couleur-etiquette); }
+/* Groupe de référence du bandeau (Sélectionner, + Créer, Modifier) : bordure de la couleur des étiquettes */
+.fav-bandeau :is([data-action="selectionner"], [data-action="creer"], [data-action="modifier"]) { border-color: var(--couleur-etiquette); }
 /* Sauvegarde (Télécharger / Charger / Effacer) : groupe à droite du bandeau, même style que ses boutons */
 .fav-bandeau .bandeau-fichiers { display: inline-flex; flex-wrap: nowrap; gap: .4rem; margin-left: auto; }
 /* Gestion des favoris : fond teinté, pour les distinguer des boutons de tri et d'étiquettes */
@@ -294,6 +302,28 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
 .fav-bandeau .outil-droite { margin-left: auto; }
 .bandeau-texte { font-size: var(--taille-etiquette); color: var(--color-light); margin-right: auto; }
 .bandeau-texte ~ .outil-droite { margin-left: 0; }
+/* Recherche dans mes favoris : prend la place libre du bandeau (après le compteur, ou entre les outils) */
+.fav-bandeau .recherche-favoris {
+  flex: 1 1 11rem; min-width: 8rem; max-width: 20rem; margin: 0;
+  font: inherit; font-size: var(--taille-etiquette); color: #fff; background: #000;
+  padding: .3rem .6rem; border: 1px solid var(--couleur-etiquette); border-radius: .4rem;
+}
+.fav-bandeau .recherche-favoris::placeholder { color: var(--color-light); opacity: .7; }
+.fav-bandeau .recherche-favoris:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.fav-bandeau .bandeau-texte:has(+ .recherche-favoris) { margin-right: 0; }
+/* « Terminé » du mode Sélectionner : rouge plein, texte blanc (contraste fort sur tous les thèmes).
+   La couleur se règle par --rouge-termine, qu'un thème peut redéfinir. */
+.fav-bandeau { --rouge-termine: #b00020; --rouge-termine-survol: #7a0014; }
+.fav-bandeau .bouton-termine, .fav-bandeau .bouton-ajout {
+  background: var(--rouge-termine); border-color: var(--rouge-termine); color: #fff; font-weight: 700;
+}
+.fav-bandeau .bouton-termine:hover:not(:disabled), .fav-bandeau .bouton-termine:focus-visible,
+.fav-bandeau .bouton-ajout:hover:not(:disabled), .fav-bandeau .bouton-ajout:focus-visible {
+  background: var(--rouge-termine-survol); border-color: #fff; color: #fff; outline: 2px solid #fff; outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .fav-bandeau .recherche-favoris { flex-basis: 100%; max-width: none; order: -1; }
+}
 
 /* Carte d'article (ouverte ou page d'article) : ses étiquettes en colonne dans le coin en haut à droite,
    comme dans « Mes favoris ». La colonne est posée dans le panneau de l'article (zoneEtiquettesArticle, JS),
@@ -354,8 +384,8 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
   left: 2px; right: 2px; bottom: 2.5rem; max-height: 55%;
 }
 :where(.panel-article) .article-nav { position: sticky; }
-:where(.panel-article) .article-nav > .etiquette-propositions {
-  left: .5rem; right: .5rem; bottom: calc(100% + .3rem); max-height: 40vh; --taille-etiquette: .85rem;
+:where(.panel-article) > .etiquette-propositions {
+  left: auto; right: 1rem; top: 3.6rem; width: min(16rem, 70%); max-height: 50%; --taille-etiquette: .85rem;
 }
 .propositions-titre { text-align: left; flex: 1 0 100%; margin: 0 0 .1rem; font-size: calc(var(--taille-etiquette) * .85); color: var(--color-light); opacity: .8; }
 .etiquette-proposition {
@@ -367,6 +397,18 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
 .etiquette-proposition:hover, .etiquette-proposition:focus-visible {
   background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000); outline: 2px solid var(--couleur-etiquette); outline-offset: 1px;
 }
+
+/* Mode Sélectionner : un clic sur une carte la choisit (contour et coche) ; « + » et × ne servent pas ici */
+#fav-grille.selection .carte-fav > .etiquette-ajout, #fav-grille.selection .carte-fav .etiquette-retirer { display: none; }
+#fav-grille.selection .carte-fav > a.carte { cursor: pointer; }
+.carte-fav.choisie > a.carte { outline: 3px solid var(--couleur-etiquette); outline-offset: 3px; }
+.carte-fav.choisie::after {
+  content: "✓"; position: absolute; top: .45rem; left: .45rem; z-index: 25; pointer-events: none;
+  width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--couleur-etiquette); color: #fff; font-weight: 700; line-height: 1;
+}
+/* Choix proposé sous le bandeau (Appliquer / Retirer une étiquette) : dans le flux, pas posé sur la page */
+.fav-bandeau > .etiquette-propositions { position: static; width: auto; max-height: 40vh; margin-top: .4rem; }
 
 /* Confirmation de suppression d'une étiquette, à la place de sa tuile dans la barre : question, Oui, Non */
 .fav-etiquettes .etiquette.confirmation { border-width: 2px; background: color-mix(in srgb, var(--couleur-etiquette) 30%, #000); }
@@ -380,9 +422,330 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
 #favoris.favoris-page { display: flex; flex-direction: column; gap: .3rem; margin-top: 1rem; }
 #favoris.favoris-page .fav-etiquettes { padding: 0 0 .5rem; }
 #favoris.favoris-page .fav-bandeau { margin: 0 0 .4rem; }
+/* Pages de « Mes favoris » (afficherPagesFavoris, accueil_favoris.js) : sous la grille, allure de la pagination des panneaux */
+.fav-pages { flex-wrap: wrap; gap: .6rem 1rem; padding: .6rem 0 1rem; }
+.fav-pages[hidden] { display: none; }
+.fav-pages .pagination-btn { padding: .4rem .8rem; }
+.fav-pages .pagination-btn:disabled { cursor: default; }
 #favoris.favoris-page > .grille {
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1rem; padding: 1rem .4rem; overflow: visible;
+  grid-template-columns: repeat(auto-fill, minmax(calc(10.9rem * var(--echelle-cartes, 1)), 1fr)); gap: 1rem; padding: 1rem .4rem; overflow: visible;   /* 9,5 rem + 15 %, × l'échelle du curseur */
 }
 @media (max-width: 640px) {
   #favoris.favoris-page > .grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; padding: .6rem .2rem; }
 }
+
+/* Panneaux de source et de catégorie : bandeau comme « Mes favoris ». En mode Sélectionner, un clic sur un
+   article le choisit (contour) ; les outils qui renvoient à « Mes favoris » sont des liens à l'aspect d'outil. */
+.categorie-panneau.selection-articles .grille a.carte { cursor: pointer; }
+.categorie-panneau.selection-articles .grille a.carte.choisie { outline: 3px solid var(--color-fav-heart, #b57bff); outline-offset: 3px; }
+.panneau-bandeau a.etiquette-outil { text-decoration: none; display: inline-flex; align-items: center; }
+/* Bandeau des panneaux : les boutons restent alignés à gauche (le texte du compte ne les repousse pas) */
+.panneau-bandeau .bandeau-texte { margin-right: 0; }
+
+/* Partage des favoris (favoris_partage.js) : pseudo et lien dans le bandeau */
+.fav-bandeau .partage-saisie {
+  flex: 1 1 12rem; min-width: 8rem; max-width: 22rem; margin: 0;
+  font: inherit; font-size: var(--taille-etiquette); color: #fff; background: #000;
+  padding: .3rem .6rem; border: 1px solid var(--couleur-etiquette); border-radius: .4rem;
+}
+.fav-bandeau .partage-lien { flex-basis: 16rem; }
+.fav-bandeau .partage-saisie:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Fenêtre d'information du partage (favoris_partage.js) : par-dessus la page, centrée */
+.partage-popup { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0, 0, 0, 0.6); }
+.partage-popup-boite {
+  max-width: 28rem; padding: 1.2rem 1.4rem; color: var(--color-light, #fff); background: #111;
+  border: 2px solid var(--color-fav-heart, #b57bff); border-radius: .6rem; text-align: center;
+}
+.partage-popup-boite p { margin: 0 0 1rem; line-height: 1.4; }
+.partage-popup-boite .etiquette-confirmer { font: inherit; padding: .4rem 1.2rem; color: #fff; background: #b00020; border: 1px solid #b00020; border-radius: .4rem; cursor: pointer; }
+.partage-popup-boite .etiquette-confirmer:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Étiquettes partagées avec un article (favoris_partage.js) : bloc au-dessus de l'article */
+/* Sous l'image de la carte d'article, avant la ligne date · site · source (montrerEtiquettesPartagees) */
+.etiquettes-partagees { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; margin: .6rem .99rem .2rem; }
+.etiquettes-partagees-texte { font-size: .85rem; color: var(--color-light, #fff); margin-right: .2rem; }
+.etiquettes-partagees .etiquette { padding: .15rem .5rem; color: #fff; border: 1px solid var(--couleur-etiquette); border-radius: .4rem; font-size: .85rem; }
+.etiquettes-partagees-ajout { font: inherit; font-size: .85rem; padding: .2rem .6rem; color: #fff; background: #b00020; border: 1px solid #b00020; border-radius: .4rem; cursor: pointer; }
+.etiquettes-partagees-ajout:disabled { opacity: .6; cursor: default; }
+
+
+/* Carte mythique : l'image suit le rayon intérieur de la bordure (rayon extérieur moins 6 px). Sans cela, son coin
+   dépasse la bordure arrondie et dessine un arc sombre dans les angles haut. */
+.galerie-carte.galerie-mythique img { border-radius: calc(var(--rayon-panneau) - 6px); }
+.carte.carte-mythique .carte-image { border-radius: calc(var(--rayon-carte, 20px) - 6px); }
+
+/* ----- Top du jour : bouton « Récupérer » et carte mythique (mythiques.js) -----
+   Un article du top du jour a un bouton à la place de son titre (carte .recuperable : le bouton est dans
+   l'enveloppe, à côté du lien). Récupéré, il devient une carte mythique : la plus marquante du site, bien plus
+   que la carte favorite. Bordure de 6 px (les cartes en ont 3), double halo qui respire, reflet large et
+   vif, anneau intérieur. Mêmes règles dans « Mes favoris » (.carte.carte-mythique) et dans les galeries
+   (.galerie-carte.galerie-mythique). Couleurs du thème (--neon-coeur, --neon-halo). */
+/* Toujours positionnée : pendant la fête, le bouton (absolu) reste dans sa carte, même une fois la carte mythique */
+.galerie-carte-wrapper { position: relative; }
+.galerie-carte-wrapper.recuperable > .galerie-carte .galerie-carte-titre { visibility: hidden; }
+/* Couleurs du thème, comme les boutons du site (.panneau-bouton, style_default.css) */
+.bouton-recuperer {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  z-index: 6;   /* au-dessus du lien survolé (galerie-carte:hover, z-index 5, style_default.css) : le bouton reste visible */
+  padding: .35rem .3rem; border: 0; border-top: var(--border-article-lien);
+  background: #0a0000; color: var(--color-text-main); cursor: pointer;
+  font-family: inherit; font-weight: 700; font-size: .72rem; line-height: 1.2;
+  text-transform: uppercase; letter-spacing: .05em;
+}
+.bouton-recuperer:hover, .bouton-recuperer:focus-visible {
+  background: var(--color-text-main); color: #000; outline: none;
+}
+
+@keyframes dore-respire {
+  0%, 100% { opacity: .5; }
+  50% { opacity: 1; }
+}
+/* Le cadre, le dégradé qui tourne et les halos. --neon-coeur, --neon-halo et --mythique-bordure (drapeau) viennent
+   de kioske.cfg : [mythique.<nom>] pour un type, [mythiques] sans type (css_types, kioske/mythiques.py, ajouté à la
+   fin de ce fichier). Toute mythique a donc ses trois couleurs, quel que soit le thème. */
+.carte.carte-mythique,
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique {
+  position: relative;
+  border: 6px solid transparent;
+  background-image:
+    linear-gradient(rgba(8, 0, 0, .9), rgba(8, 0, 0, .9)),
+    conic-gradient(from var(--bordure-angle), var(--mythique-bordure));
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  box-shadow: 0 0 .5rem -.05rem var(--neon-coeur), 0 0 1.2rem -.2rem var(--neon-halo), inset 0 0 1rem -.3rem var(--neon-coeur);
+  animation: bordure-favori 3s linear infinite;
+}
+/* Le reflet : large et vif, il traverse la carte deux fois par cycle (une seule passe pour la galerie) */
+.carte.carte-mythique::before,
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .6) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: reflet-favori 2.6s ease-in-out infinite;
+}
+/* Le halo extérieur respire : il se voit même quand la carte est dans une grille */
+.carte.carte-mythique::after {
+  content: "";
+  position: absolute;
+  inset: -.5rem;
+  border-radius: inherit;
+  z-index: -1;
+  pointer-events: none;
+  box-shadow: 0 0 1.6rem .2rem var(--neon-halo);
+  animation: dore-respire 3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .carte.carte-mythique,
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique,
+  .carte.carte-mythique::after {
+    animation: none;
+  }
+  .carte.carte-mythique::before,
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
+    animation: none;
+    display: none;
+  }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .carte.carte-mythique,
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique {
+    background-image: none;
+    border-color: var(--color-text-accent);
+    animation: none;
+    box-shadow: none;
+  }
+  .carte.carte-mythique::before, .carte.carte-mythique::after,
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
+    display: none;
+  }
+}
+
+/* Cartes d'article des listes (panneaux, catégories, recherche) du top du jour : l'enveloppe porte le bouton à
+   côté du lien ; sous le bouton, le texte de la carte est caché (il est remplacé par le bouton). */
+.carte-enveloppe { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.carte-enveloppe > .carte { width: 100%; }
+.carte-enveloppe.recuperable > .carte .carte-corps { visibility: hidden; }
+/* Bouton de la page d'article et de la carte ouverte : sur toute la largeur, au-dessus du lien « Lire sur … »
+   (preparerArticle, mythiques.js) */
+.bouton-recuperer.bouton-recuperer-article {
+  position: static; z-index: auto; display: block; width: 100%; box-sizing: border-box;
+  margin: 0 0 .6rem; padding: .7rem .8rem; border: var(--border-article-lien);
+  font-size: .9rem;
+}
+/* Carte de « Mes favoris » du top du jour : sur toute la largeur de la carte, en bas, au-dessus du « + » des
+   étiquettes (preparerCartesFavoris, mythiques.js). Le texte de la carte s'arrête au-dessus du bouton. */
+.bouton-recuperer.bouton-recuperer-fav {
+  left: .7rem; right: .7rem; bottom: 2.3rem; z-index: 3;
+  padding: .55rem .6rem; border: var(--border-article-lien); font-size: .8rem;
+}
+.carte-fav:has(> .bouton-recuperer-fav) .carte-corps { margin-bottom: 4.9rem; }
+/* Récupérer : le bouton pulse comme le ♡ à l'ajout (animerAjout, favoris.js ; keyframes coeur-pulse plus haut) */
+/* Fête de la récupération (animerFete, mythiques.js) : le bouton rebondit, un anneau s'élargit, des étoiles de
+   toutes tailles partent de lui. Plus visible que la pulsation du ♡ des favoris. */
+.bouton-recuperer.fete { animation: fete-rebond .8s cubic-bezier(.2,.9,.3,1.3); }
+@keyframes fete-rebond {
+  0% { transform: scale(1) rotate(0deg); }
+  30% { transform: scale(1.45) rotate(-4deg); }
+  55% { transform: scale(.92) rotate(3deg); }
+  80% { transform: scale(1.1) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.fete-groupe { position: fixed; width: 0; height: 0; pointer-events: none; z-index: 10010; }
+.fete-anneau {
+  position: absolute; left: -2.5rem; top: -1.1rem; width: 5rem; height: 2.2rem; border-radius: 50%;
+  border: 4px solid var(--neon-coeur); box-shadow: 0 0 1.4rem var(--neon-halo), inset 0 0 .8rem var(--neon-halo);
+  animation: fete-anneau .9s ease-out forwards;
+}
+@keyframes fete-anneau {
+  0% { transform: scale(.3); opacity: 1; }
+  100% { transform: scale(3.2); opacity: 0; }
+}
+.fete-etoile {
+  position: absolute; left: calc(var(--taille) * -.5); top: calc(var(--taille) * -.5);
+  width: var(--taille); height: var(--taille);
+  background: var(--couleur);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  filter: drop-shadow(0 0 .5rem var(--neon-halo)) drop-shadow(0 0 .15rem #fff);
+  opacity: 0;
+  animation: fete-etoile 1.1s ease-out forwards;
+}
+@keyframes fete-etoile {
+  0% { transform: translate(0, 0) scale(.2) rotate(0deg); opacity: 1; }
+  60% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.3) rotate(220deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bouton-recuperer.fete, .fete-anneau, .fete-etoile { animation: none; }
+  .fete-anneau, .fete-etoile { display: none; }
+}
+html[data-sobre="oui"] .fete-groupe { display: none; }
+html[data-sobre="oui"] .bouton-recuperer.fete { animation: none; }
+
+/* Bordure fixe de 4 px (la mythique en a 6 et tourne) : pas de rotation, de reflet ni de halo, réservés à la carte
+   mythique. --degrade-fixe donne ses couleurs.
+   - Favori ordinaire, partout (galeries, panneaux, catégories, recherche, « Mes favoris ») : couleur du thème et blanc.
+   - Top du jour pas encore récupéré, avec un type (data-mythique sur l'enveloppe .recuperable, mythiques.js) : les
+     couleurs de son type, le jour même. Sa règle vient après et pèse au moins autant : un top du jour déjà en favori
+     prend son type. */
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-favori:not(.galerie-mythique),
+.carte.carte-favori:not(.carte-mythique),
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
+.carte-enveloppe.recuperable[data-mythique] > .carte.carte {
+  --degrade-fixe: var(--color-text-main), #fff, var(--color-text-main), #fff, var(--color-text-main);
+  border: 4px solid transparent;
+  background-image:
+    linear-gradient(rgba(8, 0, 0, .92), rgba(8, 0, 0, .92)),
+    conic-gradient(var(--degrade-fixe));
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  animation: none;
+}
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
+.carte-enveloppe.recuperable[data-mythique] > .carte.carte {
+  --degrade-fixe: var(--mythique-bordure);
+}
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) :is(.galerie-carte.galerie-favori:not(.galerie-mythique), .recuperable[data-mythique] > .galerie-carte) img {
+  border-radius: calc(var(--rayon-panneau) - 4px);
+}
+/* Contraste renforcé, couleurs forcées : bordure simple, sans dégradé (mêmes sélecteurs, pour peser autant) */
+@media (prefers-contrast: more), (forced-colors: active) {
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-favori:not(.galerie-mythique),
+  .carte.carte-favori:not(.carte-mythique),
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
+  .carte-enveloppe.recuperable[data-mythique] > .carte.carte {
+    background-image: none;
+    border-color: var(--color-text-accent);
+  }
+}
+.recuperable[data-mythique] > .bouton-recuperer, .bouton-recuperer-article[data-mythique], .bouton-recuperer-fav[data-mythique] {
+  color: var(--neon-coeur); border-top-color: var(--neon-coeur);
+}
+/* Bouton de la page d'article, de la carte ouverte et de « Mes favoris » : bordure de 4 px aux couleurs du type
+   (son drapeau), comme la carte du top */
+:is(.bouton-recuperer-article, .bouton-recuperer-fav)[data-mythique] {
+  border: 4px solid transparent;
+  background-image:
+    linear-gradient(#0a0000, #0a0000),
+    conic-gradient(var(--mythique-bordure));
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+}
+.recuperable[data-mythique] > .bouton-recuperer:is(:hover, :focus-visible),
+.bouton-recuperer-article[data-mythique]:is(:hover, :focus-visible),
+.bouton-recuperer-fav[data-mythique]:is(:hover, :focus-visible) {
+  background: var(--neon-coeur); color: #000;
+}
+:is(.bouton-recuperer-article, .bouton-recuperer-fav)[data-mythique]:is(:hover, :focus-visible) {
+  background-image:
+    linear-gradient(var(--neon-coeur), var(--neon-coeur)),
+    conic-gradient(var(--mythique-bordure));
+}
+
+/* Étiquettes d'un favori sur sa carte hors de « Mes favoris » (rafraichirEtiquettesCartes, mythiques.js) : même
+   colonne et mêmes tuiles que « Mes favoris », en lecture seule (pas de bouton, pas d'interaction). */
+/* Décalée vers le bas et vers la gauche : la bordure de la carte (4 à 6 px) et son arrondi ne sont plus rognés */
+.etiquettes-carte {
+  --decalage-etiquettes: .4rem;
+  position: absolute; top: .7rem; right: .9rem; z-index: 6;
+  max-width: calc(100% - 2 * var(--decalage-etiquettes)); max-height: 65%;
+  display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: .25rem;
+  overflow: hidden; pointer-events: none;
+}
+.etiquettes-carte .etiquette {
+  background: color-mix(in srgb, var(--couleur-etiquette, var(--color-fav-heart, #b57bff)) 25%, rgba(0, 0, 0, .85));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .6);
+  border-radius: .6rem; padding: .1rem .45rem; font-size: .72rem; line-height: 1.25;
+  color: #fff; max-width: 100%;
+}
+.etiquettes-carte .etiquette-texte { overflow-wrap: anywhere; }
+
+/* Survol de la carte : ses étiquettes ont la même valeur de survol que la carte (style_default.css : galeries
+   7 px et 1,07, panneaux 3 px et 1,04, listes 2 px), avec la même transition, plus une lueur et un reflet. Le survol
+   porte sur la carte entière : les étiquettes ne le reçoivent pas. */
+.etiquettes-carte { overflow: visible; }
+.etiquettes-carte .etiquette {
+  position: relative; overflow: hidden;
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease;
+}
+.etiquettes-carte .etiquette::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .35) 50%, transparent 60%);
+  transform: translateX(-100%);
+}
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider) .galerie-carte-wrapper:hover .etiquettes-carte .etiquette {
+  transform: translateY(-7px) scale(1.07);
+}
+.galerie-panneau .galerie-carte-wrapper:hover .etiquettes-carte .etiquette {
+  transform: translateY(-3px) scale(1.04);
+}
+.carte-enveloppe:hover .etiquettes-carte .etiquette {
+  transform: translateY(-2px);
+}
+.galerie-carte-wrapper:hover .etiquettes-carte .etiquette,
+.carte-enveloppe:hover .etiquettes-carte .etiquette {
+  box-shadow: 0 0 .5rem -.1rem var(--couleur-etiquette), 0 0 1.2rem -.4rem var(--neon-halo);
+}
+.galerie-carte-wrapper:hover .etiquettes-carte .etiquette::before,
+.carte-enveloppe:hover .etiquettes-carte .etiquette::before {
+  animation: reflet-favori 1.6s ease-in-out 1;
+}
+/* Réduire les animations et mode sobre : pas de mouvement, la lueur reste */
+@media (prefers-reduced-motion: reduce) {
+  .etiquettes-carte .etiquette, .etiquettes-carte .etiquette::before { transition: none; animation: none !important; }
+  .etiquettes-carte .etiquette { transform: none !important; }
+  .etiquettes-carte .etiquette::before { display: none; }
+}
+html[data-sobre="oui"] .etiquettes-carte .etiquette { transition: none; transform: none !important; }
+html[data-sobre="oui"] .etiquettes-carte .etiquette::before { display: none; }
+
+/* Panneau « Charger des favoris » : un fichier, ou un lien partagé à coller (accueil_favoris.js) */
+.fav-charger { margin: .6rem auto; max-width: 42rem; padding: .8rem 1rem; border: var(--border-article-lien); border-radius: var(--rayon-panneau); display: flex; flex-direction: column; gap: .5rem; }
+.fav-charger p { margin: 0; }
+.fav-charger-ligne { display: flex; gap: .5rem; flex-wrap: wrap; }
+.fav-charger-ligne input { flex: 1 1 14rem; min-width: 0; padding: .4rem .6rem; background: #0a0000; color: var(--color-text-main); border: var(--border-article-lien); font: inherit; }
+.fav-charger-erreur { color: var(--color-text-accent); min-height: 1.2em; }

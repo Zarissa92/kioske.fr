@@ -9,7 +9,7 @@
   if (!installee) return;
 
   // Page où ramène le socle, calculée au chargement (null = on est sur l'accueil)
-  const parente = (location.pathname === '/' || location.pathname === '/index.html') ? null : '/';
+  const parente = (location.pathname === '/site/' || location.pathname === '/site/index.html') ? null : '/site/';
 
   // Première page de l'app : rien derrière dans l'historique, ou page ouverte par le socle
   let premiere = history.length <= 1;
@@ -36,7 +36,7 @@
     if (!(e.state && e.state.socle)) return;
     if (parente === null) {
       // Accueil : les panneaux et la carte viennent d'être refermés, on reste sur l'accueil
-      try { history.pushState(null, '', '/'); } catch (err) {}
+      try { history.pushState(null, '', '/site/'); } catch (err) {}
     } else {
       try { sessionStorage.setItem('kioske-premiere', '1'); } catch (err) {}
       location.replace(parente);

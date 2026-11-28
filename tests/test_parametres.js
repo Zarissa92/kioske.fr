@@ -6,7 +6,7 @@ const { attendre, charger, suite } = require('./outils');
   const t = suite('Page Paramètres et personnalisation du flux');
 
   // 1. Lien « Personnaliser mon flux » : le panneau s'ouvre sur l'accueil, l'adresse redevient /
-  let r = charger('index.html', '/?flux=personnaliser');
+  let r = charger('site/index.html', '/site/?flux=personnaliser');
   await attendre(300);
   const panneau = r.d.getElementById('container-custom-flux');
   t.verif('?flux=personnaliser : panneau de personnalisation ouvert', !!panneau && !panneau.hidden);
@@ -18,7 +18,7 @@ const { attendre, charger, suite } = require('./outils');
   r = charger('menu/parametres/index.html', '/menu/parametres/');
   await attendre(200);
   const d = r.d;
-  t.verif('lien « Personnaliser mon flux » présent', !!d.querySelector('main a[href="/?flux=personnaliser"]'));
+  t.verif('lien « Personnaliser mon flux » présent', !!d.querySelector('main a[href="/site/?flux=personnaliser"]'));
   const blocs = d.getElementById('btn-galeries-blocs');
   const grande = d.getElementById('btn-grande-galerie');
   const plusLus = d.getElementById('btn-galerie-plus-lus');
@@ -57,5 +57,19 @@ const { attendre, charger, suite } = require('./outils');
   t.verif('catégorie : masquée après second clic', premier.textContent.includes('masquée') && r.w.localStorage.getItem('kioske-galerie-cat-' + slug) === '0');
   t.verif('Paramètres (catégories) : aucune erreur JavaScript', r.erreurs.length === 0, r.erreurs.join(' | '));
   r.w.close();
+
+  // 5. Taille des cartes des galeries : curseur de 90 à 130, valeur par défaut 100, mémorisée, posée sur <html>
+  r = charger('menu/parametres/index.html', '/menu/parametres/');
+  await attendre(200);
+  const curseurGalerie = r.d.getElementById('reglage-echelle-galeries');
+  t.verif('curseur des galeries présent, de 90 à 130', !!curseurGalerie && curseurGalerie.min === '90' && curseurGalerie.max === '130');
+  t.verif('curseur des galeries : 100 % par défaut', curseurGalerie.value === '100' && r.d.getElementById('echelle-galeries-valeur').textContent === '100 %');
+  curseurGalerie.value = '120';
+  curseurGalerie.dispatchEvent(new r.w.Event('input'));
+  t.verif('curseur des galeries : variable posée sur <html>', r.d.documentElement.style.getPropertyValue('--echelle-galeries') === '1.2');
+  t.verif('curseur des galeries : 120 % mémorisé', r.w.localStorage.getItem('kioske_echelle_galeries') === '120' && r.d.getElementById('echelle-galeries-valeur').textContent === '120 %');
+  t.verif('Paramètres (galeries) : aucune erreur JavaScript', r.erreurs.length === 0, r.erreurs.join(' | '));
+  r.w.close();
+
   t.fin();
 })();

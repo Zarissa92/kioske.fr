@@ -3,7 +3,7 @@ const { attendre, charger, suite } = require('./outils');
 
 (async () => {
   const t = suite('Barre : bouton Menu, sans menu ⚙️');
-  const { w, d, erreurs } = charger('index.html', '/');
+  const { w, d, erreurs } = charger('site/index.html', '/site/');
   await attendre(200);
   t.verif('plus de bouton ⚙️ dans la barre', !d.getElementById('btn-menu'));
   t.verif('plus de menu déroulant dans la barre', !d.getElementById('navbar-menu'));

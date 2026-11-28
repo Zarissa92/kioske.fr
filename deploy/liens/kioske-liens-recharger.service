@@ -1,0 +1,7 @@
+# Déclenché par kioske-liens-recharger.path. Tourne en root : seul ce service a le droit de recharger nginx.
+[Unit]
+Description=Test et rechargement de nginx après une modification de la table des liens courts
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kioske-liens-recharger

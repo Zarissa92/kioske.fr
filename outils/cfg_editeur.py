@@ -32,6 +32,8 @@ SCHEMA = {
     ("veille", "videos_par_chaine"): ("entier", 0, 200),
     ("veille", "articles_par_source"): ("entier", 0, 100000),   # 0 = tous
     ("veille", "delai_nouvel_essai_heures"): ("entier", 1, 720),
+    ("veille", "pause_429_minutes"): ("entier", 1, 1440),
+    ("veille", "pause_429_max_heures"): ("entier", 1, 168),
     ("serveur", "ip_jamais_bannies"): ("texte",),
     ("serveur", "intervalle_timer"): ("texte",),        # format systemd : 30min, 1h…
     ("reseaux", "discord"): ("texte",),                 # vide = lien désactivé

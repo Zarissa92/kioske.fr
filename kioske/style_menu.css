@@ -23,7 +23,7 @@
   box-sizing: border-box;
 }
 @media (min-width: 1100px) {
-  .menu-page { padding-inline: calc((100vw - min(1100px, calc((100vw - 2rem) / 1.25))) / 2); }
+  .menu-page { padding-inline: calc((100vw - min(1800px, calc((100vw - 2rem) * 0.82))) / 2); }
 }
 @media (max-width: 900px) {
   .menu-page { padding-inline: 1rem; }

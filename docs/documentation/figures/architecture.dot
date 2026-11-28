@@ -1,0 +1,46 @@
+// Figure : vue d'ensemble (docs/documentation/documentation.md, chapitre Architecture)
+digraph architecture {
+  graph [rankdir=TB, fontname="Inter", fontsize=11, nodesep=0.35, ranksep=0.5];
+  node [shape=box, style="rounded,filled", fillcolor="#f3f0f7", color="#5b4b73", fontname="Inter", fontsize=10];
+  edge [color="#7a6a92", fontname="Inter", fontsize=9, arrowsize=0.7];
+
+  sites [label="Sites d'information\nflux RSS, Open Graph", fillcolor="#e8f4e8"];
+  twitch [label="Twitch (yt-dlp)", fillcolor="#e8f4e8"];
+
+  subgraph cluster_pc { label="PC (écrire et tester, ne publie jamais)"; style=rounded; color="#999999";
+    pc_menu [label="menu/*.md\n(documents, éditos)"];
+    pc_sources [label="sources/*.txt\n(flux, panneaux, sources françaises)"];
+    pc_cfg [label="kioske.cfg\n(tous les réglages, mythiques)"];
+    pc_tests [label="tests/lancer.sh\n(Python, jsdom, styles)"];
+    pc_menu -> pc_sources -> pc_cfg -> pc_tests [style=invis];
+  }
+
+  subgraph cluster_serveur { label="Serveur (Debian 13)"; style=rounded; color="#999999";
+    timer [label="timer systemd\nkioske-veille (30 min)"];
+    veille [label="Veille et build\nbin/build_site.py (construction.py)"];
+    base [label="data/historique.db\n+ data/cache/", shape=cylinder];
+    publication [label="Publication\nbin/publier_public.py\n(seuls les fichiers modifiés)"];
+    racine [label="/srv/kioske.fr\n(racine web)", shape=folder];
+    nginx [label="nginx\nHTTPS, liste blanche, débit"];
+    liens [label="kioske-liens\n(liens courts /l/<code>, 127.0.0.1)"];
+    f2b [label="fail2ban\n5 jails du site"];
+    sauvegarde [label="sauvegarde (minuit)"];
+  }
+
+  navigateur [label="Navigateur du visiteur\n/ (entrée), /site/ (KiosKe), /menu/…\nfavoris et mythiques dans localStorage", fillcolor="#e3eefc"];
+  images [label="Sites d'origine des images\n(chargées par le navigateur)", fillcolor="#e8f4e8"];
+
+  pc_menu -> veille [label="kioske_update", style=dashed];
+  pc_sources -> veille [style=dashed];
+  pc_cfg -> veille [style=dashed];
+  sites -> veille; twitch -> veille;
+  timer -> veille [label="deploy/kioske.sh veille"];
+  veille -> base [dir=both];
+  veille -> publication -> racine -> nginx;
+  base -> sauvegarde [style=dotted];
+  nginx -> navigateur [label="HTTPS", dir=both];
+  nginx -> liens [label="/api/lien, /l/…", dir=both];
+  nginx -> f2b [label="journaux"];
+  f2b -> nginx [label="bans"];
+  navigateur -> images [label="images (adresse directe)"];
+}

@@ -5,7 +5,7 @@ function shareArticle(e) {
   const btn = e.target.closest('.share-btn');
   if (!btn) return;
   const titre = btn.closest('.panel-article')?.querySelector('h1')?.textContent || document.title;
-  const adresse = location.origin + location.pathname;
+  const adresse = adresseDePartage(btn);   // + les étiquettes de l'article, dans le « # » (favoris_partage.js)
   if (navigator.share) {
     navigator.share({ title: titre, url: adresse }).catch(() => {});
   } else if (navigator.clipboard) {

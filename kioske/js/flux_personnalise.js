@@ -138,18 +138,17 @@ function isFluxPersonnalise() {
 }
 
 // Filtre l'accueil pour n'afficher que les sources sélectionnées
-// La grande galerie : au plus data-visibles cartes (12), prises dans les candidates du site (60) et
-// acceptées par estVisible. Sans cela, le filtre cachait des cartes sans les remplacer : galerie plus courte.
+// La grande galerie : ses cartes (celles de la page, puis celles chargées au défilement, galerie.js) sont
+// affichées si leur source est cochée et leur catégorie n'est pas masquée. Plus de nombre maximal : la galerie
+// parcourt toute la semaine.
 function filtrerGaleriePrincipale(estVisible) {
   const galerie = document.querySelector('.galerie-principale .galerie');
   if (!galerie) return;
-  const max = parseInt(galerie.dataset.visibles, 10) || 12;
-  let affichees = 0;
-  galerie.querySelectorAll(':scope > .galerie-carte-wrapper').forEach(carte => {
-    const ok = affichees < max && estVisible(carte);
-    if (ok) affichees++;
-    carte.style.display = ok ? '' : 'none';
+  // Les copies du défilement infini (galerie.js) ne comptent pas : elles sont refaites après le tri
+  galerie.querySelectorAll(':scope > .galerie-carte-wrapper:not(.galerie-copie)').forEach(carte => {
+    carte.style.display = estVisible(carte) ? '' : 'none';
   });
+  if (typeof rafraichirBoucleGalerie === 'function') rafraichirBoucleGalerie();
 }
 
 function appliquerFiltreAccueil() {
@@ -461,12 +460,12 @@ function demarrerFluxPersonnalise() {
 if (document.readyState === 'complete') demarrerFluxPersonnalise();
 else document.addEventListener('DOMContentLoaded', demarrerFluxPersonnalise);
 
-// Lien « Personnaliser flux » venu d'une autre page : /?flux=personnaliser ouvre le panneau de l'accueil.
+// Lien « Personnaliser flux » venu d'une autre page : /site/?flux=personnaliser ouvre le panneau de l'accueil.
 // En bas du fichier : le panneau a besoin de toutes les fonctions de ce script.
 // Ouvre le panneau « Personnaliser mon flux ». Il a besoin des sources de l'accueil : ailleurs, on y renvoie.
 function ouvrirPersonnalisation() {
   if (document.body.dataset.page !== 'accueil') {
-    location.href = '/?flux=personnaliser';
+    location.href = '/site/?flux=personnaliser';
     return;
   }
   createCustomFluxPanel();
@@ -474,6 +473,6 @@ function ouvrirPersonnalisation() {
 }
 
 if (document.body.dataset.page === 'accueil' && new URLSearchParams(location.search).get('flux') === 'personnaliser') {
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', '/site/');
   ouvrirPersonnalisation();
 }

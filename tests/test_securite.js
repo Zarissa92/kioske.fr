@@ -10,7 +10,7 @@ const sain = (el) => !el.querySelector('b, img[onerror], script') && el.textCont
   const t = suite('Sécurité : textes des articles et favoris importés');
 
   // ---------- panneaux de catégorie et de source
-  let { w, d, erreurs } = charger('index.html', '/');
+  let { w, d, erreurs } = charger('site/index.html', '/site/');
   await attendre(300);
   await w.chargerDonneesAccueil();   // articles des panneaux : fichier à part, chargé à la demande
   const cat = Object.keys(w.categoriesData)[0];
@@ -28,7 +28,7 @@ const sain = (el) => !el.querySelector('b, img[onerror], script') && el.textCont
   t.verif('aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '));
 
   // ---------- recherche : index trafiqué
-  ({ w, d, erreurs } = charger('index.html', '/', {
+  ({ w, d, erreurs } = charger('site/index.html', '/site/', {
     index: (articles) => [{ title: 'zzpiege ' + PIEGE, summary: PIEGE, source: PIEGE, host: PIEGE, date: '', image: '', url: '/', link: 'https://exemple.test/' }].concat(articles)
   }));
   await attendre(300);

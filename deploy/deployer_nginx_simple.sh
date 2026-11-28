@@ -39,6 +39,14 @@ CONF_SRC="$CONF_TMP"
 
 info "Déploiement de la configuration nginx depuis $DOSSIER/deploy/kioske-nginx.conf avec racine=$RACINE_WEB"
 
+# Table des liens courts : sur le serveur, jamais écrasée par ce script. Créée vide si absente.
+LIENS_COURTS=/etc/nginx/kioske-liens.map
+if ! sudo test -f "$LIENS_COURTS"; then
+    printf '%s\n' '# Liens courts : /l/<code> -> adresse complète, une ligne par lien.' 'map $uri $kioske_lien {' '    default "";' '}' | sudo tee "$LIENS_COURTS" >/dev/null
+    sudo chmod 644 "$LIENS_COURTS"
+    info "Table des liens courts créée (vide) : $LIENS_COURTS"
+fi
+
 # Sauvegarde l'ancienne config
 if [[ -f "$DISPO" ]]; then
     sauvegarde="${DISPO}.backup.$(date +%s)"

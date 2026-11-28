@@ -3,6 +3,154 @@ description: MAJ
 ordre: 2
 titre: Mises à jour
 ---
+## 28/11/2026
+
+#### Nouveaux thèmes
+
+- **Palestine** : texte vert, halo rouge, pluie blanche, verte et rouge, et une bande aux couleurs du drapeau palestinien sous la barre du haut et en bas de page.
+- **LGBTQIA+** : aux couleurs du drapeau progressiste. Texte orange, halo violet, pluie jaune, orange, rouge et violet, et la bande du drapeau (chevron noir, brun, bleu, rose et blanc, puis l'arc-en-ciel).
+- Les thèmes **Néon rouge** et **Néon blanc** s'en vont. Si tu les utilisais, le site revient au thème par défaut : tu peux en choisir un autre dans Menu → Paramètres → Thème.
+
+
+## 27/11/2026
+### Après-midi
+
+#### Les mythiques, comment ça marche
+
+Chaque jour, les 10 articles les plus lus du KiosKe (de minuit à minuit, heure de Paris) forment le **top du jour**. Ils portent un bouton « Récupérer ».
+
+- **Récupérer** un article l'ajoute à tes favoris en version **mythique** : une carte à part, avec une bordure lumineuse qui tourne, un halo et une petite fête à l'écran.
+- **Une seule fois** : chaque article ne se récupère qu'une fois. Même si tu le retires de tes favoris, le bouton ne revient pas.
+- **Seulement le jour même** : le lendemain, l'article sort du top. S'il n'a pas été récupéré, il ne l'est plus.
+- **Ta collection** : tes mythiques restent mythiques partout où elles apparaissent (galeries, panneaux, recherche, Mes favoris). Dans Mes favoris, le tri « mythiques » les met en tête.
+- **Les couleurs** : une mythique prend la couleur de son sujet. Palestine en vert, trans en bleu, blanc et rose, LGBTQIA+ avec toutes les couleurs du drapeau progressiste, féminisme en violet prune. Sans sujet reconnu, elle garde les couleurs de ton thème.
+- **Rien ne sort de chez toi** : tes mythiques restent dans ton navigateur, comme tes favoris. Elles suivent ta sauvegarde des favoris, mais ne partent jamais dans un lien partagé.
+
+#### Nouveautés
+
+- Les couleurs d'une mythique peuvent maintenant venir de la **source** elle-même, pas seulement des mots de l'article : toutes les vidéos de PAINT prennent les couleurs LGBTQIA+.
+- Le bouton « Récupérer » se voit **partout où c'est possible** : en grand sur la page d'un article et dans l'article ouvert par-dessus l'accueil (juste au-dessus de « Lire sur … »), et maintenant aussi sur tes cartes de Mes favoris quand l'article est dans le top du jour.
+
+#### Corrections
+
+- Mes favoris : dans un article ouvert, « Précédent » et « Suivant » passent d'un de tes favoris à l'autre, dans l'ordre où tu les vois, au lieu de partir dans d'autres articles.
+- Article reçu avec des étiquettes : le bandeau « Étiquettes de la personne qui t'envoie cet article » n'est plus caché sous le bouton « ← Retour ».
+### Petit matin : 
+- Les articles du top du jour montrent leur couleur avant même d'être récupérés : bordure et bouton « Récupérer » aux couleurs de leur sujet (Palestine, trans, LGBTQIA+, féminisme). Une fois la journée passée, s'ils n'ont pas été récupérés, ils perdent leur couleur.
+- Barre du haut : nouveau bouton Discord, à côté de Mastodon, pour rejoindre le serveur du projet.
+- Barre du haut : la recherche n'a plus de bouton, elle se lance pendant que tu tapes (ou avec la touche « Rechercher » de ton téléphone). Les icônes ont toutes la même taille.
+
+## 26/11/2026
+
+### Apres midi 
+
+#### Nouveautés
+
+Mythiques aux couleurs de leur sujet
+
+- Une carte mythique prend maintenant la couleur de son sujet, d'après les mots de l'article (titre et texte) :
+  - Palestine : vert.
+  - Trans : bleu, blanc et rose, les couleurs du drapeau trans.
+  - LGBTQIA+ : la bordure prend toutes les couleurs du drapeau progressiste (lesbiennes, gays, bi, pan, queer, non-binaires, intersexes, asexuel·les, aromantiques, polyamour, demisexuel·les, genderfluid…).
+  - Féminisme : violet prune (féminisme, violences sexuelles, propos sexistes, VSS…).
+- Si un article touche plusieurs sujets, une seule couleur est retenue. Un article sans sujet reconnu garde les couleurs de ton thème.
+- Tes mythiques déjà récupérées changent de couleur elles aussi : rien à refaire.
+
+Barre du haut
+
+- Les icônes RSS, Mastodon, ♡, la cloche et le bouton Menu passent aux couleurs du drapeau trans.
+
+#### Corrections
+
+- Aperçus de liens : un lien vers kioske.fr partagé sur Discord ou Mastodon affiche maintenant le vrai titre et la description du site, avec son image, au lieu de « KiosKe.fr : entrée ».
+- Sources : quand un site demande de ralentir, le KiosKe attend le temps demandé avant de relire ses flux, au lieu d'insister toutes les 30 minutes. Les articles déjà là restent affichés.
+
+### Matin
+#### Corrections
+
+- kioske.fr/site (sans la barre à la fin) mène bien au KiosKe, au lieu d'une page d'erreur.
+- Anciens favoris et raccourcis : un lien vers l'ancienne adresse d'une catégorie ou d'un média (kioske.fr/#…) rouvre le bon panneau sous /site/, au lieu d'un accueil vide.
+- Bouton « ← Retour » : depuis un article ouvert dans un panneau, il te ramène au panneau et à la page où tu étais, et plus à la page d'entrée.
+- « Nouveaux articles : actualiser la page » : le bandeau réapparaît quand de nouveaux articles sont publiés pendant que le site est ouvert.
+- Recherche : les cartes n'affichent plus d'image cassée quand l'image n'existe plus.
+
+Flux RSS
+
+- Lecteurs RSS : ton lecteur RSS trouve maintenant le flux de kioske.fr tout seul, que tu donnes l'adresse kioske.fr ou kioske.fr/site. Avant, Akregator, par exemple, ne le trouvait pas.
+- Flux des mises à jour : quand j'ajoute une nouveauté, ton lecteur RSS ne te remontre plus tout l'historique comme non lu. Chaque point mène directement à son jour sur la page Mises à jour.
+- Anciens flux par catégorie (/rss/<catégorie>.xml) : ils renvoient de nouveau vers le flux unique, au lieu d'une erreur.
+
+Partage
+
+- Partager tes favoris : un partage refusé (par exemple après trop de liens créés d'affilée) ne peut plus te faire bloquer l'accès au site.
+- Aperçus de liens : un lien vers kioske.fr partagé sur Mastodon, Discord, X, LinkedIn, Telegram ou WhatsApp peut de nouveau s'afficher avec sa carte (titre et image).
+
+
+
+
+
+## 25/11/2026 : 
+
+- Le KiosKe est maintenant sur kioske.fr/site/. Si tu as mis l'accueil dans tes favoris, il te mène à la page d'entrée : il suffit de cliquer une fois de plus. Les liens internes, le plan du site et le manifeste de l'application pointent vers /site/. L'application installée reste la même.
+- Le KiosKe demande JavaScript. Sans JavaScript, la page d'entrée reste affichée et le site ne s'ouvre pas. Les flux RSS, le plan du site et robots.txt restent accessibles sans JavaScript.
+- Avec JavaScript, la page d'entrée t'envoie directement vers le site.
+- Merci les robots. 
+
+
+### Matin 
+- Resolution d'un bug dans les panneaux par categorie/etiquette, les cartes parcourus sont bien celles de la categorie/etiquette choisie/selectionnée. 
+
+## 24/11/2026
+
+### Tres tot le matin : 
+- **Mythiques** : une carte récupérée reste mythique dans les galeries et les listes, dans ton navigateur. « Mes favoris » a un nouveau tri, « mythiques ».
+- **Étiquettes sur les cartes** : un favori étiqueté montre ses étiquettes partout où on le voit (galeries, panneaux, listes, recherche).
+- **Favoris dans les galeries** : une bordure fine aux couleurs du thème, sans effet brillant.
+- **Galeries** : les cartes survolées ne sont plus coupées.
+
+## 23/11/2026 :
+
+### Soir
+- **Top du jour, « Récupérer »** : chaque jour, de 00h à 24h, les 10 articles les plus lus du site apparaissent avec un bouton **Récupérer**, dans les galeries, les panneaux, les listes et sur la page de l'article. Un clic l'ajoute à tes favoris avec une **carte dorée** et une petite fête à l'écran.
+- Une seule récupération par article. La carte dorée ne se partage pas dans un lien, mais elle est gardée dans la sauvegarde de tes favoris.
+
+### Journée 
+- **Favoris dans les galeries et les panneaux** : plus d'effet brillant, une bordure fine aux couleurs du thème.
+- **Taille des cartes des galeries** : dans Paramètres > Affichage, un curseur règle la taille des cartes des galeries, de 90 % à 130 % de la taille normale. Il s'applique à toutes les galeries de l'accueil et des catégories.
+- **Galeries au format carte** : les cartes sont plus hautes, comme des cartes à jouer. Sur téléphone, les galeries montrent 2 rangées de 2 cartes ; sur ordinateur, une rangée.
+- **Les galeries défilent en boucle** : arrivé au bout, on repart au début, dans les deux sens.
+- Les galeries des catégories affichent maintenant le **titre** des articles.
+- La phrase en haut du site (« Veille des médias indépendants… ») ramène à l'accueil.
+- **Partager tes favoris** : un clic sur **Partager** te met directement en mode sélection. Tu coches les cartes à partager, sans bouton en plus.
+- Sur une carte d'article ouverte, le bouton 🏷 n'ajoute l'article à tes favoris qu'une fois une étiquette appliquée. Si tu fermes sans étiqueter, rien ne change.
+## 22/11/2026 :
+
+### Matin : 
+- **Partager tes favoris par un lien** : dans « Mes favoris », le bouton **Partager** crée un lien à envoyer. Tu choisis un pseudo (affiché à la personne qui ouvre le lien), puis ce qui part :
+  - **tous tes favoris**, ou seulement **ceux que tu as cochés** (Sélectionner) ;
+  - **cartes seules** (par défaut), ou **avec leurs étiquettes** si tu le choisis.
+  Le lien est valable **30 jours**.
+- Pour un article du site, le lien ne contient qu'un **identifiant court** : il reste donc court. Le titre et l'adresse de l'article sont retrouvés à l'ouverture.
+- Quand le lien devient trop long (plus de **200 caractères**), tu peux **télécharger la liste en fichier**. Le fichier s'appelle `<ton pseudo>-kioskeFr.json` et se garde comme un fichier de sauvegarde. Quand tu coches les favoris à partager, une fenêtre t'avertit avant de dépasser la limite.
+- Qui reçoit la liste (lien ou fichier) choisit les favoris à ajouter aux siens, avec ou sans leurs étiquettes. Un favori déjà présent n'est pas remplacé. Pour ouvrir le fichier, utilise **Charger des favoris**.
+- **Partager un article avec ses étiquettes** : quand une carte d'article est ouverte et que tu l'as étiquetée, le bouton 📤 envoie aussi tes étiquettes. La personne qui ouvre le lien les voit, et peut les ajouter à ses favoris en un clic. Si elle a déjà cet article étiqueté, ce sont ses propres étiquettes qui s'affichent.
+- Rien n'est envoyé ni stocké sur le serveur : la liste et les étiquettes partagées sont dans l'adresse, après le `#`.
+- En haut de l'accueil, une courte phrase présente le site (**veille des médias indépendants, des luttes et des voix LGBTQIA+, mise à jour toutes les 30 minutes**), entre le nom du site et les boutons.
+- La recherche et les boutons (flux RSS, ♡, notifications, Menu) sont regroupés à droite de la barre. Sur téléphone, le nom du site reste à gauche et la recherche prend toute la largeur de la ligne du dessous.
+- La galerie des articles les plus lus s'appelle maintenant **« Les plus vus des 7 derniers jours »**.
+- Dans les Dispositions légales, la formulation est rendue inclusive (« autrices et auteurs », « l'autrice, l'auteur ou l'éditeur·ice »).
+- **Précision sur les contenus affichés** : certaines images, certains extraits et certaines vidéos viennent de sources extérieures que je n'avais pas vérifiées avant de les afficher. Je les vérifie désormais. Ceux qui ne devraient pas figurer ici seront retirés à la prochaine mise à jour. Si tu vois un contenu qui pose problème, écris-moi à contact@kioske.fr.
+- Dispositions légales : formulation rendue inclusive (« autrices et auteurs », « l'autrice, l'auteur ou l'éditeur·ice »).
+## 21/11/2026 Nuit :
+- Dans « Mes favoris », un champ **Rechercher dans mes favoris** est apparu dans le bandeau. Il retrouve un favori par son titre, son résumé ou son média, sans tenir compte des majuscules ni des accents. Il marche avec les étiquettes, le média et le tri. Le texte tapé n'est pas gardé quand tu reviens sur la page.
+- En mode **Sélectionner**, le bouton **Terminé** est rouge, pour le repérer tout de suite.
+- En haut de l'accueil, un petit nuage de mots-clés (**#Medias**, **#Independance**, **#Anarchie**, **#Lgbtqia**, **#Luttes**, **#2027**, **#Transgenre**) s'affiche entre le nom du site et les boutons. Il est décoratif : il ne mène nulle part.
+- La recherche et les boutons (flux RSS, ♡, notifications, Menu) sont regroupés à droite de la barre. Sur téléphone, le nom du site reste à gauche et la recherche prend toute la largeur de la ligne du dessous.
+
+## 21/11/2026 ApresMidi :
+
+- Dans les favoris : Le bouton **Sélectionner** choisit maintenant des cartes : un clic sur une carte la sélectionne. Tu peux ensuite **tout sélectionner**, ajouter ou retirer une étiquette à
+ toute la sélection, ou supprimer les favoris choisis (après confirmation ; les étiquettes restent).
 
 ## 21/11/2026 Petit matin : 
 - Dans « Mes favoris », tu peux maintenant **renommer** une étiquette, **changer sa couleur** (palette ou couleur libre) et la **supprimer** depuis le bouton « Modifier une étiquette ». Sur une carte ouverte, les étiquettes se rangent dans le **coin en haut à droite**.

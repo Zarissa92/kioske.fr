@@ -4,7 +4,7 @@ const { attendre, charger, clic, touche, panneauOuvert, nbFavoris, premierArticl
 (async () => {
   // ---------- accueil
   let t = suite('Accueil');
-  let { w, d, erreurs } = charger('index.html', '/');
+  let { w, d, erreurs } = charger('site/index.html', '/site/');
   await attendre(300);
   t.verif('articles des panneaux absents de la page (fichier à part)',
     w.sourcesData === null && w.categoriesData === null && !d.getElementById('kioske-donnees').textContent.includes('"categories"'));
@@ -42,7 +42,7 @@ const { attendre, charger, clic, touche, panneauOuvert, nbFavoris, premierArticl
 
   // ---------- accueil : la recherche
   t = suite('Accueil : recherche');
-  ({ w, d, erreurs } = charger('index.html', '/'));
+  ({ w, d, erreurs } = charger('site/index.html', '/site/'));
   await attendre(300);
   await w.chargerDonneesAccueil();   // articles des panneaux : fichier à part, chargé à la demande
   const mot = Object.values(w.categoriesData)[0][0].title.split(/\s+/).find(m => m.length > 4) || 'a';
@@ -56,9 +56,11 @@ const { attendre, charger, clic, touche, panneauOuvert, nbFavoris, premierArticl
   clic(w, panneauOuvertPrec.querySelector('.categorie-fermer')); await attendre();
   const mot2 = Object.values(w.categoriesData)[1][0].title.split(/\s+/).find(m => m.length > 4) || 'b';
   champ.value = mot2;
-  const bouton = d.querySelector('#form-recherche button');
-  clic(w, bouton); await attendre(300);
-  t.verif('le bouton loupe ouvre aussi le panneau des résultats', panneauOuvert(d) && panneauOuvert(d).id === 'container-search-results', '« ' + mot2 + ' »');
+  t.verif('pas de bouton de recherche (la loupe est un dessin dans le champ)', !d.querySelector('#form-recherche button') && !!d.querySelector('#form-recherche .champ-recherche .loupe'));
+  t.verif('champ de recherche : type search, touche « Rechercher » du téléphone', champ.type === 'search' && champ.getAttribute('enterkeyhint') === 'search');
+  d.getElementById('form-recherche').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  await attendre(300);
+  t.verif('envoi du formulaire (Entrée du téléphone) : panneau des résultats', panneauOuvert(d) && panneauOuvert(d).id === 'container-search-results', '« ' + mot2 + ' »');
   t.verif('aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '));
   t.fin();
 
@@ -98,7 +100,7 @@ const { attendre, charger, clic, touche, panneauOuvert, nbFavoris, premierArticl
   t = suite('Page des flux RSS');
   ({ w, d, erreurs } = charger('rss.html', '/rss.html'));
   await attendre(200);
-  t.verif('le flux général est proposé (un seul lien, pas de flux par catégorie)', d.querySelectorAll('a.rss-lien').length === 1 && !!d.querySelector('a.rss-lien[href="rss.xml"]'));
+  t.verif('le flux général est proposé, et pas de flux par catégorie (les autres flux sont à part)', !!d.querySelector('a.rss-lien[href="rss.xml"]') && ![...d.querySelectorAll('a.rss-lien')].some(l => l.getAttribute('href').startsWith('rss/')));
   t.verif('aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '));
   t.fin();
 })();

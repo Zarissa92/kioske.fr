@@ -1,0 +1,47 @@
+/* Mise en page du PDF (outils/documentation_pdf.py, WeasyPrint). Les polices Inter et Russo One sont celles du site
+   (static/fonts/), déclarées par le script. */
+@page {
+  size: A4;
+  margin: 18mm 16mm 20mm;
+  @bottom-center {
+    content: "KiosKe.fr : documentation technique · page " counter(page) " / " counter(pages);
+    font-family: "Inter", sans-serif; font-size: 8pt; color: #666;
+  }
+}
+@page :first { @bottom-center { content: none; } }
+
+html { font-family: "Inter", sans-serif; font-size: 10pt; line-height: 1.45; color: #1d1a22; }
+h1, h2, h3 { font-family: "Russo One", "Inter", sans-serif; font-weight: normal; color: #3d2f55; line-height: 1.2; }
+h2 { font-size: 17pt; margin: 0 0 .6em; page-break-before: always; border-bottom: 2px solid #b89fd6; padding-bottom: .2em; }
+h3 { font-size: 12pt; margin: 1.2em 0 .4em; page-break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+a { color: inherit; text-decoration: none; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.5pt; background: #f1eef5; padding: 0 .2em; border-radius: 2px; }
+pre { background: #f1eef5; padding: .6em .8em; border-radius: 4px; font-size: 8.5pt; white-space: pre-wrap; page-break-inside: avoid; }
+pre code { background: none; padding: 0; }
+
+/* Couverture : le texte avant le premier chapitre */
+.couverture { height: 245mm; display: flex; flex-direction: column; justify-content: center; }
+.couverture h1 { font-size: 34pt; margin: 0 0 .2em; }
+.couverture p:first-of-type { font-size: 14pt; color: #5b4b73; margin-bottom: 3em; }
+
+/* Sommaire : fait par le script à partir des titres de niveau 2 */
+.sommaire { page-break-before: always; }
+.sommaire h2.hors-sommaire { page-break-before: avoid; }
+.sommaire ol { font-size: 11pt; line-height: 2; padding-left: 0; list-style: none; }   /* les titres portent déjà leur numéro */
+.sommaire a::after { content: leader(".") target-counter(attr(href), page); }
+
+/* Tableaux */
+table { width: 100%; border-collapse: collapse; margin: .6em 0 1em; font-size: 8.8pt; page-break-inside: auto; }
+th { text-align: left; background: #e9e2f2; color: #3d2f55; font-weight: 600; }
+th, td { padding: .3em .45em; border-bottom: 1px solid #d9d2e3; vertical-align: top; }
+tr { page-break-inside: avoid; }
+
+/* Encadrés : blocs de citation du Markdown (« > ») */
+blockquote { margin: .8em 0; padding: .5em .8em; background: #fff8e1; border-left: 4px solid #e0b100; page-break-inside: avoid; }
+blockquote p { margin: .2em 0; }
+
+/* Schémas Graphviz */
+figure { margin: 1em 0; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; max-height: 185mm; }
+figcaption { font-size: 8.5pt; color: #555; margin-top: .4em; font-style: italic; }

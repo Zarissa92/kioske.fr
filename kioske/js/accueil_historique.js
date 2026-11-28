@@ -6,7 +6,6 @@
 // Popover ouvert (un seul à la fois), ou null.
 let openPopover = null;
 // Nombre d'images dans la galerie d'un panneau de catégorie
-const NB_GALERIE_CATEGORIE = 12;
 // Adresse et historique des panneaux. Un panneau ouvert par un clic ajoute une entrée d'historique
 // (état { panneau, empile: true }) : le bouton précédent du téléphone ou du navigateur le referme et
 // ramène au panneau d'avant, ou à l'accueil. Un panneau rouvert au chargement (adresse /#cat=…) n'ajoute
@@ -15,11 +14,16 @@ function majAdresse(ancre, etat = history.state) {
   const adresse = location.pathname + location.search + (ancre ? '#' + ancre : '');
   try { history.replaceState(etat, '', adresse); } catch (e) {}
 }
-// Masque le panneau sans toucher à l'historique
-function masquerPanneau() {
+// Masque le panneau sans toucher à l'historique. retourAccueil : le panneau fermé ramène à l'accueil (fermeture,
+// retour arrière) ; les galeries repartent alors de leur état initial (galerie.js). Pas à l'ouverture d'un autre
+// panneau, ni quand on ferme une carte d'article : rien n'est remis à zéro.
+function masquerPanneau(retourAccueil = false) {
   if (openPopover) {
+    // Un panneau peut remettre à zéro ce qui était en cours (sélection, saisie) : il ne sera pas gardé ouvert
+    if (typeof openPopover.reinitialiser === 'function') openPopover.reinitialiser();
     openPopover.hidden = true;
     openPopover = null;
+    if (retourAccueil && typeof remettreGaleriesAuDebut === 'function') remettreGaleriesAuDebut();
   }
 }
 // Fermeture demandée (×, fond sombre, Échap) : on remonte l'historique si le panneau y a son entrée
@@ -28,10 +32,10 @@ function closePopover() {
   if (history.state && history.state.panneau && history.state.empile) {
     // Masqué tout de suite : history.back() n'agit qu'un instant plus tard, et un second appel
     // (double appui sur ×) remonterait une entrée de trop. « popstate » rouvre le panneau d'avant.
-    masquerPanneau();
+    masquerPanneau(true);
     history.back();
   } else {
-    masquerPanneau();
+    masquerPanneau(true);
     majAdresse('', null);
   }
 }
@@ -56,7 +60,7 @@ function showPopover(id, historique = 'ajouter') {
 window.addEventListener('popstate', (e) => {
   const etat = e.state || {};
   if (etat.carte) return;  // carte d'article : le panneau du dessous ne bouge pas
-  if (!etat.panneau) { masquerPanneau(); return; }
+  if (!etat.panneau) { masquerPanneau(true); return; }
   const container = document.getElementById('container-' + etat.panneau);
   if (container && openPopover === container) return;  // on referme seulement une carte posée dessus
   if (container) {
@@ -65,6 +69,6 @@ window.addEventListener('popstate', (e) => {
     const page = parseInt(new URLSearchParams(location.hash.slice(1)).get('p'), 10) || 1;
     if (container.afficherPage) container.afficherPage(page);
   } else if (!ouvrirDepuisAdresse('aucun')) {
-    masquerPanneau();  // panneau disparu (page rechargée) : accueil
+    masquerPanneau(true);  // panneau disparu (page rechargée) : accueil
   }
 });

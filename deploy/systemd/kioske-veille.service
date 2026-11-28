@@ -22,4 +22,27 @@ ExecStartPost=+/bin/chown -hR www-data:www-data __RACINE_WEB__
 UMask=0002
 TimeoutStartSec=900
 Nice=10
+# Durcissement (2026-11-24, TODO « Sécurité du compte du timer ») : un build compromis ne peut écrire que dans le
+# dossier du projet (build/, data/) et dans la racine web. Le « + » du ExecStartPost (root) n'est pas soumis à ces
+# restrictions. Lire le journal de nginx passe par le groupe adm (ou une ACL, voir TODO).
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=__DOSSIER__ __RACINE_WEB__
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+PrivateDevices=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+# Réseau : IPv4, IPv6 et sockets locaux (le build télécharge les flux et les images)
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=~CAP_SYS_PTRACE CAP_SYS_RAWIO CAP_SYS_BOOT CAP_SYS_MODULE CAP_SYS_CHROOT
 # Journal : journalctl -u kioske-veille.service

@@ -6,7 +6,8 @@ from __future__ import annotations
 from urllib.parse import urlparse, quote
 from zoneinfo import ZoneInfo
 
-from .config import NOM_SITE, URL_SITE, CFG
+from .config import NOM_SITE, URL_SITE
+from .images import image_affichable
 from .gabarits import remplir
 from .texte import esc, adresse_sure, article_id, slug_article, slug_categorie
 from .rendu import valeurs_barre
@@ -39,6 +40,7 @@ def render_article_page(item: dict, preview: dict, prev_article: dict | None = N
     date_html = f'<time datetime="{date.isoformat()}">{date_paris:%d/%m/%Y}</time> · ' if date_paris else ""
 
     media = ""
+    image = image_affichable(image)
     if image:
         # Corriger le chemin relatif pour les images (2 niveaux de profondeur : /articles/id/index.html)
         img_path = image if image.startswith('https://') else image.replace('img/veille/', '../../img/veille/')
@@ -124,6 +126,7 @@ def render_category_page(category_name: str, articles: list[dict],
         art_id = article_id(article["link"])
         art_slug = slug_article(title, article["link"])
 
+        image = image_affichable(image)
         if image:
             # Corriger le chemin relatif pour les images (2 niveaux de profondeur : /categories/slug/index.html)
             img_path = image if image.startswith('https://') else image.replace('img/veille/', '../../img/veille/')

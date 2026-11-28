@@ -48,6 +48,7 @@ function charger(fichier, chemin, options = {}) {
       w.scrollTo = () => {};
       w.alert = (texte) => { w.alertes = (w.alertes || []).concat(String(texte)); };
       w.Element.prototype.scrollBy = function (o) { this.scrollLeft += o.left; };
+      w.Element.prototype.scrollTo = function (o) { if (o && o.left !== undefined) this.scrollLeft = o.left; };
       w.addEventListener('error', e => erreurs.push(e.message));
       // pluie.js : chargé par theme.js à la demande (script externe, jsdom ne le charge pas) : on le met en place ici
       if (fs.existsSync(path.join(BUILD, 'pluie.js'))) w.eval(fs.readFileSync(path.join(BUILD, 'pluie.js'), 'utf8'));
@@ -69,8 +70,8 @@ const nbFavoris = (w) => Object.keys(JSON.parse(w.localStorage.getItem('kioske_f
 // Deux entrées d'historique : « avant » (hors du KiosKe) puis « accueil ». Retomber sur « avant »,
 // c'est être remonté trop loin.
 function poserHistorique(w) {
-  w.history.replaceState({ avant: true }, '', '/');
-  w.history.pushState({ accueil: true }, '', '/');
+  w.history.replaceState({ avant: true }, '', '/site/');
+  w.history.pushState({ accueil: true }, '', '/site/');
 }
 const surAccueil = (w) => Boolean(w.history.state && w.history.state.accueil);
 

@@ -1,6 +1,6 @@
 // Recherche en direct : les résultats arrivent pendant la frappe (après une courte pause), le champ garde
 // le curseur, aucun résultat donne un message (pas d'alerte), champ vidé = panneau fermé.
-// Raccourcis de l'app installée : /?recherche (curseur dans le champ) ; /?favoris (ancienne adresse) mène à la page « Mes favoris ».
+// Raccourcis de l'app installée : /?recherche (curseur dans le champ).
 const { attendre, charger, suite } = require('./outils');
 
 const ouvert = (d, id) => { const c = d.getElementById(id); return !!c && !c.hidden; };
@@ -8,7 +8,7 @@ const taper = (w, champ, texte) => { champ.focus(); champ.value = texte; champ.d
 
 (async () => {
   const t = suite('Recherche en direct et raccourcis');
-  let { w, d, erreurs } = charger('index.html', '/');
+  let { w, d, erreurs } = charger('site/index.html', '/site/');
   await attendre(300);
   const champ = d.getElementById('recherche');
   await w.chargerDonneesAccueil();   // articles des panneaux : fichier à part, chargé à la demande
@@ -38,7 +38,7 @@ const taper = (w, champ, texte) => { champ.focus(); champ.value = texte; champ.d
   t.verif('aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '));
   w.close();
 
-  ({ w, d, erreurs } = charger('index.html', '/?recherche'));
+  ({ w, d, erreurs } = charger('site/index.html', '/site/?recherche'));
   await attendre(300);
   t.verif('raccourci /?recherche : curseur dans le champ', d.activeElement === d.getElementById('recherche'));
   w.close();
@@ -47,6 +47,6 @@ const taper = (w, champ, texte) => { champ.focus(); champ.value = texte; champ.d
   t.verif('raccourci « Mes favoris » de l\'app : la page /menu/favoris/', manifeste.shortcuts.some(r => r.url === '/menu/favoris/'));
   ({ w, d, erreurs } = charger('index.html', '/?favoris'));
   await attendre(300);
-  t.verif('raccourcis : aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '));
+  t.verif('ancien raccourci /?favoris : aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '));
   t.fin();
 })();

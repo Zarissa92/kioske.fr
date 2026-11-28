@@ -33,9 +33,6 @@ h1, h2, h3, .navbar-brand, .btn-favs, .btn-menu, .btn-settings, .menu-button, .n
   --panneau-fond: rgba(10, 0, 0, var(--panneau-opacite));
   --rayon-carte: 20px; /* rayon des coins, proportions de carte à jouer */
 
-  /* ----- Néon à moitié intensifié pour white_neon -----
-     Dégradé du néon : blanc au cœur, blanc au halo.
-     Intensité réduite : rayons divisés par 2 par rapport à style.css. */
   --rayon-panneau: 24px;  /* coins arrondis des panneaux, blocs et menus */
   --rayon-bouton: 12px;    /* coins arrondis des boutons et champs */
 
@@ -79,7 +76,6 @@ h1, h2, h3, .navbar-brand, .btn-favs, .btn-menu, .btn-settings, .menu-button, .n
   --outline-offset-theme-bouton-focus-visibl: 2px;
   --border-radius-titre-panneau: 1rem;
   --background-html-body: linear-gradient(135deg, #000 0%, #342424 50%, #000 100%);
-  --background-html-data-theme-white-neon-pl: linear-gradient(to top, var(--r-tete) 0%, var(--r-haut) 10%, var(--r-moyen) 40%, var(--r-bas) 70%, rgba(153, 153, 153, 0.3) 100%) !important;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -93,6 +89,7 @@ html, body {
 }
 /* Navbar top sticky */
 .kioske-navbar {
+  --icone-barre: 1.5rem;   /* taille de toutes les icônes de la barre (réduite sur petit écran) */
   position: sticky;
   opacity: 1;
   top: 0;
@@ -129,47 +126,55 @@ html, body {
   align-items: center;
   gap: 10px;
 }
-.navbar-rss {
+.navbar-rss, .navbar-mastodon, .navbar-discord {
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 2.1rem;
-  height: 2.1rem;
+  width: 2.6rem;
+  height: 2.6rem;
   border: 1px solid var(--color-text-accent);
   border-radius: 2px;
   color: var(--color-text-main);
   background: #000;
 }
-.navbar-rss svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
-.navbar-rss:hover, .navbar-rss:focus-visible { border-color: var(--color-text-main); outline: none; }
+/* Toutes les icônes de la barre ont la même taille (RSS, Mastodon, Discord, ♡, cloche, menu) : --icone-barre,
+   et leurs cases celle des boutons (2,6 rem, réduites avec eux sur petit écran) */
+.navbar-rss svg, .navbar-mastodon svg, .navbar-discord svg { width: var(--icone-barre); height: var(--icone-barre); fill: currentColor; }
+.navbar-rss:hover, .navbar-rss:focus-visible, .navbar-mastodon:hover, .navbar-discord:hover, .navbar-mastodon:focus-visible, .navbar-discord:focus-visible { border-color: var(--color-text-main); outline: none; }
+/* Champ de recherche, sans bouton (la recherche part en direct et avec Entrée, accueil_recherche.js) : la loupe est
+   un dessin dans le champ, à gauche, qui ne reçoit pas les clics. */
+.champ-recherche {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.champ-recherche .loupe {
+  position: absolute;
+  left: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--color-text-accent);
+}
+.champ-recherche:focus-within .loupe { color: var(--color-text-main); }
 .navbar-search input {
   flex: 1;
   min-width: 0;
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem 0.5rem 2rem;
   font: inherit;
   font-size: 0.9rem;
   color: inherit;
   background: #1a0000;
   border: 1px solid var(--color-text-accent);
-  border-radius: 2px 0 0 2px;
+  border-radius: 2px;
   outline: none;
+  -webkit-appearance: none;   /* type="search" : pas de coins arrondis ni de style du système (Safari) */
+  appearance: none;
 }
 .navbar-search input:focus {
   border-color: var(--color-text-main);
-}
-.navbar-search button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem 0.75rem;
-  font: inherit;
-  background: #1a0000;
-  border: 1px solid var(--color-text-accent);
-  border-radius: 0 2px 2px 0;
-  color: var(--color-light);
-  cursor: pointer;
-  transition: all 0.2s;
 }
 /* Loupe dessinée en CSS */
 .loupe {
@@ -202,14 +207,6 @@ html, body {
   background: currentColor;
   border-radius: 1px;
   transform: rotate(-45deg);
-}
-.navbar-search button:hover {
-  color: var(--color-text-main);
-  border-color: var(--color-text-main);
-}
-.navbar-search:focus-within button {
-  border-color: var(--color-text-main);
-  color: var(--color-text-main);
 }
 .navbar-controls {
   display: flex;
@@ -295,9 +292,11 @@ html:not([data-galeries-blocs="oui"]) .galerie-slider-bloc { display: none; }
 .flux-nouveau p { margin: 0 0 8px; }
 .flux-nouveau-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .btn-menu .icone-menu { font-size: 1.2rem; }
-/* Icône « menu sandwich » du bouton Menu : tracée en CSS, couleur du texte du thème (currentColor) */
-.icone-sandwich { display: inline-block; position: relative; width: 1.1rem; height: 0.85rem; border-top: 2px solid; border-bottom: 2px solid; box-sizing: content-box; }
-.icone-sandwich::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid; transform: translateY(-50%); }
+/* Icônes ♡, cloche et menu sandwich de la barre : SVG au dégradé du drapeau trans (barre_haut.html), comme RSS et
+   Mastodon. Au survol, le fond du bouton devient clair : un liseré sombre garde le blanc et le rose lisibles. */
+.btn-favs svg, .btn-notifications svg { display: block; width: var(--icone-barre); height: var(--icone-barre); }
+.icone-sandwich { display: block; flex: none; width: var(--icone-barre); height: var(--icone-barre); }
+.btn-favs:hover svg, .btn-favs:focus-visible svg, .btn-settings:hover svg, .btn-settings:focus-visible svg { filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
 /* Libellés visibles à côté des icônes ➕ (Menu) et ⚙️ (Paramètres), sur grand écran seulement (la barre y a la place).
    Sur téléphone et tablette, ce sont des icônes : le nom reste lu par les lecteurs d'écran (aria-label, sr-only). */
 .btn-libelle { display: none; }
@@ -450,9 +449,25 @@ h1 { font-size: clamp(1.8rem, 6vw, 2.8rem); line-height: 1.2; margin-bottom: 0.6
 .drapeau { font-size: .5em; line-height: 1; }
 .sub { color: var(--color-light); margin-bottom: 0.3rem; }
 @keyframes blink { 50% { opacity: 0; } }
+/* Phrase d'accroche de la barre (entre la marque et les boutons) : petite, sur deux lignes au plus */
+/* La phrase est un lien vers l'accueil : même apparence que le texte, soulignée au survol et au clavier */
+.navbar-accroche a { color: inherit; text-decoration: none; }
+.navbar-accroche a:hover, .navbar-accroche a:focus-visible { text-decoration: underline; outline: none; }
+.navbar-accroche {
+  margin: 0; min-width: 0; max-height: 2.6rem; overflow: hidden;
+  font-size: 0.8rem; line-height: 1.3; color: var(--color-light); opacity: 0.85; text-align: center;
+}
+/* Recherche et boutons regroupés à droite ; la recherche reste courte */
+.navbar-droite { display: flex; align-items: center; gap: 0.8rem; min-width: 0; justify-content: flex-end; }
+.navbar-droite .navbar-search { flex: 0 0 auto; width: clamp(12rem, 22vw, 20rem); }
+.navbar-droite .navbar-search input { min-width: 0; }
+/* Entre 1100 et 1199 px, la colonne de la phrase est étroite : la recherche se réduit pour la laisser respirer */
+@media (min-width: 1100px) and (max-width: 1199px) {
+  .navbar-droite .navbar-search { width: clamp(9rem, 14vw, 12rem); }
+}
 @media (min-width: 1100px) {
   /* PC : la barre suit la largeur du panneau (mêmes bords) ; la recherche prend la place du milieu */
-  .kioske-navbar { padding-inline: calc((100vw - min(1100px, calc((100vw - 2rem) / 1.25))) / 2); grid-template-columns: auto minmax(0, 1fr) auto; }
+  .kioske-navbar { padding-inline: calc((100vw - min(1800px, calc((100vw - 2rem) * 0.82))) / 2); grid-template-columns: auto minmax(0, 1fr) auto; }
   .navbar-controls { justify-content: flex-end; }
 }
 /* Entre 901 et 1099 px : marque (et 🏠) à gauche, recherche au centre, boutons à droite ; les compteurs sont cachés
@@ -462,6 +477,12 @@ h1 { font-size: clamp(1.8rem, 6vw, 2.8rem); line-height: 1.2; margin-bottom: 0.6
   .navbar-stats { display: none; }
 }
 @media (max-width: 900px) {
+  /* Téléphone : le groupe de droite n'est plus une boîte (ses enfants reprennent leur place d'avant) ; la phrase
+     tient dans l'espace entre la marque et les boutons, en petit ; la recherche prend toute la ligne du dessous */
+  .navbar-droite { display: contents; }
+  /* order : entier seulement. 2 = même rang que les boutons, la phrase est avant eux dans le HTML */
+  .navbar-accroche { order: 2; flex: 1 1 0; max-height: none; font-size: 0.66rem; line-height: 1.25; }
+  .navbar-droite .navbar-search { width: auto; }
   .kioske-navbar {
     padding: 0.6rem 1rem;
     /* flex, pas grid : la recherche passe sur sa propre ligne (grid ne fait pas passer les éléments à la ligne) */
@@ -469,7 +490,8 @@ h1 { font-size: clamp(1.8rem, 6vw, 2.8rem); line-height: 1.2; margin-bottom: 0.6
     flex-wrap: wrap;
   }
   /* Sur téléphone, le bouton 🏠 passe à gauche des autres boutons (même ligne que .navbar-controls, avant elle) */
-  .navbar-marque { display: contents; }
+  /* la marque est un vrai élément flex (et non display: contents) : Firefox ne suit pas son order sinon */
+  .navbar-marque { display: flex; order: 1; }
   .btn-home { order: 2; }
   .navbar-brand {
     font-size: 1rem;
@@ -506,11 +528,12 @@ h1 { font-size: clamp(1.8rem, 6vw, 2.8rem); line-height: 1.2; margin-bottom: 0.6
   }
   .navbar-search input {
     font-size: 0.85rem;
-    padding: 0.4rem 0.6rem;
+    padding: 0.4rem 0.6rem 0.4rem 1.9rem;
   }
-  .btn-favs, .btn-menu, .btn-settings, .btn-plus, .btn-home {
+  .btn-favs, .btn-menu, .btn-settings, .btn-plus, .btn-home, .navbar-rss, .navbar-mastodon, .navbar-discord {
     width: 2.4rem; height: 2.4rem; font-size: 1rem;
   }
+  .kioske-navbar { --icone-barre: 1.3rem; }
   .navbar-menu {
     right: 0rem;
     min-width: calc(50vw - 1rem);
@@ -569,7 +592,8 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
 /* Moins de 360 px : 🏠 et les quatre autres boutons restent sur une seule ligne (plus petits, sans retour à la ligne) */
 @media (max-width: 359px) {
   .navbar-controls { flex-wrap: nowrap; gap: 0.3rem; }
-  .btn-favs, .btn-menu, .btn-settings, .btn-plus, .btn-home { width: 2rem; height: 2rem; font-size: 0.9rem; }
+  .btn-favs, .btn-menu, .btn-settings, .btn-plus, .btn-home, .navbar-rss, .navbar-mastodon, .navbar-discord { width: 2rem; height: 2rem; font-size: 0.9rem; }
+  .kioske-navbar { --icone-barre: 1.1rem; }
   .btn-menu .icone-menu { font-size: 1rem; }
 }
 @media (max-width: 429px) {
@@ -617,8 +641,8 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
 .carte-image .lettre {
   font: 700 1.5rem "Courier New", monospace; color: #fff;
 }
-/* Contenu scrollable au milieu : 65% restant, défilable comme sur cartes ouvertes */
-.carte-corps { flex: 1; min-height: 0; overflow-y: auto; padding: .5rem .45rem; display: flex; flex-direction: column; gap: 0.3rem; -webkit-overflow-scrolling: touch; }
+/* Texte de la carte : la place restante, sans défilement (le texte trop long est coupé, jamais défilé) */
+.carte-corps { flex: 1; min-height: 0; overflow: hidden; padding: .5rem .45rem; display: flex; flex-direction: column; gap: 0.3rem; }
 .carte .meta { font-size: .5rem; color: var(--color-light); opacity: .8; margin-bottom: .15rem; }
 .carte .carte-titre { font-size: .7rem; font-weight: 700; line-height: 1.2; text-transform: uppercase; margin-bottom: .15rem; color: #fff; overflow-wrap: anywhere; }
 .carte .carte-extrait { font-size: .55rem; line-height: 1.35; color: var(--color-light); overflow-wrap: anywhere; }
@@ -642,7 +666,7 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
    et seul le texte garde une marge. */
 @media (max-width: 640px) { .pied-page { width: 100%; max-width: none; padding-left: 16px; padding-right: 16px; } }
 @media (min-width: 900px) { .pied-page { max-width: 1000px; } }
-@media (min-width: 1100px) { .pied-page { width: min(1100px, calc((100vw - 2rem) / 1.25)); max-width: none; } }
+@media (min-width: 1100px) { .pied-page { width: min(1800px, calc((100vw - 2rem) * 0.82)); max-width: none; } }
 .pied-liens { display: flex; flex-wrap: wrap; justify-content: center; row-gap: .2rem; }
 .pied-liens > span[aria-hidden] { padding: 0 .45rem; opacity: .6; }
 /* ----- nuage des sources (même principe que la page principale) ----- */
@@ -699,12 +723,12 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
 .galerie::-webkit-scrollbar { height: 6px; }
 .galerie::-webkit-scrollbar-track { background: transparent; }
 .galerie::-webkit-scrollbar-thumb { background: var(--color-text-accent); border-radius: 3px; }
-.galerie-carte { position: relative; flex: 0 0 80px; aspect-ratio: 1; padding: 0; border: var(--border-galerie-carte); background: #0a0000; cursor: pointer; overflow: hidden; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+.galerie-carte { position: relative; padding: 0; border: var(--border-galerie-carte); background: #0a0000; cursor: pointer; overflow: hidden; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
 .galerie-carte img { width: 100%; height: 100%; object-fit: cover; }
 .galerie-carte .lettre { font: 700 2rem "Courier New", monospace; color: #fff; }
 .galerie-carte:hover, .galerie-carte:focus-visible { border-color: var(--border-color-btn-retour-hover-btn-retour); outline: none; }
 @media (min-width: 1100px) {
-  .panel { width: min(1100px, calc((100vw - 2rem) / 1.25)); max-width: none; }
+  .panel { width: min(1800px, calc((100vw - 2rem) * 0.82)); max-width: none; }
 }
 /* Bouton favori (cœur) dans la barre de navigation */
 .fav-heart { padding: 0.5rem 0.8rem; margin: 0 0.8rem; font-size: 1.4rem; line-height: 1; cursor: pointer; transition: all 0.2s; color: var(--color-fav-heart); user-select: none; border: var(--border-fav-heart); background: #000; font-family: inherit; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--border-radius-fav-heart); }
@@ -728,6 +752,9 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
    « auto » se tassent sous la hauteur des cartes (les cartes ont overflow: hidden, donc une hauteur
    minimale nulle) et les cartes se superposent. */
 .categorie-panneau > .grille { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; grid-auto-rows: max-content; overscroll-behavior: contain; }
+/* Grand écran : 4 cartes par rangée (cartes plus grandes), soit environ deux rangées visibles au lieu de trois.
+   Les écrans étroits gardent leurs colonnes (règles @media ci-dessus). */
+@media (min-width: 961px) { .categorie-panneau > .grille { --colonnes: 4; } }
 #fav-file-input { display: none; }
 /* Conteneur défilant */
 
@@ -755,8 +782,6 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
 /* Cartes (version active) */
 .galerie-carte {
     position: relative;
-    flex: 0 0 115px;
-    height: 154px;
     border-radius: var(--rayon-panneau);
     overflow: hidden;
     isolation: isolate;
@@ -795,12 +820,12 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
     flex-direction: column;
     gap: 0;
     align-items: center;
-    width: 115px;
     margin: 0;
     padding: 0;
-    flex: 0 0 auto;
     border-radius: var(--border-radius-galerie-carte-wrapper);
 }
+/* Titre complet en bas de la carte, sur 5 lignes au plus (coupé avec « … » au-delà) : le bandeau monte
+   avec la longueur du titre. Le titre entier reste dans l'attribut title de la carte. */
 .galerie-carte-titre {
     position: absolute;
     bottom: 0;
@@ -808,19 +833,18 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
     right: 0;
     z-index: 2;
     padding: 4px 6px;
-    background: rgba(0, 0, 0, 0.75);
+    background: rgba(0, 0, 0, 0.85);   /* assez opaque : le texte de l'image de fond ne gêne pas la lecture */
     color: #fff;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.3;
     text-align: center;
     font-family: inherit;
-}
-/* Petits écrans : galerie plus petite */
-@media (max-width: 600px) {
-    .galerie-carte {
-        flex-basis: 91px;
-        height: 121px;
-    }
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+    overflow: hidden;
+    overflow-wrap: anywhere;
 }
 @media (prefers-reduced-motion: reduce) {
     .galerie {
@@ -884,24 +908,16 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
 .galerie-bloc { flex: 1 1 auto; min-width: 0; gap: 0.3rem; margin: 0; padding: 0 0 .35rem; scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-color-galerie); }
 .galerie-bloc::-webkit-scrollbar { display: block; height: 6px; }
-.galerie-bloc .galerie-carte { flex: 0 0 5.5rem; height: 4rem; border: var(--border-carte-plus); border-radius: var(--border-radius-galerie-bloc-galerie-carte);
+.galerie-bloc .galerie-carte { border: var(--border-carte-plus); border-radius: var(--border-radius-galerie-bloc-galerie-carte);
   background: #0a0000; -webkit-mask-image: none; }
 .galerie-bloc .galerie-carte:hover, .galerie-bloc .galerie-carte:focus-visible { transform: none; filter: brightness(1.2); }
 .galerie-bloc .galerie-carte:focus-visible { outline: var(--border-carte-lien); outline-offset: -2px; }
 .galerie-bloc .galerie-carte:hover img { transform: none; }
-@media (max-width: 600px) {
-  .galerie-bloc .galerie-carte { flex-basis: 4.6rem; height: 3.4rem; }
-}
-/* Galerie d'un panneau de catégorie : au-dessus de la grille, défile avec elle. Plus petite que la
-   galerie de l'accueil (cartes 165 × 220 px) pour laisser la place aux cartes du panneau. */
+/* Galerie d'un panneau : au-dessus de la grille, défile avec elle. Taille des cartes : règle commune des
+   galeries, en fin de fichier. */
 .galerie-panneau { margin-bottom: var(--margin-bottom-galerie-panneau); }
 .galerie-panneau .galerie { padding: 1rem; gap: 0.5rem; }
-.galerie-panneau .galerie-carte { flex-basis: 100px; height: 133px; }
 .galerie-panneau .galerie-carte:hover { transform: translateY(-3px) scale(1.04); }
-@media (max-width: 600px) {
-    .galerie-panneau .galerie { padding: 1rem; gap: 0.5rem; }
-    .galerie-panneau .galerie-carte { flex-basis: 80px; height: 107px; }
-}
 .pagination { display: flex; justify-content: center; align-items: center; gap: 1rem; }
 .pagination-btn { background: #0a0000; border: var(--border-article-lien); color: var(--color-text-main); cursor: pointer; font: inherit; }
 .pagination-btn:disabled { opacity: 0.5; }
@@ -1033,6 +1049,8 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
 .rss-lien:hover { background: var(--color-text-main); color: #000; }
 .rss-lien svg { display: inline-block; width: 1.2rem; height: 1.2rem; margin-right: 0.5rem; vertical-align: middle; }
 .rss-principal { border: var(--border-carte-lien); font-weight: bold; }
+/* Autres flux : même bordure épaisse que le flux général, texte normal */
+.rss-autre { border: var(--border-carte-lien); }
 /* --- Carte d'article ouverte : page d'article, et carte affichée par-dessus l'accueil ou une page de
    catégorie. Les règles internes sont limitées à .panel-article par :where(), qui n'ajoute aucune
    priorité : le rendu est le même des deux côtés. --- */
@@ -1216,11 +1234,6 @@ html[data-fond="pluie"] {
   --r-moyen: #cccccc;
   --r-bas: #999999;
 }
-html[data-theme="white_neon"] #pluie i::before {
-  background: var(--background-html-data-theme-white-neon-pl);
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-}
 #pluie {
   display: none;
   position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
@@ -1260,3 +1273,41 @@ html[data-pluie="oui"] #pluie { display: block; }
 
 /* Premier panneau de l'accueil : articles en cours de téléchargement (donnees_accueil.js, avecDonneesAccueil) */
 html.chargement-donnees, html.chargement-donnees * { cursor: progress !important; }
+
+/* Toutes les galeries (accueil, catégories, panneaux) : cartes au format carte (5:7), défilement horizontal
+   aimanté sur les colonnes. Ordinateur : une rangée, cartes de 140 px de large. Téléphone : 2 rangées de
+   2 cartes visibles (les deux × le réglage de taille, --echelle-galeries) ; la grille est remplie colonne par colonne, et la boucle (galerie.js) ajoute une case vide
+   (.galerie-vide) quand le nombre de cartes est impair. Placé en fin de fichier : l'emporte sur les règles
+   propres à chaque galerie (même spécificité). Ne pas remettre de hauteur fixe aux cartes. */
+:is(.galerie-principale, .galerie-plus-lus, .galerie-slider-bloc, .galerie-panneau) .galerie {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: auto;          /* ordinateur : une rangée */
+    grid-auto-columns: calc(140px * var(--echelle-galeries, 1));   /* réglage de la page Paramètres (90 à 130 %) */
+    gap: 0.5rem;
+    scroll-snap-type: x mandatory;   /* le saut de 250 px des flèches (galerie.js) s'aligne sur une colonne */
+}
+:is(.galerie-principale, .galerie-plus-lus, .galerie-slider-bloc, .galerie-panneau) .galerie > :is(.galerie-carte, .galerie-carte-wrapper) {
+    scroll-snap-align: start;
+}
+/* Survol d'une flèche et molette (galerie.js) : la galerie avance de quelques pixels par image ; l'aimantage la
+   ramènerait sur sa colonne à chaque image (Chromium : galerie bloquée ou saccadée). Il revient à la fin du geste. */
+:is(.galerie-principale, .galerie-plus-lus, .galerie-slider-bloc, .galerie-panneau) .galerie.galerie-anime {
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+}
+:is(.galerie-principale, .galerie-plus-lus, .galerie-slider-bloc, .galerie-panneau) .galerie-carte-wrapper { width: 100%; }
+:is(.galerie-principale, .galerie-plus-lus, .galerie-slider-bloc, .galerie-panneau) .galerie-carte {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 5 / 7;
+}
+:is(.galerie-principale, .galerie-plus-lus, .galerie-slider-bloc, .galerie-panneau) .galerie-vide { display: none; }
+@media (max-width: 600px) {
+    :is(.galerie-principale, .galerie-plus-lus, .galerie-slider-bloc, .galerie-panneau) .galerie {
+        grid-template-rows: repeat(2, auto);   /* téléphone : 2 rangées */
+        grid-auto-columns: calc((100% - 0.5rem) / 2 * var(--echelle-galeries, 1));
+    }
+    :is(.galerie-principale, .galerie-plus-lus, .galerie-slider-bloc, .galerie-panneau) .galerie-vide { display: block; visibility: hidden; }
+}

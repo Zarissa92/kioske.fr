@@ -6,6 +6,7 @@
 // variables et exceptions) chargée par-dessus. La pluie (thèmes avec pluie = oui) est dans
 // static/pluie.js, chargé seulement pour ces thèmes.
 (function () {
+  document.documentElement.classList.add('js-ok');   // porte : sans cette classe, le site reste masqué (style_porte.css)
   const CLE = 'kioske-theme';
   const CLE_SOBRE = 'kioske-sobre';
   const FEUILLE_SOBRE = '/style_sobre.css';
@@ -56,7 +57,8 @@
   const REGLAGES = [CLE, CLE_SOBRE, ...GALERIES.map(g => g.cle), 'kioske_accueil_masques',
     'kioske_flux_personnalise', 'kioske_flux_connus',   // flux personnalisé (flux_personnalise.js)
     'kioske_notifications', 'kioske_notif_site', 'kioske_notif_vie',   // interrupteurs des notifications (notifications.js)
-    'kioske_tri_favoris'];                             // tri des cartes de « Mes favoris » (accueil_favoris.js)
+    'kioske_tri_favoris', 'kioske_echelle_favoris', 'kioske_par_page_favoris',   // tri, taille et cartes par page de « Mes favoris » (accueil_favoris.js)
+    'kioske_echelle_galeries'];   // taille des cartes des galeries (page Paramètres, appliquerEchelleGaleries)
   function lireGalerie(g) {
     try {
       const choix = localStorage.getItem(g.cle);
@@ -143,6 +145,22 @@
 
   appliquerSobre(lireSobre());
   GALERIES.forEach(g => appliquerGalerie(g, lireGalerie(g)));
+
+  // Taille des cartes des galeries, de 90 % à 130 % de la taille de base (curseur de la page Paramètres).
+  // Posée sur <html> avant l'affichage : la grille lit --echelle-galeries (style_default.css, fin de fichier).
+  const CLE_ECHELLE_GALERIES = 'kioske_echelle_galeries';
+  const ECHELLE_GALERIES_MIN = 90, ECHELLE_GALERIES_MAX = 130, ECHELLE_GALERIES_DEFAUT = 100;
+  function lireEchelleGaleries() {
+    try {
+      const v = Number(localStorage.getItem(CLE_ECHELLE_GALERIES));
+      return Number.isFinite(v) && v >= ECHELLE_GALERIES_MIN && v <= ECHELLE_GALERIES_MAX ? v : ECHELLE_GALERIES_DEFAUT;
+    } catch (e) { return ECHELLE_GALERIES_DEFAUT; }
+  }
+  function appliquerEchelleGaleries(pourcent, memoriser = true) {
+    racine.style.setProperty('--echelle-galeries', String(pourcent / 100));
+    if (memoriser) { try { localStorage.setItem(CLE_ECHELLE_GALERIES, String(pourcent)); } catch (e) {} }
+  }
+  appliquerEchelleGaleries(lireEchelleGaleries(), false);
   appliquer(lireChoix() || defaut);
 
   // La page n'est pas encore lue en entier : la pluie et les boutons attendent <body>
@@ -154,6 +172,19 @@
         appliquer(b.dataset.themeId);
       });
     });
+
+    // Curseur « Taille des cartes des galeries » (page Paramètres) : se pose tout de suite
+    const curseurGalerie = document.getElementById('reglage-echelle-galeries');
+    if (curseurGalerie) {
+      const valeurGalerie = document.getElementById('echelle-galeries-valeur');
+      const afficherEchelle = () => { if (valeurGalerie) valeurGalerie.textContent = curseurGalerie.value + ' %'; };
+      curseurGalerie.value = String(lireEchelleGaleries());
+      afficherEchelle();
+      curseurGalerie.addEventListener('input', () => {
+        appliquerEchelleGaleries(Number(curseurGalerie.value));
+        afficherEchelle();
+      });
+    }
 
     // Galeries de chaque catégorie : masquées selon le choix mémorisé, et un bouton par catégorie (page Paramètres)
     document.querySelectorAll('.galerie-slider-bloc[data-categorie]').forEach(el => {
