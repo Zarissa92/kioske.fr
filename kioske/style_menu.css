@@ -60,7 +60,7 @@
   outline: none;
 }
 .menu-sommaire li a[aria-current="page"] {
-  color: #000;
+  color: var(--texte-sur-couleur);
   background: var(--color-text-main);
   border-left-color: var(--color-text-main);
 }
@@ -74,38 +74,19 @@
 }
 .menu-sommaire details details summary { font-weight: normal; color: var(--color-light); }
 .menu-sommaire summary:focus-visible { outline: 2px solid var(--color-text-main); outline-offset: 2px; }
-/* Menu ≡ (accueil et Menu) : prend presque toute la hauteur de la fenêtre ; s'il ne tient pas, il défile
-   à l'intérieur (sans faire défiler la page). */
-/* Le body couvre toute la fenêtre : il est aussi conteneur à défilement (overflow-y dans le thème), donc il
-   coupait le menu ≡ à sa propre hauteur quand la page est courte (page Menu). */
+/* Le body couvre toute la fenêtre, même quand la page est courte (page Menu). Il est aussi conteneur à défilement
+   (overflow-y dans le thème) : plus court, il coupait ce qui dépasse (à l'origine, l'ancien menu ≡ déroulant). */
 body { min-height: 100vh; }
 /* Pages texte (Mes favoris, Code de conduite…) : le panneau prend la hauteur restante, pour que le pied de page
    soit au bas de l'écran et qu'il n'y ait pas de vide sous lui. */
 body.page-texte { display: flex; flex-direction: column; }
 body.page-texte > main.panel { flex: 1 0 auto; }
 
-/* Sur petit écran, le bouton Menu est souvent près du bord gauche (barre sur deux lignes) : ancré à droite de
-   son bouton, le menu sortait de l'écran à gauche. Il part alors du bord de la barre du haut, sur la largeur de l'écran. */
+/* Sous 900 px, les boutons de la barre ne servent plus de repère aux éléments positionnés (position: static) :
+   ce qui se place en absolu se place par rapport à la barre entière. Posé pour l'ancien menu ≡ déroulant (retiré),
+   gardé tant qu'on n'a pas vérifié qu'aucun élément de la barre n'en dépend encore. */
 @media (max-width: 900px) {
-  .kioske-navbar .navbar-button-group, .kioske-navbar .navbar-controls { position: static; }  /* le menu se place par rapport à la barre entière */
-  .kioske-navbar .navbar-button-group .navbar-menu {
-    left: 0.5rem;
-    right: 0.5rem;
-    width: auto;
-    min-width: 0;
-    max-width: none;
-  }
-}
-/* Largeur du menu fixée par son contenu (et 250 px au moins), pas par la largeur de la fenêtre :
-   sans cela, le navigateur la recalcule à chaque redimensionnement (plus étroit = plus large). */
-.kioske-navbar .navbar-button-group .navbar-menu {
-  width: max-content;
-  min-width: min(250px, calc(100vw - 1rem));
-  max-width: calc(100vw - 1rem);
-  /* La barre passe sur deux lignes sur petit écran (recherche dessous) : le menu commence alors vers 110 px. */
-  max-height: calc(100vh - 8rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  .kioske-navbar .navbar-controls { position: static; }
 }
 
 .menu-fil { font-size: 0.85rem; color: var(--color-light); opacity: 0.8; margin: 0 0 0.4rem; overflow-wrap: anywhere; }
@@ -136,13 +117,12 @@ body.page-texte > main.panel { flex: 1 0 auto; }
 .menu-texte pre {
   overflow-x: auto;
   padding: 0.6rem;
-  background: #0a0000;
+  background: var(--fond-sombre);
   border: 1px solid var(--color-text-accent);
 }
 .menu-texte code { overflow-wrap: anywhere; }
 .menu-texte table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
 .menu-texte th, .menu-texte td { border: 1px solid var(--color-text-accent); padding: 0.3rem 0.5rem; text-align: left; }
-.menu-chargement, .menu-message { color: var(--color-light); }
 
 /* Téléphone : le sommaire passe au-dessus du document, sur toute la largeur */
 @media (max-width: 700px) {
@@ -152,21 +132,22 @@ body.page-texte > main.panel { flex: 1 0 auto; }
 }
 
 /* Galerie des blocs : carte sans image (ou dont l'image ne charge pas) : le titre à la place de la vignette */
-.galerie-carte.galerie-carte-sans-image { display: flex; align-items: center; justify-content: center; padding: 0.3rem; background: #0a0000; }
+.galerie-carte.galerie-carte-sans-image { display: flex; align-items: center; justify-content: center; padding: 0.3rem; background: var(--fond-sombre); }
 .galerie-bloc .galerie-carte.galerie-carte-sans-image { flex-basis: 7.5rem; height: 4.2rem; }
 .galerie-carte-texte { font-size: 0.6rem; line-height: 1.25; color: var(--color-light); text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; hyphens: auto; }
 
 /* Nom du site et drapeau de la barre, plus grands. Sélecteurs à « .kioske-navbar » : ils l'emportent sur les
-   feuilles de thème (voir la note sur la spécificité dans CLAUDE.md). */
-.kioske-navbar .navbar-brand { font-size: 1.5rem; }
-.kioske-navbar .navbar-brand .flag { font-size: 1.9rem; }
+   feuilles de thème (voir la note sur la spécificité dans CLAUDE.md), et sur les tailles de .navbar-brand de
+   style_default.css. Agrandis le 2026-11-30 (choix de l'utilisatrice) : le nom était trop petit sur téléphone. */
+.kioske-navbar .navbar-brand { font-size: 1.85rem; }
+.kioske-navbar .navbar-brand .flag { font-size: 2.3rem; }
 @media (max-width: 768px) {
-  .kioske-navbar .navbar-brand { font-size: 1.25rem; }
-  .kioske-navbar .navbar-brand .flag { font-size: 1.55rem; }
+  .kioske-navbar .navbar-brand { font-size: 1.6rem; }
+  .kioske-navbar .navbar-brand .flag { font-size: 2rem; }
 }
 @media (max-width: 480px) {
-  .kioske-navbar .navbar-brand { font-size: 1.1rem; }
-  .kioske-navbar .navbar-brand .flag { font-size: 1.3rem; }
+  .kioske-navbar .navbar-brand { font-size: 1.45rem; }
+  .kioske-navbar .navbar-brand .flag { font-size: 1.75rem; }
 }
 
 /* Texte des documents du Menu : espaces et retraits tels qu'écrits (un saut de ligne = un <br>, voir _html_du_markdown) */
@@ -196,8 +177,8 @@ body.page-texte > main.panel { flex: 1 0 auto; }
 .reglages .reglages > summary h4 { font-size: 1rem; }
 .reglages > :not(summary) { margin-top: 0.6rem; }
 /* Section principale ouverte : même bleu que les boutons actifs (--color-text-main) */
-.reglages[open] > summary { background: var(--color-text-main); color: #000; padding: 0.4rem 0.6rem; }
-.reglages[open] > summary h3, .reglages[open] > summary h4 { color: #000; }
+.reglages[open] > summary { background: var(--color-text-main); color: var(--texte-sur-couleur); padding: 0.4rem 0.6rem; }
+.reglages[open] > summary h3, .reglages[open] > summary h4 { color: var(--texte-sur-couleur); }
 /* Sous-menu (niveau 2) : texte blanc, plus petit, flèche de la couleur secondaire du thème ; bleue quand ouvert */
 .reglages .reglages > summary { background: none; padding: 0.3rem 0 0.3rem 1.2rem; }
 .reglages .reglages > summary::before { content: "▸ "; color: var(--sous-menu-fleche, var(--tag-survol)); }

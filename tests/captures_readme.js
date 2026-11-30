@@ -28,11 +28,13 @@ async function ouvrir(browser, { largeur, hauteur, theme }) {
     await page.screenshot({ path: path.join(DOCS, 'kioske-accueil.png') });
     console.log('accueil');
 
-    // 2. Menu ≡ ouvert
-    await page.click('#btn-menu');
-    await page.waitForSelector('#navbar-menu[style*="block"]');
-    await page.screenshot({ path: path.join(DOCS, 'kioske-menu.png') });
-    console.log('menu');
+    // 2. Page Paramètres (les réglages, autrefois dans le menu ≡ déroulant de la barre, qui n'existe plus)
+    await page.goto(BASE + '/menu/parametres/', { waitUntil: 'load' });
+    await page.addStyleTag({ content: '#pluie { display: none !important; }' });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForLoadState('networkidle');
+    await page.screenshot({ path: path.join(DOCS, 'kioske-parametres.png') });
+    console.log('paramètres');
     await ctx.close();
 
     // 3. Panneau d'une source : cartes d'articles

@@ -61,6 +61,39 @@ function animerAjout(heart) {
   setTimeout(() => { groupe.remove(); heart.classList.remove('coeur-anime'); }, 900);
 }
 
+// Données d'un article ouvert (page d'article ou carte ouverte, panneau .panel-article) : ce qu'un favori garde, et
+// ce que garde l'historique des lectures (historique.js). articleLink : le lien d'origine, clé des deux.
+function donneesArticle(carte, articleLink) {
+  const titre = carte?.querySelector('h1')?.textContent || 'Sans titre';
+  const meta = (carte?.querySelector('.meta')?.textContent || '').split(' · ');
+  // Image : adresse complète lue par le navigateur, ramenée à un chemin du site quand c'en est une
+  const img = carte?.querySelector('.article-image img');
+  let image = '';
+  if (img && img.src) {
+    const a = new URL(img.src, location.href);
+    image = a.origin === location.origin ? a.pathname + a.search : a.href;
+  }
+  // Récupère l'extrait (summary) : depuis la carte d'accueil OU depuis l'attribut data-summary de la page d'article
+  let summary = carte?.querySelector('.carte-extrait')?.textContent || '';
+  if (!summary && location.pathname.startsWith('/articles/')) {
+    // Sur la page d'article, utilise l'attribut data-summary du flux RSS
+    summary = document.querySelector('main.panel-article')?.getAttribute('data-summary') || '';
+  }
+
+  return {
+    titre: titre,
+    title: titre,
+    lien: articleLink,
+    url: location.pathname.startsWith('/articles/') ? location.pathname : articleLink,
+    image: image,
+    date: meta.length > 2 ? meta[0] : '',
+    host: meta.length > 2 ? meta[1] : (meta[0] || ''),
+    source: meta[meta.length - 1] || '',
+    summary: summary,
+    timestamp: new Date().toISOString()
+  };
+}
+
 // Clic sur le ♡ d'un article : l'ajoute aux favoris ou l'en retire. Les données de la carte (titre,
 // image, date, site, source) sont lues dans l'article affiché.
 function toggleFavorite(event) {
@@ -73,36 +106,7 @@ function toggleFavorite(event) {
     delete favorites[articleLink];
   } else {
     animerAjout(heart);
-    const carte = heart.closest('.panel-article');
-    const titre = carte?.querySelector('h1')?.textContent || 'Sans titre';
-    const meta = (carte?.querySelector('.meta')?.textContent || '').split(' · ');
-    // Image : adresse complète lue par le navigateur, ramenée à un chemin du site quand c'en est une
-    const img = carte?.querySelector('.article-image img');
-    let image = '';
-    if (img && img.src) {
-      const a = new URL(img.src, location.href);
-      image = a.origin === location.origin ? a.pathname + a.search : a.href;
-    }
-    // Récupère l'extrait (summary) : depuis la carte d'accueil OU depuis l'attribut data-summary de la page d'article
-    let summary = carte?.querySelector('.carte-extrait')?.textContent || '';
-    if (!summary && location.pathname.startsWith('/articles/')) {
-      // Sur la page d'article, utilise l'attribut data-summary du flux RSS
-      summary = document.querySelector('main.panel-article')?.getAttribute('data-summary') || '';
-    }
-
-    favorites[articleLink] = {
-      ajoute: Date.now(),   // date d'ajout aux favoris (tri « date d'ajout »)
-      titre: titre,
-      title: titre,
-      lien: articleLink,
-      url: location.pathname.startsWith('/articles/') ? location.pathname : articleLink,
-      image: image,
-      date: meta.length > 2 ? meta[0] : '',
-      host: meta.length > 2 ? meta[1] : (meta[0] || ''),
-      source: meta[meta.length - 1] || '',
-      summary: summary,
-      timestamp: new Date().toISOString()
-    };
+    favorites[articleLink] = { ajoute: Date.now(), ...donneesArticle(heart.closest('.panel-article'), articleLink) };   // ajoute : tri « date d'ajout »
   }
   saveFavorites(favorites);
 }

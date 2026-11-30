@@ -131,6 +131,9 @@ GALERIES_DEFAUT = {
     "plus_lus": entier_opt("site", "galerie_plus_lus", 1) == 1,
     "grande": entier_opt("site", "grande_galerie", 0) == 1,
     "blocs": entier_opt("site", "galeries_blocs", 0) == 1,
+    "nouveautes": entier_opt("site", "galerie_nouveautes", 1) == 1,   # « Depuis ta visite » (nouveautes.js)
+    "reprendre": entier_opt("site", "reprendre", 1) == 1,             # « Reprendre où tu en étais » (nouveautes.js)
+    "article_jour": entier_opt("site", "article_du_jour", 1) == 1,  # « L'article du jour » (collection.js)
 }
 
 

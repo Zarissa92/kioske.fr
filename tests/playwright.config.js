@@ -1,6 +1,6 @@
 // Captures d'écran (non-régression visuelle). Lancées à la main, pas par lancer.sh :
 //   1. servir le site construit :   python3 -m http.server 8000 -d build   (depuis la racine du projet)
-//   2. une fois : cd tests && npx playwright install chromium
+//   2. navigateur : /usr/bin/chromium s'il existe (voir projects plus bas), sinon une fois : cd tests && npx playwright install chromium
 //   3. comparer :   npm run visuel        (ou : npm run visuel:maj pour accepter les nouvelles captures)
 const { defineConfig } = require('@playwright/test');
 

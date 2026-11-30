@@ -3,6 +3,40 @@ description: MAJ
 ordre: 2
 titre: Mises à jour
 ---
+## 30/11/2026
+
+- Le nom kioske.fr est plus grand dans la barre du haut, surtout sur téléphone.
+- Sur ordinateur, le nombre d'articles et de sources passe sous le nom : il ne chevauche plus la phrase d'accueil.
+- « Mon flux personnalisé » est maintenant bien trié, du plus récent au plus ancien.
+- Partage des favoris : le lien envoyé est toujours un lien court, quelle que soit la taille de ta liste.
+- differentes corrections de bugs mineurs
+
+## 29/11/2026
+
+#### Nouveautés
+
+- **Depuis ta visite** : quand tu reviens après plus de 30 minutes, une galerie en tête de l'accueil montre les articles arrivés entre-temps, avec leur nombre et le moment de ta dernière visite. « Tout marquer comme vu » la fait disparaître. Un point s'allume aussi sur l'étiquette de chaque source qui a du nouveau, et s'éteint quand tu l'ouvres. La date de ta visite reste dans ton navigateur : le site ne sait pas quand tu viens.
+- **Reprendre où tu en étais** : la dernière galerie de l'accueil te montre tes derniers favoris pas encore lus, et ta dernière lecture si l'historique est activé.
+- **L'article du jour** : une étoile ★ en haut à droite de l'accueil. Un clic te montre l'article le plus lu aujourd'hui, avec son bouton « Récupérer ». Elle brille tant que tu ne l'as pas récupéré.
+- **Ta collection** : dans Mes favoris, l'onglet « ✦ Collection » range toutes tes mythiques par type (Palestine, trans, LGBTQIA+, féminisme, sans type). Une mythique y reste même si tu retires le favori.
+- **Historique des lectures** : désactivé au départ, il s'active dans Menu → Paramètres. Chaque article ouvert avec « Lire sur … » est noté, et tu le retrouves dans Mes favoris, onglet « Lus » (les 200 derniers). La × d'une carte la retire, « Effacer l'historique » vide tout. Ton historique reste dans ton navigateur et ne part jamais dans un lien partagé.
+- **La semaine du KiosKe** : chaque vendredi à 8 h, le bilan des sept jours : les plus vus par catégorie, les éditos, l'article du jour de chaque jour et les nouvelles sources. Les semaines passées restent en ligne, dans le Menu. À suivre aussi par RSS (rss-semaine.xml), et les éditos seuls (rss-editos.xml).
+- **Sur Mastodon** : le compte @kioske@piaille.fr annonce La semaine du KiosKe chaque vendredi, en plus des nouvelles sources et des plus lus des 24 heures (16 h 30).
+- **Thème Néon bi** : il remplace Néon prune, aux couleurs du drapeau bi (rose, violet, bleu). Si tu avais choisi Néon prune, tu passes directement à Néon bi.
+
+Tout ce qui est nouveau sur l'accueil se désactive dans Menu → Paramètres (Affichage, Galeries de l'accueil).
+
+#### Changements
+
+- **Galeries** : les cartes sont un peu plus grandes par défaut. L'ancienne taille 115 % devient la nouvelle taille 100 %, et le curseur va toujours de 90 à 130 %. Si tu avais réglé une taille, elle reste la même à l'écran.
+- **Barre du haut** : elle tient sur deux lignes. Le nom du site et sa phrase en haut ; les boutons et la recherche en dessous. La recherche prend toute la place libre. Sur téléphone, elle a sa propre ligne sous les boutons.
+- **Fonctionnement du site** : la page du Menu est à jour, avec une nouvelle partie « Suivre KiosKe » (RSS, Mastodon, Discord).
+
+#### Corrections
+
+- **Galeries sur téléphone** : la seconde colonne ne déborde plus du bord droit de l'écran.
+- **Favoris** : certains anciens favoris demandaient une image qui n'existe plus sur le site. Ils affichent maintenant la première lettre du média au lieu d'une image cassée.
+
 ## 28/11/2026
 
 #### Nouveaux thèmes

@@ -196,10 +196,10 @@ class EditeurCfg(unittest.TestCase):
         self.assertIsNotNone(self.ce.valider("veille", "articles_flux_rss", "5000"))
         self.assertIsNone(self.ce.valider("site", "theme", "default", themes=themes))
         self.assertIsNotNone(self.ce.valider("site", "theme", "inconnu", themes=themes))
-        self.assertIsNotNone(self.ce.valider("theme.prune_neon", "opacite_panneau", "101"))
-        self.assertIsNotNone(self.ce.valider("theme.prune_neon", "pluie_tete", "rouge"))
-        self.assertIsNone(self.ce.valider("theme.prune_neon", "pluie_tete", "#ff0000"))
-        self.assertIsNotNone(self.ce.valider("theme.prune_neon", "fond", "bleu"))
+        self.assertIsNotNone(self.ce.valider("theme.neon_bi", "opacite_panneau", "101"))
+        self.assertIsNotNone(self.ce.valider("theme.neon_bi", "pluie_tete", "rouge"))
+        self.assertIsNone(self.ce.valider("theme.neon_bi", "pluie_tete", "#ff0000"))
+        self.assertIsNotNone(self.ce.valider("theme.neon_bi", "fond", "bleu"))
 
     def test_aide_tiree_du_commentaire(self):
         doc = self.ce.lire(self.texte)
@@ -1137,7 +1137,7 @@ class GaleriesParDefaut(unittest.TestCase):
         from kioske.themes import SCRIPT_THEME
         donnees = json.loads(SCRIPT_THEME.split('id="kioske-themes">', 1)[1].split("</script>", 1)[0].replace("<\\/", "</"))
         self.assertEqual(donnees["galeries"], GALERIES_DEFAUT)
-        self.assertEqual(set(GALERIES_DEFAUT), {"plus_lus", "grande", "blocs"})
+        self.assertEqual(set(GALERIES_DEFAUT), {"plus_lus", "grande", "blocs", "nouveautes", "reprendre", "article_jour"})
 
     def test_chemin_du_journal(self):
         from kioske.config import JOURNAL_PAR_DEFAUT, journal_acces
@@ -1500,3 +1500,143 @@ class GaleriesDeLaSemaine(unittest.TestCase):
         self.assertEqual(len(rendu._listes_galeries["principale"]), dans_la_semaine)
         self.assertEqual(html.count('class="galerie-carte-wrapper"'), CARTES_DANS_LA_PAGE)
         self.assertNotIn("data-visibles", html)
+
+
+class Nouveautes(unittest.TestCase):
+    """« Depuis ta visite » (rendu.donnees_nouveautes) : arrivées de la semaine (premier_vu ET publication dans les
+    7 jours), de la plus récente à la plus ancienne, format compact avec le rang de la source."""
+
+    def test_arrivees_de_la_semaine(self):
+        from datetime import datetime, timedelta, timezone
+        maintenant = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
+
+        def article(n, cle, jours_pub, heures_arrivee):
+            return {"key": cle, "source": cle.upper(), "title": f"Titre {n}", "link": f"https://a.test/{n}",
+                    "image": "", "date": maintenant - timedelta(days=jours_pub),
+                    "premier_vu": maintenant - timedelta(hours=heures_arrivee)}
+        items = [article(1, "s1", 1, 5), article(2, "s2", 2, 1), article(3, "s1", 10, 2),   # 3 : publié il y a 10 j
+                 article(4, "s2", 1, 24 * 9), {**article(5, "s1", 1, 3), "premier_vu": None}]
+        d = rendu.donnees_nouveautes(items, {}, maintenant)
+        self.assertEqual([a[3] for a in d["articles"]], ["Titre 2", "Titre 1"])
+        self.assertEqual(d["sources"], ["s2", "s1"])
+        self.assertEqual([a[2] for a in d["articles"]], [0, 1])
+        self.assertEqual(d["articles"][0][1], int((maintenant - timedelta(hours=1)).timestamp() // 60))
+        self.assertTrue(d["articles"][0][5].startswith("/articles/"))
+
+    def test_bundle_et_interrupteurs(self):
+        self.assertIn("function afficherNouveautes", javascript.JS_BUNDLE)
+        self.assertIn("function afficherCollection", javascript.JS_BUNDLE)
+        theme = (Path(__file__).resolve().parent.parent / "static" / "theme.js").read_text(encoding="utf-8")
+        for cle in ("kioske-nouveautes", "kioske-reprendre", "kioske-article-jour"):
+            self.assertIn(cle, theme)
+        self.assertNotIn("'kioske_visite'", theme)   # la date de visite est une donnée, pas un réglage
+
+
+class LaSemaineDuKiosKe(unittest.TestCase):
+    """kioske/semaine.py : semaine figée une seule fois (seulement avec un classement), n° 1 du jour noté, sources
+    nouvelles, pages et flux."""
+
+    def setUp(self):
+        import tempfile
+        from kioske import semaine
+        self.s = semaine
+        self.tmp = tempfile.TemporaryDirectory()
+        racine = Path(self.tmp.name)
+        self.anciens = (semaine.DOSSIER_SEMAINES, semaine.TOPS_DU_JOUR, semaine.SOURCES_CONNUES)
+        semaine.DOSSIER_SEMAINES = racine / "semaines"
+        semaine.TOPS_DU_JOUR = racine / "tops.json"
+        semaine.SOURCES_CONNUES = racine / "sources.json"
+
+    def tearDown(self):
+        self.s.DOSSIER_SEMAINES, self.s.TOPS_DU_JOUR, self.s.SOURCES_CONNUES = self.anciens
+        self.tmp.cleanup()
+
+    def test_cle_et_titre(self):
+        from datetime import datetime
+        fin = datetime(2026, 11, 27, 8, tzinfo=self.s.PARIS)
+        self.assertEqual(self.s.cle_semaine(fin), "2026-48")
+        s = {"debut": datetime(2026, 11, 20, 8, tzinfo=self.s.PARIS).isoformat(), "fin": fin.isoformat()}
+        self.assertEqual(self.s.titre_semaine(s), "La semaine du 20 novembre au 27 novembre 2026")
+
+    def test_sources_nouvelles_et_premier_passage(self):
+        from datetime import datetime, timedelta, timezone
+        t0 = datetime(2026, 11, 20, 12, tzinfo=timezone.utc)
+        self.s.noter_sources([{"key": "a", "source": "A"}], t0)
+        self.s.noter_sources([{"key": "a", "source": "A"}, {"key": "b", "source": "B"}], t0 + timedelta(days=2))
+        connues = json.loads(self.s.SOURCES_CONNUES.read_text(encoding="utf-8"))
+        self.assertEqual(connues["a"]["vu"], "")   # déjà là au premier passage : jamais « nouvelle »
+        self.assertTrue(connues["b"]["vu"].startswith("2026-11-22"))
+
+    def test_figee_une_fois_et_seulement_avec_classement(self):
+        from datetime import datetime, timedelta, timezone
+        maintenant = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
+        item = {"key": "a", "source": "A", "title": "Un article", "link": "https://a.test/1"}
+        self.assertIsNone(self.s.figer_semaine([], {}, {}, maintenant))
+        self.assertFalse(self.s.DOSSIER_SEMAINES.exists())
+        self.s.noter_top_du_jour([rendu.article_id(item["link"])], [item], {}, {}, maintenant - timedelta(days=3))
+        self.assertEqual(self.s.figer_semaine([(item, 4)], {"a": "Presse"}, {}, maintenant), "2026-48")
+        self.assertIsNone(self.s.figer_semaine([(item, 9)], {"a": "Presse"}, {}, maintenant))   # pas réécrite
+        (cle, donnees), = self.s.semaines()
+        self.assertEqual(cle, "2026-48")
+        self.assertEqual(donnees["top"][0]["categorie"], "Presse")
+        self.assertEqual(donnees["mythiques"][0]["titre"], "Un article")
+        corps = self.s.corps_semaine(donnees, cle)
+        self.assertIn("Les articles du jour", corps)
+        self.assertIn('href="https://a.test/1"', corps)   # page du KiosKe absente : lien d'origine
+        flux = self.s.flux_des_semaines()
+        self.assertEqual(flux[0]["link"], "https://kioske.fr/menu/semaine/2026-48/")
+
+    def test_libelles_des_types(self):
+        from kioske.mythiques import libelles_types
+        libelles = libelles_types([{"nom": "trans", "libelle": "Trans"}, {"nom": "abc"}])
+        self.assertEqual(libelles, {"trans": "Trans", "abc": "Abc", "": libelles[""]})
+        self.assertTrue(libelles[""])
+
+    def test_flux_dans_la_liste_blanche(self):
+        racine = Path(__file__).resolve().parent.parent
+        for nom in ("deploy/kioske-nginx.conf", "deploy/deployer_nginx.sh"):
+            conf = (racine / nom).read_text(encoding="utf-8")
+            for fichier in ("rss-semaine\\.xml", "rss-editos\\.xml", "nouveautes\\.json"):
+                self.assertIn(fichier, conf, nom)
+
+
+class ThemesNeonCommuns(unittest.TestCase):
+    """Les thèmes néon importent leur partie commune (kioske/style_neon_commun.css) : le build doit remplacer
+    l'@import par son contenu, sinon le navigateur demanderait une feuille absente de build/ (404, fail2ban)."""
+
+    def test_import_remplace(self):
+        from kioske.themes import MOTIF_IMPORT_LOCAL, lire_css_theme
+        racine = Path(__file__).resolve().parent.parent
+        commune = (racine / "kioske" / "style_neon_commun.css").read_text(encoding="utf-8")
+        for nom in ("trans", "neon_bi", "palestine", "lgbtqia"):
+            source = (racine / "kioske" / f"style_{nom}.css").read_text(encoding="utf-8")
+            self.assertRegex(source, MOTIF_IMPORT_LOCAL, nom)
+            assemblee = lire_css_theme(f"style_{nom}.css")
+            self.assertNotRegex(assemblee, MOTIF_IMPORT_LOCAL, nom)
+            self.assertIn(commune.rstrip("\n"), assemblee, nom)
+            # La partie commune passe avant les couleurs du thème (ordre d'une feuille importée)
+            self.assertLess(assemblee.index(commune.rstrip("\n")), assemblee.index("--neon-coeur:"), nom)
+
+    def test_feuille_importee_absente(self):
+        from kioske import themes
+        with unittest.mock.patch.object(Path, "read_text", return_value='@import url("absente.css");\n'):
+            with self.assertRaises(SystemExit):
+                themes.lire_css_theme("style_essai.css")
+
+
+class BarreDuHaut(unittest.TestCase):
+    """Barre du haut (2026-11-30) : RSS, Mastodon, Discord au bout de la première ligne (hors .navbar-droite),
+    bouton maison vers l'accueil devant la recherche, de la famille des boutons ♡ et cloche (.btn-settings)."""
+
+    def test_maison_et_icones(self):
+        racine = Path(__file__).resolve().parent.parent
+        barre = (racine / "kioske" / "gabarits" / "partiels" / "barre_haut.html").read_text(encoding="utf-8")
+        reseaux = re.search(r'<div class="navbar-reseaux">(.*?)</div>', barre, re.S).group(1)
+        for classe in ("navbar-rss", "navbar-mastodon", "navbar-discord"):
+            self.assertIn(f'class="{classe}"', reseaux)
+        droite = barre[barre.index('<div class="navbar-droite">'):]
+        self.assertNotIn("navbar-rss", droite)
+        maison = re.search(r'<a class="btn-settings btn-accueil" href="([^"]+)"[^>]*aria-label="[^"]+"', droite)
+        self.assertIsNotNone(maison)
+        self.assertEqual(maison.group(1), "/site/")
+        self.assertLess(droite.index("btn-accueil"), droite.index("champ-recherche"))

@@ -1,12 +1,53 @@
-// Gestion du flux personnalisé : sélection des sources à afficher
+// Flux personnalisé : la personne choisit les sources qu'elle veut voir sur l'accueil (panneau « Personnaliser mon
+// flux »). Le choix reste dans le navigateur. Sans choix enregistré, tout est affiché.
+// Ce fichier filtre aussi l'accueil d'après ce choix, et annonce les sources ajoutées au site depuis la dernière
+// visite (bandeau, cloche, notification système : notifications.js).
+//
+// Données gardées (localStorage) :
+//   kioske_flux_personnalise   { clé de source: true } : les sources cochées
+//   kioske_flux_connus         [clés] : les sources présentes au dernier enregistrement du choix
+//   kioske_flux_annonces       [clés] : sources nouvelles dont le bandeau a été fermé
+//   kioske_flux_notifiees      [clés] : sources nouvelles qui ont déjà eu leur notification système
+//   kioske_flux_activees_auto  [clés] : sources nouvelles déjà cochées d'office (une seule fois)
+// Outils du même bundle : lireJsonLocal (accueil_personnalisation.js), lireTableau et ecrireTableau (notifications.js).
 
 const CUSTOM_FLUX_KEY = 'kioske_flux_personnalise';
 
-// lireJsonLocal() : accueil_personnalisation.js (même bundle) ; stockage bloqué ou JSON abîmé → valeur par défaut.
+// Le choix enregistré. Stockage bloqué ou JSON abîmé : aucun choix (tout est affiché).
 function getCustomFluxSources() {
   const choix = lireJsonLocal(CUSTOM_FLUX_KEY, {});
   return choix && typeof choix === 'object' ? choix : {};
 }
+
+// Y a-t-il un choix enregistré ? (Au moins une source cochée.)
+function isFluxPersonnalise() {
+  return Object.keys(getCustomFluxSources()).length > 0;
+}
+
+// Clés des sources affichées sur l'accueil (un bouton par source dans les nuages des catégories), sans doublon
+function clesDesSourcesAffichees() {
+  return [...new Set([...document.querySelectorAll('.nuage .tag')].map(tag => tag.getAttribute('data-source-key')))];
+}
+
+// Coche ou décoche une source dans le choix `choix` (modifié sur place). Une source décochée est retirée plutôt
+// que gardée à false : le choix ne garde que les sources voulues.
+function cocherSource(choix, cle, cochee) {
+  if (cochee) choix[cle] = true;
+  else delete choix[cle];
+}
+
+// Enregistre le choix, avec la liste des sources présentes à ce moment (kioske_flux_connus : voir sourceVisible),
+// puis filtre l'accueil.
+function saveCustomFluxSources(sources) {
+  try {
+    localStorage.setItem(CUSTOM_FLUX_KEY, JSON.stringify(sources));
+    localStorage.setItem(SOURCES_CONNUES_KEY, JSON.stringify(clesDesSourcesAffichees()));
+  } catch (e) {}
+  appliquerFiltreAccueil();
+  if (typeof majCloche === 'function') majCloche();   // cloche des notifications (notifications.js)
+}
+
+// ----- Sources nouvelles -----------------------------------------------------------------------------------------
 
 // Sources présentes au moment où le choix a été enregistré. Une source absente de cette liste est nouvelle :
 // elle reste visible, au lieu d'être masquée comme une source décochée. Null si rien n'a été enregistré.
@@ -17,7 +58,8 @@ function getSourcesConnues() {
   return Array.isArray(connues) ? connues : null;
 }
 
-// Visible si la source est cochée, ou si elle est nouvelle (absente du choix enregistré).
+// Visible si la source est cochée, ou si elle est nouvelle (absente du choix enregistré). Sans cette seconde
+// règle, une source ajoutée au site après le choix serait masquée sans que la personne l'ait jamais vue.
 function sourceVisible(customSources, sourceKey, connues) {
   return !!customSources[sourceKey] || (connues !== null && !connues.includes(sourceKey));
 }
@@ -28,14 +70,21 @@ function sourceVisible(customSources, sourceKey, connues) {
 const SOURCES_ANNONCEES_KEY = 'kioske_flux_annonces';
 // Sources pour lesquelles la notification système a déjà été envoyée (une seule fois par source).
 const SOURCES_NOTIFIEES_KEY = 'kioske_flux_notifiees';
-
-// Listes en localStorage : lireTableau() et ecrireTableau() de notifications.js (même bundle).
+// Sources nouvelles déjà cochées d'office : une source nouvelle est cochée une seule fois ; si la personne la
+// décoche ensuite, elle reste décochée.
+const SOURCES_ACTIVEES_AUTO_KEY = 'kioske_flux_activees_auto';
 
 function getSourcesAnnoncees() {
   return lireTableau(SOURCES_ANNONCEES_KEY);
 }
 
+// Ajoute des clés à une liste gardée, sans doublon
+function ajouterAuTableau(cleStockage, cles) {
+  ecrireTableau(cleStockage, [...new Set([...lireTableau(cleStockage), ...cles])]);
+}
+
 // Sources présentes sur le site, absentes du choix enregistré et pas encore signalées : { cle, nom }.
+// Rien sans choix enregistré : sans flux personnalisé, tout est déjà affiché, il n'y a rien à annoncer.
 function nouvellesSources() {
   const connues = getSourcesConnues();
   if (connues === null || !isFluxPersonnalise()) return [];
@@ -53,13 +102,16 @@ function nouvellesSources() {
 // Bandeau « nouveau flux ajouté » ; le bouton ouvre le panneau de personnalisation.
 function afficherBandeauNouvellesSources(nouvelles) {
   if (document.getElementById('flux-nouveau')) return;
-  const noms = nouvelles.map(n => n.nom);
+  const noms = nouvelles.map(source => source.nom);
   // Fermer le bandeau (« Gérer » ou « OK ») vaut lecture : ces sources ne seront plus annoncées.
-  const fermer = () => { ecrireTableau(SOURCES_ANNONCEES_KEY, [...new Set([...getSourcesAnnoncees(), ...nouvelles.map(n => n.cle)])]); };
+  const fermer = () => {
+    ajouterAuTableau(SOURCES_ANNONCEES_KEY, nouvelles.map(source => source.cle));
+    bandeau.remove();
+  };
   const bandeau = document.createElement('div');
   bandeau.id = 'flux-nouveau';
   bandeau.className = 'flux-nouveau';
-  bandeau.setAttribute('role', 'status');
+  bandeau.setAttribute('role', 'status');   // annoncé par les lecteurs d'écran à son arrivée
 
   const texte = document.createElement('p');
   const pluriel = noms.length > 1;
@@ -73,74 +125,60 @@ function afficherBandeauNouvellesSources(nouvelles) {
   gerer.type = 'button';
   gerer.className = 'panneau-bouton';
   gerer.textContent = '⚙️ Gérer mon flux';
-  gerer.addEventListener('click', () => {
-    fermer();
-    bandeau.remove();
-    ouvrirPersonnalisation();
-  });
+  gerer.addEventListener('click', () => { fermer(); ouvrirPersonnalisation(); });
 
   const ok = document.createElement('button');
   ok.type = 'button';
   ok.className = 'panneau-bouton';
   ok.textContent = 'OK';
-  ok.addEventListener('click', () => { fermer(); bandeau.remove(); });
+  ok.addEventListener('click', fermer);
 
   actions.append(gerer, ok);
   bandeau.append(texte, actions);
   document.body.appendChild(bandeau);
 }
 
-// À chaque ouverture de l'accueil : bandeau pour les sources nouvelles pas encore fermées, point rouge sur la
-// cloche, et notification système seulement pour les sources qui n'en ont pas encore eu une.
-// Une nouvelle source est activée par défaut dans le flux personnalisé, une seule fois : si l'utilisateur la
-// décoche ensuite, elle reste décochée (`kioske_flux_activees_auto` garde la trace).
-const SOURCES_ACTIVEES_AUTO_KEY = 'kioske_flux_activees_auto';
-
+// Coche d'office les sources nouvelles qui ne l'ont jamais été (voir SOURCES_ACTIVEES_AUTO_KEY).
+// Écrit le choix directement, sans saveCustomFluxSources : la liste des sources connues ne doit pas changer ici,
+// sinon ces sources cesseraient d'être « nouvelles » avant que leur bandeau ait été fermé.
 function activerNouvellesSourcesParDefaut(nouvelles) {
   const dejaActivees = lireTableau(SOURCES_ACTIVEES_AUTO_KEY);
-  const aActiver = nouvelles.filter(n => !dejaActivees.includes(n.cle));
+  const aActiver = nouvelles.filter(source => !dejaActivees.includes(source.cle));
   if (aActiver.length === 0) return;
   const choix = getCustomFluxSources();
-  aActiver.forEach(n => { choix[n.cle] = true; });
+  aActiver.forEach(source => { choix[source.cle] = true; });
   try { localStorage.setItem(CUSTOM_FLUX_KEY, JSON.stringify(choix)); } catch (e) {}
-  ecrireTableau(SOURCES_ACTIVEES_AUTO_KEY, [...new Set([...dejaActivees, ...aActiver.map(n => n.cle)])]);
+  ajouterAuTableau(SOURCES_ACTIVEES_AUTO_KEY, aActiver.map(source => source.cle));
   appliquerFiltreAccueil();
 }
 
+// À chaque ouverture de l'accueil : sources nouvelles cochées d'office, bandeau pour celles pas encore fermées,
+// notification dans la liste de la cloche, et notification système seulement pour celles qui n'en ont pas encore
+// eu une.
 function annoncerNouvellesSources() {
   const nouvelles = nouvellesSources();
   if (nouvelles.length === 0) return;
   activerNouvellesSourcesParDefaut(nouvelles);
   afficherBandeauNouvellesSources(nouvelles);
+  // typeof : notifications.js peut manquer (page de test) ; le reste fonctionne sans lui
   if (typeof ajouterNotif === 'function') {   // liste de la cloche (notifications.js)
-    nouvelles.forEach(n => ajouterNotif('flux:' + n.cle, 'flux', 'Nouveau flux ajouté', n.nom));
+    nouvelles.forEach(source => ajouterNotif('flux:' + source.cle, 'flux', 'Nouveau flux ajouté', source.nom));
   }
   const dejaNotifiees = lireTableau(SOURCES_NOTIFIEES_KEY);
-  const aNotifier = nouvelles.filter(n => !dejaNotifiees.includes(n.cle));
+  const aNotifier = nouvelles.filter(source => !dejaNotifiees.includes(source.cle));
   if (aNotifier.length && typeof notifierNouvellesSources === 'function') {
-    notifierNouvellesSources(aNotifier.map(n => n.nom));   // notifications.js
-    ecrireTableau(SOURCES_NOTIFIEES_KEY, [...new Set([...dejaNotifiees, ...aNotifier.map(n => n.cle)])]);
+    notifierNouvellesSources(aNotifier.map(source => source.nom));   // notifications.js
+    ajouterAuTableau(SOURCES_NOTIFIEES_KEY, aNotifier.map(source => source.cle));
   }
 }
 
-function saveCustomFluxSources(sources) {
-  const connues = [...new Set([...document.querySelectorAll('.nuage .tag')].map(t => t.getAttribute('data-source-key')))];
-  try {
-    localStorage.setItem(CUSTOM_FLUX_KEY, JSON.stringify(sources));
-    localStorage.setItem(SOURCES_CONNUES_KEY, JSON.stringify(connues));
-  } catch (e) {}
-  appliquerFiltreAccueil();
-  if (typeof majCloche === 'function') majCloche();   // cloche des notifications (notifications.js)
-}
+// ----- Filtrer l'accueil -----------------------------------------------------------------------------------------
+// On masque (style.display = 'none') plutôt que retirer : décocher puis recocher une source la fait revenir sans
+// recharger la page.
 
-function isFluxPersonnalise() {
-  return Object.keys(getCustomFluxSources()).length > 0;
-}
-
-// Filtre l'accueil pour n'afficher que les sources sélectionnées
 // La grande galerie : ses cartes (celles de la page, puis celles chargées au défilement, galerie.js) sont
 // affichées si leur source est cochée et leur catégorie n'est pas masquée. Plus de nombre maximal : la galerie
-// parcourt toute la semaine.
+// parcourt toute la semaine. Appelée par accueil_personnalisation.js et galerie.js, avec la règle `estVisible`.
 function filtrerGaleriePrincipale(estVisible) {
   const galerie = document.querySelector('.galerie-principale .galerie');
   if (!galerie) return;
@@ -151,21 +189,17 @@ function filtrerGaleriePrincipale(estVisible) {
   if (typeof rafraichirBoucleGalerie === 'function') rafraichirBoucleGalerie();
 }
 
+// Filtre l'accueil pour n'afficher que les sources choisies : boutons des sources, blocs des catégories, cartes
+// des galeries. La grande galerie passe par appliquerMasquesAccueil (accueil_personnalisation.js), qui combine
+// le choix des sources et les catégories masquées par l'œil 👁.
 function appliquerFiltreAccueil() {
-  const customSources = getCustomFluxSources();
-  const hasCustomFlux = Object.keys(customSources).length > 0;
-
+  const choix = getCustomFluxSources();
   // Cartes de la grande galerie : traitées à part (voir filtrerGaleriePrincipale)
   const dansGrandeGalerie = carte => !!carte.closest('.galerie-principale');
 
-  if (!hasCustomFlux) {
-    // Réinitialiser : afficher tout
-    document.querySelectorAll('.nuage .tag').forEach(tag => {
-      tag.style.display = '';
-    });
-    document.querySelectorAll('.groupe').forEach(groupe => {
-      groupe.style.display = '';
-    });
+  if (Object.keys(choix).length === 0) {
+    // Pas de choix : tout est réaffiché
+    document.querySelectorAll('.nuage .tag, .groupe').forEach(element => { element.style.display = ''; });
     // Les wrappers aussi : appliquerMasquesAccueil cache ceux de « Les + vus »
     document.querySelectorAll('.galerie-carte-wrapper, .galerie-carte').forEach(carte => {
       if (!dansGrandeGalerie(carte)) carte.style.display = '';
@@ -174,24 +208,23 @@ function appliquerFiltreAccueil() {
     return;
   }
 
-  // Masquer/afficher les tags des sources (les sources nouvelles restent visibles)
+  // Boutons des sources (les sources nouvelles restent visibles)
   const connues = getSourcesConnues();
   document.querySelectorAll('.nuage .tag').forEach(tag => {
-    const sourceKey = tag.getAttribute('data-source-key');
-    tag.style.display = sourceVisible(customSources, sourceKey, connues) ? '' : 'none';
+    tag.style.display = sourceVisible(choix, tag.getAttribute('data-source-key'), connues) ? '' : 'none';
   });
 
-  // Pour chaque groupe (catégorie), vérifier si au moins une source est visible
+  // Une catégorie dont aucune source n'est visible disparaît entière (titre et galerie compris)
   document.querySelectorAll('.groupe').forEach(groupe => {
-    const tags = groupe.querySelectorAll('.nuage .tag');
-    const auMoinsUne = [...tags].some(tag => tag.style.display !== 'none');
+    const auMoinsUne = [...groupe.querySelectorAll('.nuage .tag')].some(tag => tag.style.display !== 'none');
     groupe.style.display = auMoinsUne ? '' : 'none';
   });
 
-  // Une carte est visible si sa source est cochée (ou nouvelle). cleDeNomSource : accueil_personnalisation.js
+  // Une carte est visible si sa source est cochée (ou nouvelle). Les cartes ne portent que le nom affiché de leur
+  // source (data-source) : cleDeNomSource (accueil_personnalisation.js) retrouve sa clé.
   const sourceDeCarte = carte => {
     const cle = cleDeNomSource(carte.getAttribute('data-source'));
-    return !!cle && sourceVisible(customSources, cle, connues);
+    return !!cle && sourceVisible(choix, cle, connues);
   };
 
   // Galerie des catégories et galerie « Les + vus » : chaque carte suit sa source
@@ -200,11 +233,33 @@ function appliquerFiltreAccueil() {
     if (carte.getAttribute('data-source')) carte.style.display = sourceDeCarte(carte) ? '' : 'none';
   });
 
-  // Grande galerie : les premières cartes des sources cochées, sans les catégories masquées
+  // Grande galerie : les cartes des sources cochées, sans les catégories masquées
   appliquerMasquesAccueil(sourceDeCarte);
 }
 
-// Crée un panneau de configuration du flux personnalisé
+// ----- Panneau « Personnaliser mon flux » ------------------------------------------------------------------------
+
+// Sources rangées par catégorie, dans l'ordre des métadonnées de la page : { catégorie: [{ key, name }] }.
+// Les métadonnées (window.sourcesMetadata) sont dans l'accueil dès l'ouverture ; à défaut, les articles déjà
+// chargés (window.sourcesData), mais sans leur catégorie : tout va alors dans « Autres ».
+function sourcesParCategorie() {
+  const parCategorie = {};
+  const ajouter = (categorie, source) => { (parCategorie[categorie] = parCategorie[categorie] || []).push(source); };
+  if (window.sourcesMetadata) {
+    Object.entries(window.sourcesMetadata).forEach(([cle, meta]) => {
+      ajouter(meta.category || 'Autres', { key: cle, name: meta.name || cle });
+    });
+  } else if (window.sourcesData) {
+    Object.keys(window.sourcesData).forEach(cle => {
+      const premier = window.sourcesData[cle][0];
+      ajouter('Autres', { key: cle, name: (premier && premier.source) || cle });
+    });
+  }
+  return parCategorie;
+}
+
+// Crée le panneau une fois (pas au chargement : il n'est ouvert que rarement). Chaque case enregistre le choix
+// tout de suite : pas de bouton « Enregistrer ».
 function createCustomFluxPanel() {
   if (document.getElementById('container-custom-flux')) return;
 
@@ -221,145 +276,91 @@ function createCustomFluxPanel() {
   panneau.id = 'custom-flux-panneau';
   panneau.className = 'categorie-panneau';
 
-  const header = document.createElement('div');
-  header.className = 'panneau-entete panneau-entete-ligne';
-
+  const entete = document.createElement('div');
+  entete.className = 'panneau-entete panneau-entete-ligne';
   const titre = document.createElement('h2');
   titre.textContent = '⚙️ Personnaliser mon flux';
-
   const fermer = document.createElement('button');
   fermer.type = 'button';
-  fermer.className = 'categorie-fermer';
+  fermer.className = 'categorie-fermer fermer-entete';
   fermer.setAttribute('aria-label', 'Fermer');
   fermer.textContent = '×';
-  fermer.classList.add('fermer-entete');
   fermer.addEventListener('click', () => closePopover());
+  entete.append(titre, fermer);
+  panneau.appendChild(entete);
 
-  header.appendChild(titre);
-  header.appendChild(fermer);
-  panneau.appendChild(header);
+  const contenu = document.createElement('div');
+  contenu.className = 'panneau-defilant';
 
-  const contenuContainer = document.createElement('div');
-  contenuContainer.className = 'panneau-defilant';
-
-  // Bouton tout cocher/décocher
-  const toggleAllDiv = document.createElement('div');
-  toggleAllDiv.className = 'custom-flux-toggle-all';
-  const toggleAllBtn = document.createElement('button');
-  toggleAllBtn.type = 'button';
-  toggleAllBtn.className = 'panneau-bouton';
-  toggleAllBtn.textContent = '✓ Tout cocher';
-
-  toggleAllBtn.addEventListener('click', () => {
-    const allCheckboxes = contenuContainer.querySelectorAll('.custom-flux-checkbox');
-    const allChecked = Array.from(allCheckboxes).every(cb => cb.checked);
-
-    allCheckboxes.forEach(checkbox => {
-      checkbox.checked = !allChecked;
-      const selected = getCustomFluxSources();
-      if (checkbox.checked) {
-        selected[checkbox.value] = true;
-      } else {
-        delete selected[checkbox.value];
-      }
-      saveCustomFluxSources(selected);
+  // Tout cocher / tout décocher : si toutes les cases sont cochées, tout est décoché ; sinon, tout est coché.
+  // Le libellé annonce l'action suivante.
+  const blocToutCocher = document.createElement('div');
+  blocToutCocher.className = 'custom-flux-toggle-all';
+  const toutCocher = document.createElement('button');
+  toutCocher.type = 'button';
+  toutCocher.className = 'panneau-bouton';
+  toutCocher.textContent = '✓ Tout cocher';
+  toutCocher.addEventListener('click', () => {
+    const cases = [...contenu.querySelectorAll('.custom-flux-checkbox')];
+    const toutesCochees = cases.every(caseSource => caseSource.checked);
+    const choix = getCustomFluxSources();
+    cases.forEach(caseSource => {
+      caseSource.checked = !toutesCochees;
+      cocherSource(choix, caseSource.value, caseSource.checked);
     });
-
-    toggleAllBtn.textContent = allChecked ? '✓ Tout cocher' : '✗ Tout décocher';
+    saveCustomFluxSources(choix);   // une seule écriture et un seul filtrage pour toutes les cases
+    toutCocher.textContent = toutesCochees ? '✓ Tout cocher' : '✗ Tout décocher';
   });
+  blocToutCocher.appendChild(toutCocher);
+  contenu.appendChild(blocToutCocher);
 
-  toggleAllDiv.appendChild(toggleAllBtn);
-  contenuContainer.appendChild(toggleAllDiv);
+  // Une case par source, groupées par catégorie
+  const choixEnregistre = getCustomFluxSources();
+  Object.entries(sourcesParCategorie()).forEach(([categorie, sources]) => {
+    const blocCategorie = document.createElement('div');
+    blocCategorie.className = 'custom-flux-category';
 
-  // Construire les listes de sources par catégorie
-  const savedSources = getCustomFluxSources();
+    const titreCategorie = document.createElement('h3');
+    titreCategorie.className = 'custom-flux-category-title';
+    titreCategorie.textContent = categorie;
+    blocCategorie.appendChild(titreCategorie);
 
-  // Récupérer les catégories et sources dans le bon ordre
-  const categoriesToSources = {};
-
-  // Utiliser les métadonnées si disponibles
-  if (window.sourcesMetadata) {
-    Object.entries(window.sourcesMetadata).forEach(([sourceKey, metadata]) => {
-      const category = metadata.category || 'Autres';
-      const name = metadata.name || sourceKey;
-
-      if (!categoriesToSources[category]) {
-        categoriesToSources[category] = [];
-      }
-      categoriesToSources[category].push({ key: sourceKey, name });
-    });
-  } else if (window.sourcesData) {
-    // Fallback : construire depuis sourcesData
-    Object.keys(window.sourcesData).forEach(sourceKey => {
-      let sourceCategory = 'Autres';
-      let sourceName = sourceKey;
-
-      if (window.sourcesData[sourceKey][0]) {
-        sourceName = window.sourcesData[sourceKey][0].source || sourceKey;
-      }
-
-      if (!categoriesToSources[sourceCategory]) {
-        categoriesToSources[sourceCategory] = [];
-      }
-      categoriesToSources[sourceCategory].push({ key: sourceKey, name: sourceName });
-    });
-  }
-
-  // Afficher les checkboxes par catégorie (groupées)
-  Object.entries(categoriesToSources).forEach(([categoryName, sources]) => {
-    const categoryDiv = document.createElement('div');
-    categoryDiv.className = 'custom-flux-category';
-
-    const categoryTitle = document.createElement('h3');
-    categoryTitle.className = 'custom-flux-category-title';
-    categoryTitle.textContent = categoryName;
-    categoryDiv.appendChild(categoryTitle);
-
-    // Groupe des checkboxes pour cette catégorie
-    const checkboxesGroup = document.createElement('div');
-    checkboxesGroup.className = 'custom-flux-checkboxes-group';
+    const groupeCases = document.createElement('div');
+    groupeCases.className = 'custom-flux-checkboxes-group';
 
     sources.forEach(({ key, name }) => {
-      const label = document.createElement('label');
-      label.className = 'custom-flux-checkbox-label';
-
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.value = key;
-      checkbox.className = 'custom-flux-checkbox';
-      checkbox.checked = !!savedSources[key];
-      checkbox.addEventListener('change', (e) => {
-        const selected = getCustomFluxSources();
-        if (e.target.checked) {
-          selected[key] = true;
-        } else {
-          delete selected[key];
-        }
-        saveCustomFluxSources(selected);
-        updateFluxPersonnalise();
+      const ligne = document.createElement('label');
+      ligne.className = 'custom-flux-checkbox-label';
+      const caseSource = document.createElement('input');
+      caseSource.type = 'checkbox';
+      caseSource.value = key;
+      caseSource.className = 'custom-flux-checkbox';
+      caseSource.checked = !!choixEnregistre[key];
+      caseSource.addEventListener('change', () => {
+        // Choix relu à chaque clic : une autre case (ou « Tout cocher ») a pu le changer depuis l'ouverture
+        const choix = getCustomFluxSources();
+        cocherSource(choix, key, caseSource.checked);
+        saveCustomFluxSources(choix);
       });
-
-      const span = document.createElement('span');
-      span.textContent = name;
-
-      label.appendChild(checkbox);
-      label.appendChild(span);
-      checkboxesGroup.appendChild(label);
+      const nom = document.createElement('span');
+      nom.textContent = name;
+      ligne.append(caseSource, nom);
+      groupeCases.appendChild(ligne);
     });
 
-    categoryDiv.appendChild(checkboxesGroup);
-    contenuContainer.appendChild(categoryDiv);
+    blocCategorie.appendChild(groupeCases);
+    contenu.appendChild(blocCategorie);
   });
 
   // Boutons d'action
-  const actionsDiv = document.createElement('div');
-  actionsDiv.className = 'panneau-actions';
+  const actions = document.createElement('div');
+  actions.className = 'panneau-actions';
 
-  const btnViewFlux = document.createElement('button');
-  btnViewFlux.type = 'button';
-  btnViewFlux.textContent = '👁️ Voir mon flux';
-  btnViewFlux.className = 'panneau-bouton';
-  btnViewFlux.addEventListener('click', () => {
+  const voir = document.createElement('button');
+  voir.type = 'button';
+  voir.textContent = '👁️ Voir mon flux';
+  voir.className = 'panneau-bouton';
+  voir.addEventListener('click', () => {
     if (isFluxPersonnalise()) {
       openCustomFluxPanel();
       closePopover();
@@ -367,35 +368,48 @@ function createCustomFluxPanel() {
       alert('Sélectionnez au moins une source');
     }
   });
+  actions.appendChild(voir);
 
-  const btnResetAll = document.createElement('button');
-  btnResetAll.type = 'button';
-  btnResetAll.textContent = '🔄 Réinitialiser';
-  btnResetAll.className = 'panneau-bouton';
-  btnResetAll.addEventListener('click', () => {
-    if (confirm('Réinitialiser le flux personnalisé ?')) {
-      localStorage.removeItem(CUSTOM_FLUX_KEY);
-      window.location.reload();
-    }
-  });
-
-  actionsDiv.appendChild(btnViewFlux);
+  // « Réinitialiser » seulement s'il y a un choix à effacer. Le rechargement remet toute la page dans son état
+  // sans choix (plus simple que de défaire chaque masque).
   if (isFluxPersonnalise()) {
-    actionsDiv.appendChild(btnResetAll);
+    const reinitialiser = document.createElement('button');
+    reinitialiser.type = 'button';
+    reinitialiser.textContent = '🔄 Réinitialiser';
+    reinitialiser.className = 'panneau-bouton';
+    reinitialiser.addEventListener('click', () => {
+      if (confirm('Réinitialiser le flux personnalisé ?')) {
+        localStorage.removeItem(CUSTOM_FLUX_KEY);
+        window.location.reload();
+      }
+    });
+    actions.appendChild(reinitialiser);
   }
 
-  panneau.appendChild(contenuContainer);
-  panneau.appendChild(actionsDiv);
-
-  container.appendChild(backdrop);
-  container.appendChild(panneau);
+  panneau.append(contenu, actions);
+  container.append(backdrop, panneau);
   document.body.appendChild(container);
 }
 
-// Affiche le panneau du flux personnalisé (articles filtrés)
+// Les articles des sources cochées (`sourcesData` : articles par clé de source, donnees_accueil.js), du plus récent
+// au plus ancien ; à date égale, l'ordre des sources est gardé (tri stable).
+// La date d'un article est un texte « jj/mm/aaaa » (rendu.py). Elle est lue par horodatageArticle
+// (accueil_favoris.js), jamais par new Date() : celui-ci lit ce format à l'américaine (« 01/02/2026 » = 2 janvier)
+// ou pas du tout (« 30/11/2026 » = date invalide), et le panneau n'était alors pas trié (corrigé le 2026-11-30).
+// Un article sans date lisible va à la fin.
+function articlesDuFluxPersonnalise(choix, sourcesData) {
+  const articles = [];
+  Object.keys(choix).forEach(cle => {
+    if (sourcesData[cle]) articles.push(...sourcesData[cle]);
+  });
+  return articles.sort((a, b) => ordreDesc(horodatageArticle(a), horodatageArticle(b)));
+}
+
+// Affiche le panneau « Mon flux personnalisé » : les articles des sources cochées, dans un panneau d'articles
+// comme ceux des sources (creerPanneauArticles, accueil_panneaux.js).
 function openCustomFluxPanel() {
-  const customSources = getCustomFluxSources();
-  if (Object.keys(customSources).length === 0) {
+  const choix = getCustomFluxSources();
+  if (Object.keys(choix).length === 0) {
     alert('Aucune source sélectionnée');
     return;
   }
@@ -406,63 +420,19 @@ function openCustomFluxPanel() {
     return;
   }
 
-  // Filtrer les articles des sources sélectionnées
-  const articles = [];
-  Object.keys(customSources).forEach(sourceKey => {
-    if (window.sourcesData && window.sourcesData[sourceKey]) {
-      articles.push(...window.sourcesData[sourceKey]);
-    }
-  });
-
-  // Trier par date décroissante
-  articles.sort((a, b) => {
-    const dateA = new Date(a.date || 0);
-    const dateB = new Date(b.date || 0);
-    return dateB - dateA;
-  });
-
-  // Créer le panneau
   creerPanneauArticles({
     id: 'custom-flux-articles',
     titre: '📰 Mon flux personnalisé',
     cle: 'custom-flux',
-    articles: articles,
-    ancre: page => 'custom-flux&p=' + page,
+    articles: articlesDuFluxPersonnalise(choix, window.sourcesData),
+    ancre: page => 'custom-flux&p=' + page,   // adresse de chaque page du panneau (#custom-flux&p=2…)
     galerie: true
   });
-
-  const customId = 'custom-flux-articles';
-  showPopover(customId);
+  showPopover('custom-flux-articles');
 }
 
-// Mise à jour de la page quand le flux change
-function updateFluxPersonnalise() {
-  const indicator = document.getElementById('custom-flux-indicator');
-  if (isFluxPersonnalise()) {
-    if (indicator) {
-      indicator.style.display = 'inline';
-    }
-  } else {
-    if (indicator) {
-      indicator.style.display = 'none';
-    }
-  }
-}
-
-// Initialiser quand le DOM est prêt
-// Démarrage à DOMContentLoaded, donc après tout le bundle : en defer, readyState vaut déjà « interactive »
-// et les constantes de notifications.js (plus bas dans le même fichier) ne seraient pas encore définies.
-function demarrerFluxPersonnalise() {
-  ajouterBoutonsAccueil();
-  appliquerFiltreAccueil();
-  annoncerNouvellesSources();
-}
-if (document.readyState === 'complete') demarrerFluxPersonnalise();
-else document.addEventListener('DOMContentLoaded', demarrerFluxPersonnalise);
-
-// Lien « Personnaliser flux » venu d'une autre page : /site/?flux=personnaliser ouvre le panneau de l'accueil.
-// En bas du fichier : le panneau a besoin de toutes les fonctions de ce script.
-// Ouvre le panneau « Personnaliser mon flux ». Il a besoin des sources de l'accueil : ailleurs, on y renvoie.
+// Ouvre le panneau « Personnaliser mon flux ». Il a besoin des sources de l'accueil : ailleurs, on y renvoie, avec
+// ?flux=personnaliser pour qu'il s'ouvre à l'arrivée (voir en bas du fichier).
 function ouvrirPersonnalisation() {
   if (document.body.dataset.page !== 'accueil') {
     location.href = '/site/?flux=personnaliser';
@@ -472,6 +442,21 @@ function ouvrirPersonnalisation() {
   showPopover('custom-flux');
 }
 
+// ----- Démarrage -------------------------------------------------------------------------------------------------
+
+// Démarrage à DOMContentLoaded, donc après tout le bundle : en defer, readyState vaut déjà « interactive »
+// et les constantes de notifications.js (plus bas dans le même bundle) ne seraient pas encore définies.
+function demarrerFluxPersonnalise() {
+  ajouterBoutonsAccueil();
+  appliquerFiltreAccueil();
+  annoncerNouvellesSources();
+}
+if (document.readyState === 'complete') demarrerFluxPersonnalise();
+else document.addEventListener('DOMContentLoaded', demarrerFluxPersonnalise);
+
+// Lien « Personnaliser mon flux » venu d'une autre page (/site/?flux=personnaliser) : le panneau s'ouvre, et le
+// paramètre est retiré de l'adresse (un rechargement ne le rouvre pas). En bas du fichier : le panneau a besoin de
+// toutes les fonctions et constantes de ce script.
 if (document.body.dataset.page === 'accueil' && new URLSearchParams(location.search).get('flux') === 'personnaliser') {
   history.replaceState(null, '', '/site/');
   ouvrirPersonnalisation();

@@ -67,9 +67,20 @@ const { attendre, charger, suite } = require('./outils');
   curseurGalerie.value = '120';
   curseurGalerie.dispatchEvent(new r.w.Event('input'));
   t.verif('curseur des galeries : variable posée sur <html>', r.d.documentElement.style.getPropertyValue('--echelle-galeries') === '1.2');
-  t.verif('curseur des galeries : 120 % mémorisé', r.w.localStorage.getItem('kioske_echelle_galeries') === '120' && r.d.getElementById('echelle-galeries-valeur').textContent === '120 %');
+  t.verif('curseur des galeries : 120 % mémorisé', r.w.localStorage.getItem('kioske_taille_galeries') === '120' && r.d.getElementById('echelle-galeries-valeur').textContent === '120 %');
   t.verif('Paramètres (galeries) : aucune erreur JavaScript', r.erreurs.length === 0, r.erreurs.join(' | '));
   r.w.close();
+
+  // 6. Ancienne taille gardée (clé kioske_echelle_galeries, base 15 % plus petite) : convertie une fois, même taille à
+  // l'écran (115 → 100), bornée au minimum (100 → 90), pas de 5 (130 → 115) ; l'ancienne clé est effacée
+  for (const [ancienne, nouvelle] of [['115', '100'], ['100', '90'], ['130', '115']]) {
+    r = charger('menu/parametres/index.html', '/menu/parametres/', { avant: w => w.localStorage.setItem('kioske_echelle_galeries', ancienne) });
+    await attendre(150);
+    t.verif(`ancienne taille ${ancienne} % : devient ${nouvelle} %`, r.w.localStorage.getItem('kioske_taille_galeries') === nouvelle
+      && r.w.localStorage.getItem('kioske_echelle_galeries') === null && r.d.getElementById('reglage-echelle-galeries').value === nouvelle,
+      String(r.w.localStorage.getItem('kioske_taille_galeries')));
+    r.w.close();
+  }
 
   t.fin();
 })();

@@ -7,13 +7,14 @@ const path = require('path');
 const BUILD = path.join(__dirname, '..', 'build');
 const ICONE_FIXE = path.join(__dirname, '..', 'static', 'icon-96.png');
 
-// Pages : l'accueil, une page d'article, une page de catégorie, les Menu, le code de conduite
+// Pages : l'accueil, une page d'article, une page de catégorie, le Menu, les Paramètres, le code de conduite
 const premier = (dossier) => fs.readdirSync(path.join(BUILD, dossier)).sort()[0];
 const PAGES = {
   accueil: '/',
   article: `/articles/${premier('articles')}/`,
   categorie: `/categories/${premier('categories')}/`,
   menu: '/menu/',
+  parametres: '/menu/parametres/',   // les réglages (thème, galeries…), autrefois dans le menu ≡ de la barre
   conduite: '/code-de-conduite.html',
 };
 
@@ -53,12 +54,9 @@ for (const [nomLargeur, [largeur, hauteur]] of Object.entries(LARGEURS)) {
           });
         });
       }
-      // États interactifs de l'accueil : menu ≡ ouvert, panneau de catégorie ouvert
+      // États interactifs de l'accueil : panneau de catégorie ouvert. (L'ancien menu ≡ déroulant, #btn-menu, n'existe
+      // plus : le bouton Menu de la barre est un lien vers /menu/, capturé avec les pages.)
       const ETATS = {
-        'accueil-menu': async (page) => {
-          await page.click('#btn-menu');
-          await page.waitForSelector('#navbar-menu[style*="block"]');
-        },
         'accueil-panneau': async (page) => {
           await page.locator('.titre-panneau[data-category-name]').first().click();
           await page.waitForSelector('.categorie-container:not([hidden])');
@@ -72,7 +70,7 @@ for (const [nomLargeur, [largeur, hauteur]] of Object.entries(LARGEURS)) {
           await page.waitForLoadState('networkidle');
           await ouvrir(page);
           await expect(page).toHaveScreenshot(`${theme}/${nomLargeur}/${nomEtat}.png`, {
-            fullPage: false,   // une fenêtre : menu ou panneau à l'écran
+            fullPage: false,   // une fenêtre : le panneau à l'écran
             animations: 'disabled',
             maxDiffPixelRatio: 0.001,
           });

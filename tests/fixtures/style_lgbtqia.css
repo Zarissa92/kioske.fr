@@ -1,25 +1,26 @@
 /* Thème « lgbtqia » (drapeau progressiste, Progress Pride : arc-en-ciel, chevron noir, brun, bleu, rose, blanc) :
-   seulement ce qui le différencie de style_default.css (variables et ajouts). Cœur orange, halo violet éclairci
+   ses couleurs et son drapeau ; le reste est dans style_neon_commun.css. Cœur orange, halo violet éclairci
    (le violet du drapeau, #732982, est trop sombre sur le fond noir). */
+/* Partie commune des thèmes néon (trans, neon_bi, palestine, lgbtqia) : tout ce qui les différencie de
+   style_default.css, sauf leurs couleurs. Chaque thème (style_<nom>.css) commence par
+   @import url("style_neon_commun.css"); puis donne ses couleurs (--neon-coeur, --neon-halo, leurs versions
+   r, g, b, --panneau-fond) et, s'il en a un, son drapeau (--drapeau).
+   Cette feuille n'est jamais servie seule : le build remplace l'@import par son contenu (themes.lire_css_theme),
+   et build/style_<nom>.css reste d'un seul tenant (pas de requête de plus, rien à ajouter côté nginx).
+   Tout se règle par les variables : une règle propre à un seul thème va dans sa feuille, pas ici. */
 :root {
-  /* Couleurs du thème : cœur et halo. Les néons et le texte en dépendent. */
-  --neon-coeur: #FF8C00;
-  --neon-halo: #B65FD6;
-  --neon-coeur-rgb: 255, 140, 0;
-  --neon-halo-rgb: 182, 95, 214;
   /* Le violet des favoris (style_default.css, style_favoris.css) prend la couleur du halo dans ce thème. */
   --violet-light: var(--neon-halo);
   --tag-survol: var(--color-text-main);   /* les néons gardent le survol de leur couleur */
-  --panneau-fond: rgba(30, 24, 34, 0.7);
   --overflow-y-galerie: hidden;
   --border-color-groupe-h2-titre-panneau: var(--neon-coeur);
   --color-groupe-h2-titre-panneau: var(--neon-coeur);
   --text-shadow-groupe-h2-titre-panneau: 0 0 6px var(--neon-coeur), 0 0 12px var(--neon-coeur), 0 0 24px var(--neon-halo), 0 0 36px rgba(var(--neon-halo-rgb), 0.8);
-  --text-shadow-groupe-h2-titre-panneau-hove: 0 0 10px var(--neon-coeur), 0 0 20px var(--neon-coeur), 0 0 40px var(--neon-halo), 0 0 60px rgba(var(--neon-halo-rgb), 0.8);
+  --text-shadow-groupe-h2-titre-panneau-hover: 0 0 10px var(--neon-coeur), 0 0 20px var(--neon-coeur), 0 0 40px var(--neon-halo), 0 0 60px rgba(var(--neon-halo-rgb), 0.8);
   --border-color-groupe-h3-titre-panneau: var(--neon-coeur);
   --color-groupe-h3-titre-panneau: #FFF;
   --text-shadow-groupe-h3-titre-panneau: 0 0 6px var(--neon-coeur), 0 0 12px var(--neon-coeur), 0 0 24px var(--neon-halo), 0 0 36px rgba(var(--neon-halo-rgb), 0.8);
-  --text-shadow-groupe-h3-titre-panneau-hove: 0 0 10px var(--neon-coeur), 0 0 20px var(--neon-coeur), 0 0 40px var(--neon-halo), 0 0 60px rgba(var(--neon-halo-rgb), 0.8);
+  --text-shadow-groupe-h3-titre-panneau-hover: 0 0 10px var(--neon-coeur), 0 0 20px var(--neon-coeur), 0 0 40px var(--neon-halo), 0 0 60px rgba(var(--neon-halo-rgb), 0.8);
   --background-html-body: var(--bg);
   --color-text-accent: var(--neon-halo);
   --color-text-main: var(--neon-coeur);
@@ -56,9 +57,9 @@ button.fav-heart.active { background: rgba(var(--neon-halo-rgb), .25); }
 }
 
 
-/* Néons sur la barre du haut, la recherche, le panneau principal et le pied de page (comme le thème trans).
-   Même réglage que le ♡ (.btn-favs). */
-.btn-settings, .btn-menu, .btn-favs {
+/* Néons sur la barre du haut, la recherche, le panneau principal et le pied de page (demandés le 2026-11-24 pour le
+   thème trans, puis repris par les autres). Même réglage que le ♡ (.btn-favs). */
+.btn-settings, .btn-favs {
   border-color: var(--neon-halo);
   text-shadow: 0 0 6px var(--neon-halo);
   box-shadow: 0 0 4px var(--neon-halo), 0 0 10px var(--neon-halo), 0 0 20px rgba(var(--neon-halo-rgb), 0.6), inset 0 0 8px rgba(var(--neon-halo-rgb), 0.45);
@@ -99,6 +100,15 @@ body[data-page="accueil"] > main.panel {
   border: 0;
   outline: 2px solid var(--neon-coeur);
   outline-offset: 3px;
+}
+
+:root {
+  /* Couleurs du thème : cœur et halo. Les néons et le texte en dépendent. */
+  --neon-coeur: #FF8C00;
+  --neon-halo: #B65FD6;
+  --neon-coeur-rgb: 255, 140, 0;
+  --neon-halo-rgb: 182, 95, 214;
+  --panneau-fond: rgba(30, 24, 34, 0.7);
 }
 
 /* Bande aux couleurs du drapeau progressiste (chevron, puis l'arc-en-ciel) : sous la barre du haut et au-dessus du pied de page. */

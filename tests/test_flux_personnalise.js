@@ -89,5 +89,16 @@ async function tuilesVisibles(avant) {
 
   b = await bandeau((f) => { f.localStorage.setItem('kioske_flux_personnalise', JSON.stringify(choix)); });
   t.verif('ancien choix sans liste : pas de bandeau', b.texte === null);
+
+  // « Mon flux personnalisé » : du plus récent au plus ancien, avec des dates « jj/mm/aaaa ». Les dates choisies
+  // piègent new Date() : « 30/11/2026 » ne se lit pas, « 01/02/2026 » se lirait 2 janvier (avant le 29 janvier).
+  const sources = {
+    a: [{ title: 'fevrier', date: '01/02/2026' }, { title: 'sans-date', date: '' }],
+    b: [{ title: 'novembre', date: '30/11/2026' }, { title: 'janvier', date: '29/01/2026' }],
+    c: [{ title: 'non-cochee', date: '01/12/2026' }],
+  };
+  const ordre = b.w.articlesDuFluxPersonnalise({ a: true, b: true }, sources).map(article => article.title);
+  t.verif('Mon flux : trié par date « jj/mm/aaaa », du plus récent au plus ancien, sans date à la fin',
+    ordre.join(',') === 'novembre,fevrier,janvier,sans-date', ordre.join(','));
   t.fin();
 })();

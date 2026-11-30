@@ -1,33 +1,42 @@
-// Partager ses favoris par un lien, sans serveur : la liste est dans l'adresse, après le « # » (le navigateur
-// ne l'envoie jamais au site). Le destinataire ouvre /menu/favoris/#liste=… : il voit la liste, choisit les
-// favoris qui l'intéressent (mode Sélectionner) et les ajoute aux siens. Rien ne remplace ses favoris.
-// Quand le lien est trop long, la même liste se télécharge en fichier (kioske : « liste-partagee »), que le
-// destinataire ouvre avec « Charger des favoris ».
-// Contenu : pour un article de l'index du site (articles-index.json), seul le lien et les étiquettes partent :
-// le titre, l'adresse, la source et la date sont retrouvés dans l'index à l'ouverture. Lien valable 30 jours.
+// Partager ses favoris par un lien. La liste est dans l'adresse, après le « # » : le navigateur ne l'envoie jamais
+// au site, rien n'est donc gardé sur le serveur. Seule exception, à la demande : l'adresse courte /l/<code>
+// (creerLienCourt), pour laquelle la liste part au serveur.
+//
+// Le destinataire ouvre /menu/favoris/#liste=… : il voit la liste, choisit les favoris qui l'intéressent (mode
+// Sélectionner) et les ajoute aux siens. Rien ne remplace ses favoris. La même liste peut aussi arriver en fichier
+// (kioske : « liste-partagee »), ouvert avec « Charger des favoris » (accueil_favoris.js). Lien valable 30 jours.
+//
+// Pour garder le lien court, un article de l'index du site (articles-index.json) ne part que par son identifiant
+// (12 caractères) et ses étiquettes : titre, adresse, source et date sont retrouvés dans l'index à l'ouverture.
+//
+// Ce fichier partage l'état de la page avec accueil_favoris.js (même bundle) : il lit et modifie modeEtiquettes,
+// cartesChoisies et cartesVisibles, et accueil_favoris.js lit partage, listePartagee et messagePartage.
 
+// ----- Format du lien ----------------------------------------------------------------------------------------
+// Le code après « #liste= » : une lettre, puis le contenu en base64 (variante des adresses, base64url).
+//   « z » : JSON compressé (deflate-raw) — les navigateurs récents ; « p » : JSON brut — repli sans compression.
+// Le JSON (la « charge ») a des clés d'une lettre, pour que le lien reste court :
+//   { v: 1 (version), p: pseudo, c: création (ms), x: expiration (ms), f: [favori, …] }
+// Chaque favori est un tableau de 6 cases : [identifiant court OU lien complet, titre, adresse, source, date,
+// [étiquettes]]. Pour un identifiant court, les cases 2 à 5 sont vides (retrouvées dans l'index).
 const PARTAGE_DUREE_JOURS = 30;
 const PARTAGE_PSEUDO_MAX = 30;
-const PARTAGE_MAX_FAVORIS = 2000;
+const PARTAGE_MAX_FAVORIS = 2000;       // au-delà, une liste reçue est refusée (lien fabriqué à la main)
 const PARTAGE_PREFIXE = '#liste=';
 const ETIQUETTE_MAX_PARTAGE = 30;
 const PARTAGE_TITRE_MAX = 120;
-// Au-delà de cette longueur, l'éditeur propose de télécharger la liste en fichier (à envoyer tel quel)
-const PARTAGE_LONGUEUR_MAX = 200;
 // Identifiant court d'un article : les 12 caractères hexadécimaux de son adresse dans l'index (« /articles/<id>-… »)
-const idDe = (url) => { const m = /^\/articles\/([0-9a-f]{12})-/.exec(String(url || '')); return m ? m[1] : ''; };
+const idDe = (url) => { const morceaux = /^\/articles\/([0-9a-f]{12})-/.exec(String(url || '')); return morceaux ? morceaux[1] : ''; };
 const ID_COURT = /^[0-9a-f]{12}$/;
-// Helpers de factorisation (même comportement que les écritures qu'ils remplacent)
-const dateCourte = (ms) => new Date(ms).toLocaleDateString('fr-FR');
+
+// ----- Petits outils -------------------------------------------------------------------------------------------
+const dateCourte = (millisecondes) => new Date(millisecondes).toLocaleDateString('fr-FR');
 const lienPour = (code) => `${location.origin}${PAGE_FAVORIS}${PARTAGE_PREFIXE}${code}`;
-const entreesFavoris = () => Object.entries(getFavorites()).filter(([, d]) => d && typeof d === 'object');
+// Mes favoris, sans les valeurs qui ne sont pas des objets (fichier abîmé, ancienne version)
+const entreesFavoris = () => Object.entries(getFavorites()).filter(([, data]) => data && typeof data === 'object');
 const boutonValider = (texte, action, libelle = '') => boutonEtiquette('etiquette-confirmer', texte, libelle, action);
-const spanBandeau = (classe = '', attributs = {}) => {
-  const s = document.createElement('span');
-  s.className = 'bandeau-texte' + (classe ? ' ' + classe : '');
-  Object.entries(attributs).forEach(([k, v]) => s.setAttribute(k, v));
-  return s;
-};
+// « 1 favori », « 3 favoris » : le nombre et le mot, au pluriel au-delà de 1
+const avecNombre = (nombre, mot) => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
 // Quitte le mode Sélectionner en vidant la sélection
 function sortirDeSelection() {
   cartesChoisies = [];
@@ -36,38 +45,46 @@ function sortirDeSelection() {
 // Nom de l'hôte d'un lien (le champ « host » n'est pas dans le lien : il se déduit de l'adresse)
 const hoteDe = (lien) => { try { return new URL(lien).hostname; } catch (e) { return ''; } };
 // Titre affiché : celui de la liste, sinon l'hôte, sinon l'adresse elle-même
-const titreDe = (f) => f.titre || hoteDe(f.lien) || f.lien;
+const titreDe = (favori) => favori.titre || hoteDe(favori.lien) || favori.lien;
+// Texte d'un champ du lien : chaîne, coupée à une longueur raisonnable (une liste reçue peut être fabriquée)
+const texteSur = (valeur, max = 300) => String(valeur == null ? '' : valeur).slice(0, max);
 
+// ----- État ----------------------------------------------------------------------------------------------------
 // Ce qui est ouvert sur la page : null (ses propres favoris), 'attente' (lien en cours de lecture),
 // { erreur } (lien non valable), { expiree, pseudo } (lien périmé), ou la liste { pseudo, creee, expire, favoris }.
 let listePartagee = null;
-// Éditeur de lien dans le bandeau : null (fermé), ou { pseudo, lien, expire, erreur, info, portee, avecEtiquettes }
+// Éditeur de lien dans le bandeau : null (fermé), ou { pseudo, lien, expire, erreur, info, portee, avecEtiquettes,
+// lienCourt, lienCourtPour }. portee : 'tous' ou 'choisis' (les favoris sélectionnés).
 let partage = null;
 // À l'import : true = cartes et étiquettes, false = cartes seules (choix du destinataire, bandeau de la liste)
 let importerEtiquettes = true;
 // Message affiché une fois dans le bandeau (après l'ajout de favoris depuis une liste partagée)
 let messagePartage = '';
 
-// ----- Encodage -----
+// ----- Encodage ------------------------------------------------------------------------------------------------
 
+// base64url : base64 sans « + », « / » ni « = », qui ont un sens dans une adresse
 function versBase64Url(octets) {
   let texte = '';
-  octets.forEach(b => { texte += String.fromCharCode(b); });
+  octets.forEach(octet => { texte += String.fromCharCode(octet); });
   return btoa(texte).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 function deBase64Url(texte) {
   const base = texte.replace(/-/g, '+').replace(/_/g, '/');
+  // Les « = » de fin retirés à l'encodage sont remis : atob veut une longueur multiple de 4
   const binaire = atob(base + '='.repeat((4 - (base.length % 4)) % 4));
-  return Uint8Array.from(binaire, c => c.charCodeAt(0));
+  return Uint8Array.from(binaire, caractere => caractere.charCodeAt(0));
 }
 
-// Compression deflate-raw si le navigateur sait la faire (préfixe « z »), sinon le JSON brut (« p »)
+// Fait passer des octets dans un flux de (dé)compression du navigateur et rend le résultat
 async function transformerOctets(octets, transformation) {
   const flux = new Blob([octets]).stream().pipeThrough(transformation);
   return new Uint8Array(await new Response(flux).arrayBuffer());
 }
 
+// Compression deflate-raw si le navigateur sait la faire (préfixe « z »), sinon le JSON brut (« p »).
+// deflate-raw plutôt que gzip : pas d'en-tête ni de somme de contrôle, quelques octets de moins dans le lien.
 async function encoderPartage(charge) {
   const octets = new TextEncoder().encode(JSON.stringify(charge));
   if (typeof CompressionStream === 'function') {
@@ -76,85 +93,94 @@ async function encoderPartage(charge) {
   return 'p' + versBase64Url(octets);
 }
 
-// Texte d'un champ du lien : chaîne, coupée à une longueur raisonnable
-const texteSur = (valeur, max = 300) => String(valeur == null ? '' : valeur).slice(0, max);
-
-// ----- Index des articles du site : raccourcit le lien et complète une liste reçue -----
+// ----- Index des articles du site : raccourcit le lien et complète une liste reçue -----------------------------
 
 let indexPartage = null;   // promesse de la Map lien → article (ou null si pas encore demandée)
+// L'index est téléchargé une seule fois par page (la promesse est gardée). En cas d'échec, il sera redemandé au
+// prochain appel ; en attendant, Map vide : le lien part complet (plus long) au lieu de ne pas partir.
 function indexDesArticles() {
   if (!indexPartage) {
     indexPartage = fetch('/articles-index.json')
-      .then(r => { if (!r.ok) throw new Error('index'); return r.json(); })
-      .then(liste => new Map(liste.map(a => [a.link, a])))
-      .catch(() => { indexPartage = null; return new Map(); });   // pas d'index : on enverra tout
+      .then(reponse => { if (!reponse.ok) throw new Error('index'); return reponse.json(); })
+      .then(liste => new Map(liste.map(article => [article.link, article])))
+      .catch(() => { indexPartage = null; return new Map(); });
   }
   return indexPartage;
 }
 
-// Complète les favoris reçus depuis l'index : résout les identifiants courts (lien, titre, adresse, source, date)
-// et complète les liens complets. Renvoie les favoris retrouvés et le nombre d'articles introuvables.
 // Image de l'article, telle que le site l'affiche dans ses propres cartes : prise dans l'index des articles
-// (aperçu local /img/…, ou image de la source en https). Jamais une image donnée par la liste elle-même.
+// (aperçu local /img/…, ou image de la source en https). Jamais une image donnée par la liste elle-même : une liste
+// fabriquée pourrait sinon faire charger n'importe quelle adresse au destinataire.
 function apercuDuSite(article) {
   const image = String(article && article.image || '');
   return /^\/img\/[^\s"<>]*$/.test(image) || /^https:\/\/[^\s"<>]+$/.test(image) ? image : '';
 }
 
+// Complète les favoris reçus depuis l'index : résout les identifiants courts (lien, titre, adresse, source, date)
+// et complète les liens complets. Renvoie les favoris retrouvés et le nombre d'articles introuvables (un
+// identifiant court dont l'article a quitté l'index depuis la création du lien).
 async function completerDepuisIndex(favoris) {
   const index = await indexDesArticles();
   const parId = new Map();
-  index.forEach(a => { const id = idDe(a.url); if (id) parId.set(id, a); });
+  index.forEach(article => { const id = idDe(article.url); if (id) parId.set(id, article); });
   let introuvables = 0;
-  favoris.forEach(f => {
-    if (f.id) {
-      const a = parId.get(f.id);
-      if (!a) { introuvables++; return; }
-      f.lien = a.link;
-      f.titre = a.title || '';
-      f.url = a.url || a.link;
-      f.source = a.source || '';
-      f.date = a.date || '';
-      f.host = a.host || hoteDe(a.link);
-      f.image = apercuDuSite(a);
+  favoris.forEach(favori => {
+    if (favori.id) {
+      const article = parId.get(favori.id);
+      if (!article) { introuvables++; return; }
+      favori.lien = article.link;
+      favori.titre = article.title || '';
+      favori.url = article.url || article.link;
+      favori.source = article.source || '';
+      favori.date = article.date || '';
+      favori.host = article.host || hoteDe(article.link);
+      favori.image = apercuDuSite(article);
       return;
     }
-    const a = index.get(f.lien);
-    if (!a) return;
-    f.titre = f.titre || a.title || '';
-    f.url = f.url && f.url !== f.lien ? f.url : (a.url || f.lien);
-    f.source = f.source || a.source || '';
-    f.date = f.date || a.date || '';
-    f.host = a.host || f.host;
-    f.image = apercuDuSite(a);
+    // Lien complet : ce que la liste donne est gardé, l'index complète ce qui manque
+    const article = index.get(favori.lien);
+    if (!article) return;
+    favori.titre = favori.titre || article.title || '';
+    favori.url = favori.url && favori.url !== favori.lien ? favori.url : (article.url || favori.lien);
+    favori.source = favori.source || article.source || '';
+    favori.date = favori.date || article.date || '';
+    favori.host = article.host || favori.host;
+    favori.image = apercuDuSite(article);
   });
-  return { favoris: favoris.filter(f => f.lien), introuvables };
+  // Un identifiant court non résolu n'a pas de lien : il est retiré
+  return { favoris: favoris.filter(favori => favori.lien), introuvables };
 }
 
-// ----- Lecture d'une liste -----
+// ----- Lecture d'une liste -------------------------------------------------------------------------------------
 
-// Vérifie la forme de la liste reçue : rien d'autre que des textes et des nombres n'est accepté
+// Vérifie la forme de la liste reçue (voir « Format du lien ») et la traduit en objets lisibles. Rien d'autre que
+// des textes et des nombres n'est accepté, chaque texte est coupé à sa longueur maximale, et un lien qui n'est ni
+// http(s) ni un chemin du site est refusé (pas de « javascript: »). Lève une erreur si la forme ne va pas.
 function validerCharge(charge) {
   if (!charge || typeof charge !== 'object' || charge.v !== 1 || !Array.isArray(charge.f)) throw new Error('forme');
   if (typeof charge.x !== 'number' || typeof charge.c !== 'number') throw new Error('dates');
   if (charge.f.length > PARTAGE_MAX_FAVORIS) throw new Error('trop long');
-  const favoris = charge.f.map(e => {
-    if (!Array.isArray(e) || e.length !== 6) throw new Error('favori');
+  const favoris = charge.f.map(entree => {
+    if (!Array.isArray(entree) || entree.length !== 6) throw new Error('favori');
+    const [reference, titre, adresse, source, date, etiquettesRecues] = entree;
     // Première case : identifiant court (article de l'index, résolu à l'ouverture) ou lien complet
-    const ref = texteSur(e[0], 2000);
+    const ref = texteSur(reference, 2000);
     const estId = ID_COURT.test(ref);
     const lien = estId ? '' : ref;
     if (!estId && !/^https?:\/\//.test(lien) && !lien.startsWith('/')) throw new Error('lien');
-    const etiquettes = Array.isArray(e[5]) ? e[5].filter(x => typeof x === 'string').map(x => texteSur(x, ETIQUETTE_MAX_PARTAGE)) : [];
+    const etiquettes = Array.isArray(etiquettesRecues)
+      ? etiquettesRecues.filter(nom => typeof nom === 'string').map(nom => texteSur(nom, ETIQUETTE_MAX_PARTAGE)) : [];
     return {
-      id: estId ? ref : '', lien, titre: texteSur(e[1], PARTAGE_TITRE_MAX), url: texteSur(e[2], 2000) || lien,
-      source: texteSur(e[3], 60), date: texteSur(e[4], 20), host: hoteDe(lien),
+      id: estId ? ref : '', lien, titre: texteSur(titre, PARTAGE_TITRE_MAX), url: texteSur(adresse, 2000) || lien,
+      source: texteSur(source, 60), date: texteSur(date, 20), host: hoteDe(lien),
       etiquettes: sansDoublon(etiquettes).slice(0, ETIQUETTES_PAR_FAVORI)
     };
-  }).filter(f => f.lien || f.id);
+  }).filter(favori => favori.lien || favori.id);
   return { pseudo: texteSur(charge.p, PARTAGE_PSEUDO_MAX) || 'Anonyme', creee: charge.c, expire: charge.x, favoris };
 }
 
+// Code du lien → liste vérifiée. Un lien « z » reçu par un navigateur sans DecompressionStream lève une erreur :
+// il s'affiche alors comme « lien pas valable ».
 async function decoderPartage(code) {
   const prefixe = code.charAt(0);
   const octets = deBase64Url(code.slice(1));
@@ -165,7 +191,8 @@ async function decoderPartage(code) {
   return validerCharge(JSON.parse(new TextDecoder().decode(brut)));
 }
 
-// Affiche une liste lue (lien ou fichier) : complète depuis l'index, vérifie la date, puis réaffiche la page
+// Affiche une liste lue (lien ou fichier) : complète depuis l'index, vérifie la date, puis réaffiche la page.
+// L'expiration est vérifiée ici, dans le navigateur : ce n'est pas une révocation (voir les spécifications).
 async function montrerListe(liste) {
   const { favoris, introuvables } = await completerDepuisIndex(liste.favoris);
   liste.favoris = favoris;
@@ -178,9 +205,10 @@ async function montrerListe(liste) {
 // Ouverture d'un lien partagé (appelée à l'arrivée sur la page, si l'adresse contient #liste=)
 async function ouvrirListePartagee() {
   const code = location.hash.startsWith(PARTAGE_PREFIXE) ? location.hash.slice(PARTAGE_PREFIXE.length) : '';
+  // Un code de plus de 400 000 caractères est refusé d'office : on ne décompresse pas n'importe quoi
   if (!code || code.length > 400000) { listePartagee = { erreur: 'Ce lien n’est pas valable.' }; }
   else {
-    listePartagee = 'attente';
+    listePartagee = 'attente';   // « Ouverture de la liste… » pendant le téléchargement de l'index
     afficherFavoris(getFavorites());
     try {
       await montrerListe(await decoderPartage(code));
@@ -213,9 +241,10 @@ function fermerListePartagee(message = '') {
   afficherFavoris(getFavorites());
 }
 
-// ----- Vue de la liste partagée (dans la grille de la page, bandeau propre) -----
+// ----- Vue de la liste partagée (dans la grille de la page, bandeau propre) ----------------------------------
 
-// Étiquettes d'une liste reçue : affichées comme sur « Mes favoris » (mêmes couleurs), sans boutons (lecture seule)
+// Étiquettes d'une liste reçue : affichées comme sur « Mes favoris » (mêmes couleurs), sans boutons (lecture seule).
+// Aussi utilisée par mythiques.js.
 function etiquettesDeLecture(etiquettes) {
   const zone = document.createElement('div');
   zone.className = 'etiquettes';
@@ -232,6 +261,7 @@ function etiquettesDeLecture(etiquettes) {
   return zone;
 }
 
+// Remplace la page « Mes favoris » par la liste reçue (appelée par afficherFavoris tant que listePartagee est ouverte)
 function afficherListePartagee() {
   const grille = document.getElementById('fav-grille');
   const barre = document.getElementById('fav-etiquettes');
@@ -240,10 +270,10 @@ function afficherListePartagee() {
   bandeau.replaceChildren(...barreListePartagee());
   grille.replaceChildren();
   const message = (texte) => {
-    const p = document.createElement('p');
-    p.className = 'grille-vide';
-    p.textContent = texte;
-    grille.appendChild(p);
+    const paragraphe = document.createElement('p');
+    paragraphe.className = 'grille-vide';
+    paragraphe.textContent = texte;
+    grille.appendChild(paragraphe);
   };
   if (listePartagee === 'attente') return message('Ouverture de la liste…');
   if (listePartagee.erreur) return message(listePartagee.erreur);
@@ -251,47 +281,50 @@ function afficherListePartagee() {
     return message(`Ce lien de ${listePartagee.pseudo} a expiré le ${dateCourte(listePartagee.expiree)}.`);
   }
   cartesVisibles = [];
-  listePartagee.favoris.forEach(f => {
-    cartesVisibles.push(f.lien);
+  listePartagee.favoris.forEach(favori => {
+    cartesVisibles.push(favori.lien);
+    // Pas boiteCarte (accueil_favoris.js) : ces cartes ne sont pas des favoris de la personne (pas de ♡, pas de
+    // bouton « Récupérer »), et leurs étiquettes sont en lecture seule
     const boite = document.createElement('div');
     boite.className = 'carte-fav';
-    boite.dataset.cle = f.lien;
-    if (cartesChoisies.includes(f.lien)) boite.classList.add('choisie');
+    boite.dataset.cle = favori.lien;
+    if (cartesChoisies.includes(favori.lien)) boite.classList.add('choisie');
     boite.append(creerCarte({
-      adresse: adresseSure(f.url || f.lien),
-      image: adresseSure(f.image, ''),   // aperçu du site (index des articles), s'il existe
-      source: f.source || 'Article',
-      meta: [f.date, f.host].filter(x => x).join(' · ') || 'Sans date',
-      titre: titreDe(f),
+      adresse: adresseSure(favori.url || favori.lien),
+      image: adresseSure(favori.image, ''),   // aperçu du site (index des articles), s'il existe
+      source: favori.source || 'Article',
+      meta: [favori.date, favori.host].filter(morceau => morceau).join(' · ') || 'Sans date',
+      titre: titreDe(favori),
       extrait: '',
       favori: false
-    }), etiquettesDeLecture(f.etiquettes));
+    }), etiquettesDeLecture(favori.etiquettes));
     grille.appendChild(boite);
   });
   if (!grille.children.length) message('Cette liste est vide.');
 }
 
+// Bandeau de la liste reçue : de qui elle vient, le choix « Importer », Sélectionner (puis Tout sélectionner,
+// Tout désélectionner, Ajouter à mes favoris), Fermer la liste
 function barreListePartagee() {
   // Pas encore de liste (lecture en cours, lien abîmé ou expiré) : seulement de quoi revenir
   if (!listePartagee.favoris) return [outilBandeau('Fermer la liste', 'fermer-partage', 'Revenir à mes favoris')];
-  const n = cartesChoisies.length;
-  const texte = spanBandeau();
-  const manquants = listePartagee.introuvables ? ` · ${listePartagee.introuvables} article${listePartagee.introuvables > 1 ? 's' : ''} introuvable${listePartagee.introuvables > 1 ? 's' : ''}` : '';
-  texte.textContent = `Liste de ${listePartagee.pseudo || 'quelqu’un'} · ${listePartagee.favoris.length} favori${listePartagee.favoris.length > 1 ? 's' : ''}${manquants} · valable jusqu’au ${dateCourte(listePartagee.expire)}`;
+  const nombre = cartesChoisies.length;
+  const manquants = listePartagee.introuvables ? ` · ${avecNombre(listePartagee.introuvables, 'article')} introuvable${listePartagee.introuvables > 1 ? 's' : ''}` : '';
+  const texte = messageBandeau(`Liste de ${listePartagee.pseudo || 'quelqu’un'} · ${avecNombre(listePartagee.favoris.length, 'favori')}${manquants} · valable jusqu’au ${dateCourte(listePartagee.expire)}`);
   const selection = modeEtiquettes === 'selection';
   const outil = outilBandeau;
   const importer = menuBandeau('partage-import', 'Importer',
     [['tout', 'cartes et étiquettes'], ['cartes', 'cartes seules']],
     importerEtiquettes ? 'tout' : 'cartes',
-    (v) => { importerEtiquettes = v === 'tout'; }, rafraichirFavorisMenu);
+    (valeur) => { importerEtiquettes = valeur === 'tout'; }, rafraichirFavorisMenu);
   const elements = [texte, importer, outil(selection ? 'Terminé' : 'Sélectionner', 'selectionner', 'Choisir les favoris à ajouter à mes favoris')];
   if (selection) {
     const tout = outil('Tout sélectionner', 'tout-selectionner', 'Sélectionner toutes les cartes de la liste');
     tout.disabled = cartesVisibles.every(cle => cartesChoisies.includes(cle));
     const vider = outil('Tout désélectionner', 'tout-deselectionner', 'Retirer toutes les cartes de la sélection');
-    vider.disabled = n === 0;
-    const ajouter = outil(n ? `Ajouter ${n} à mes favoris` : 'Ajouter à mes favoris', 'ajouter-partage', 'Ajouter les favoris choisis à mes favoris');
-    ajouter.disabled = n === 0;
+    vider.disabled = nombre === 0;
+    const ajouter = outil(nombre ? `Ajouter ${nombre} à mes favoris` : 'Ajouter à mes favoris', 'ajouter-partage', 'Ajouter les favoris choisis à mes favoris');
+    ajouter.disabled = nombre === 0;
     ajouter.classList.add('bouton-ajout');
     elements.push(tout, vider, ajouter);
   }
@@ -305,49 +338,42 @@ function ajouterListePartagee() {
   const favorites = getFavorites();
   let ajoutes = 0;
   let dejaLa = 0;
-  listePartagee.favoris.forEach(f => {
-    if (!cartesChoisies.includes(f.lien)) return;
-    const existant = favorites[f.lien];
+  listePartagee.favoris.forEach(favori => {
+    if (!cartesChoisies.includes(favori.lien)) return;
+    const existant = favorites[favori.lien];
     if (existant) {
       if (importerEtiquettes) {
-        const fusion = sansDoublon([...etiquettesDe(existant), ...f.etiquettes]);
+        const fusion = sansDoublon([...etiquettesDe(existant), ...favori.etiquettes]);
         existant.etiquettes = fusion.slice(0, ETIQUETTES_PAR_FAVORI);
       }
       dejaLa++;
     } else {
-      favorites[f.lien] = {
+      // Même forme qu'un favori ajouté par le ♡ (favoriDepuisArticle, favoris.js) ; pas d'image : celle de la
+      // liste n'est pas sûre, et les anciens favoris sont complétés depuis l'index (completerFavoris)
+      favorites[favori.lien] = {
         ajoute: Date.now(),
-        titre: titreDe(f), title: titreDe(f),
-        lien: f.lien, url: f.url || f.lien, image: '',
-        date: f.date, host: f.host, source: f.source, summary: '',
-        etiquettes: importerEtiquettes ? f.etiquettes : []
+        titre: titreDe(favori), title: titreDe(favori),
+        lien: favori.lien, url: favori.url || favori.lien, image: '',
+        date: favori.date, host: favori.host, source: favori.source, summary: '',
+        etiquettes: importerEtiquettes ? favori.etiquettes : []
       };
       ajoutes++;
     }
   });
   saveFavorites(favorites);
-  const bilan = `${ajoutes} favori${ajoutes > 1 ? 's' : ''} ajouté${ajoutes > 1 ? 's' : ''}`
+  const bilan = `${avecNombre(ajoutes, 'favori')} ajouté${ajoutes > 1 ? 's' : ''}`
     + (dejaLa ? `, ${dejaLa} déjà dans vos favoris (étiquettes complétées)` : '') + '.';
   fermerListePartagee(bilan);
 }
 
-// ----- Créer un lien ou un fichier (éditeur dans le bandeau de « Mes favoris ») -----
-
-// Longueur prévue du lien pour « les choisis », recalculée en arrière-plan puis affichée
-function calculerLongueurPrevue() {
-  if (!partage || partage.portee !== 'choisis') return;
-  longueurPourCles(cartesChoisies).then(L => {
-    if (partage && partage.portee === 'choisis') { partage.longueurPrevue = L; rafraichirFavoris(); }
-  });
-}
+// ----- Créer un lien (éditeur dans le bandeau de « Mes favoris ») --------------------------------------------
 
 function ouvrirPartage() {
-  // Les favoris choisis (mode Sélectionner) sont partagés si la personne en a choisi ; sinon, tous
-  // Par défaut : cartes seules. Les étiquettes ne partent que si on les choisit (menu « Partager »)
+  // Les favoris choisis (mode Sélectionner) sont partagés si la personne en a choisi ; sinon, tous.
+  // Par défaut : cartes seules. Les étiquettes ne partent que si on les choisit (menu « Partager »).
   partage = { pseudo: '', lien: '', expire: 0, erreur: '', info: '', avecEtiquettes: false, portee: cartesChoisies.length ? 'choisis' : 'tous' };
   // Partager, c'est choisir des cartes : on passe directement en mode Sélectionner (pas de bouton à part)
   modeEtiquettes = 'selection';
-  calculerLongueurPrevue();
   rafraichirFavoris();
 }
 
@@ -364,32 +390,35 @@ function entreesPartagees() {
   return entrees;
 }
 
-// Contenu de la liste. Pour un article de l'index, seul le lien part (sauf si « complet » : fichier) : le
-// destinataire retrouve le titre, l'adresse, la source et la date dans son index.
-async function construireCharge(pseudo, entrees, complet) {
+// Contenu de la liste (voir « Format du lien »). Pour un article de l'index, seul son identifiant part : le
+// destinataire retrouve le titre, l'adresse, la source et la date dans son index. L'adresse n'est écrite que si
+// elle diffère du lien.
+async function construireCharge(pseudo, entrees) {
   const maintenant = Date.now();
-  const index = complet ? new Map() : await indexDesArticles();
+  const index = await indexDesArticles();
   return {
     v: 1, p: pseudo, c: maintenant, x: maintenant + PARTAGE_DUREE_JOURS * 24 * 60 * 60 * 1000,
-    f: entrees.map(([cle, d]) => {
-      const lien = texteSur(d.lien || cle, 2000);
-      const etiquettes = partage.avecEtiquettes ? etiquettesDe(d) : [];
+    f: entrees.map(([cle, data]) => {
+      const lien = texteSur(data.lien || cle, 2000);
+      const etiquettes = partage.avecEtiquettes ? etiquettesDe(data) : [];
       const id = index.has(lien) ? idDe(index.get(lien).url) : '';
       if (id) return [id, '', '', '', '', etiquettes];
-      const url = texteSur(d.url || lien, 2000);
+      const url = texteSur(data.url || lien, 2000);
       return [
-        lien, texteSur(d.titre || d.title || 'Sans titre', PARTAGE_TITRE_MAX), url === lien ? '' : url,
-        texteSur(d.source, 60), texteSur(d.date, 20), etiquettes
+        lien, texteSur(data.titre || data.title || 'Sans titre', PARTAGE_TITRE_MAX), url === lien ? '' : url,
+        texteSur(data.source, 60), texteSur(data.date, 20), etiquettes
       ];
     })
   };
 }
 
+// Pseudo tapé dans l'éditeur (ou celui gardé si le champ n'est pas affiché)
 function pseudoSaisi() {
   const champ = document.querySelector('#fav-bandeau [data-role="pseudo"]');
   return texteSur(champ ? champ.value.trim() : partage.pseudo, PARTAGE_PSEUDO_MAX).trim();
 }
 
+// « Créer le lien » : vérifie pseudo et favoris, fabrique le lien long, puis demande l'adresse courte au serveur
 async function creerLienPartage() {
   const pseudo = pseudoSaisi();
   partage.pseudo = pseudo;
@@ -400,7 +429,7 @@ async function creerLienPartage() {
     partage.lien = '';
   }
   else {
-    const charge = await construireCharge(pseudo, entrees, false);
+    const charge = await construireCharge(pseudo, entrees);
     const code = await encoderPartage(charge);
     partage = { ...partage, pseudo, lien: lienPour(code), expire: charge.x, erreur: '', info: '' };
     // Seule façon de créer un lien : l'adresse courte, envoyée au serveur. Le lien long reste interne.
@@ -412,6 +441,8 @@ async function creerLienPartage() {
   rafraichirFavoris();
 }
 
+// Copie le lien dans le presse-papiers. Refusée par certains navigateurs (page non sécurisée, permission) : le
+// lien reste alors sélectionné, à copier à la main.
 async function copierLienPartage(court = false) {
   const texte = court ? lienCourtAffiche() : (partage && partage.lien);
   if (!texte) return;
@@ -430,6 +461,13 @@ function lienCourtAffiche() {
 // Adresse courte : la liste part au serveur à ce clic seulement (POST /api/lien, JSON). Le serveur écrit la
 // correspondance et répond l'adresse /l/<code> ; en cas d'échec, le lien long et le fichier restent utilisables.
 const LIENS_COURTS_ADRESSE = '/api/lien';
+// Code d'une adresse courte : 8 lettres minuscules ou chiffres (deploy/liens/liens_courts.py)
+const CODE_LIEN_COURT = /^[a-z0-9]{8}$/;
+// La réponse est-elle bien une adresse courte de ce site (https://<ce site>/l/<code>) ?
+function estLienCourtDuSite(adresse) {
+  const debut = location.origin + '/l/';
+  return typeof adresse === 'string' && adresse.startsWith(debut) && CODE_LIEN_COURT.test(adresse.slice(debut.length));
+}
 async function creerLienCourt() {
   if (!partage || !partage.lien) return;
   const lien = partage.lien;
@@ -439,15 +477,15 @@ async function creerLienCourt() {
   rafraichirFavoris();
   let court = '';
   try {
+    // credentials 'omit' : aucun cookie n'accompagne la liste ; redirect 'error' : une réponse qui redirige
+    // (ailleurs) est traitée comme un échec
     const reponse = await fetch(LIENS_COURTS_ADRESSE, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ liste }),
       cache: 'no-store', credentials: 'omit', redirect: 'error'
     });
     const donnees = reponse.ok ? await reponse.json() : null;
     // Seule une adresse de ce site, de la forme /l/<code>, est affichée : une réponse venue d'ailleurs est ignorée
-    if (donnees && typeof donnees.lien === 'string' && donnees.lien.startsWith(location.origin + '/l/') && /^[a-z0-9]{8}$/.test(donnees.lien.slice(location.origin.length + 3))) {
-      court = donnees.lien;
-    }
+    if (donnees && estLienCourtDuSite(donnees.lien)) court = donnees.lien;
   } catch (e) { court = ''; }
   if (!partage || partage.lien !== lien) return;   // le choix a changé pendant l'envoi : résultat ignoré
   if (court) {
@@ -466,75 +504,33 @@ function synchroniserPartage() {
   if (champ) partage.pseudo = champ.value;
 }
 
-// Longueur du lien pour une liste de favoris donnée (même construction que le lien réel, en arrière-plan)
-async function longueurPourCles(cles) {
-  const entrees = entreesFavoris().filter(([cle]) => cles.includes(cle));
-  if (!entrees.length) return 0;
-  const pseudo = (partage && (pseudoSaisi() || partage.pseudo)) || 'x';
-  const charge = await construireCharge(pseudo, entrees, false);
-  const code = await encoderPartage(charge);
-  return lienPour(code).length;
-}
-
-// Clic sur une carte pendant un partage « les choisis » : on recalcule le lien, et on refuse l'ajout s'il dépasse la limite
-async function choisirCartePartagee(cle) {
+// Clic sur une carte pendant un partage : la carte est cochée ou décochée. Pas de limite de longueur : le lien
+// envoyé est toujours l'adresse courte.
+function choisirCartePartagee(cle) {
   const avant = cartesChoisies.slice();
-  const apres = avant.includes(cle) ? avant.filter(c => c !== cle) : avant.concat(cle);
-  // Cocher une carte, c'est partager la sélection : le menu passe sur « les choisis » (avant le calcul)
+  const apres = avant.includes(cle) ? avant.filter(choisie => choisie !== cle) : avant.concat(cle);
+  // Cocher une carte, c'est partager la sélection : le menu passe sur « les choisis »
   if (partage.portee !== 'choisis' && apres.length) partage.portee = 'choisis';
-  const longueur = await longueurPourCles(apres);
   cartesChoisies = apres;
-  if (partage) partage.longueurPrevue = longueur;
   afficherFavoris(getFavorites());
-  const carte = [...document.querySelectorAll('#fav-grille .carte-fav')].find(c => c.dataset.cle === cle);
+  const carte = [...document.querySelectorAll('#fav-grille .carte-fav')].find(boite => boite.dataset.cle === cle);
   carte?.querySelector(':scope > a.carte')?.focus();
 }
 
-// « Tout sélectionner » pendant un partage : toutes les cartes affichées. Pas de limite : un lien long se raccourcit
-// (« Créer un lien court »)
-async function toutSelectionnerPartage() {
-  const toutes = cartesVisibles.slice();
-  const longueur = await longueurPourCles(toutes);
-  cartesChoisies = toutes;
-  if (partage) { partage.portee = 'choisis'; partage.longueurPrevue = longueur; }
+// « Tout sélectionner » pendant un partage : toutes les cartes affichées. Pas de limite : le lien envoyé est
+// toujours l'adresse courte.
+function toutSelectionnerPartage() {
+  cartesChoisies = cartesVisibles.slice();
+  if (partage) partage.portee = 'choisis';
   afficherFavoris(getFavorites());
 }
 
-// Fenêtre d'information (à la place d'un alert : pas de boîte du navigateur). Fermée par OK ou Échap.
-function popupInformation(texte) {
-  document.getElementById('partage-popup')?.remove();
-  const fond = document.createElement('div');
-  fond.id = 'partage-popup';
-  fond.className = 'partage-popup';
-  const boite = document.createElement('div');
-  boite.className = 'partage-popup-boite';
-  boite.setAttribute('role', 'alertdialog');
-  boite.setAttribute('aria-modal', 'true');
-  boite.setAttribute('aria-labelledby', 'partage-popup-texte');
-  const p = document.createElement('p');
-  p.id = 'partage-popup-texte';
-  p.textContent = texte;
-  const ok = document.createElement('button');
-  ok.type = 'button';
-  ok.className = 'etiquette-confirmer';
-  ok.textContent = 'OK';
-  const fermer = () => { fond.remove(); document.removeEventListener('keydown', echap); };
-  const echap = (e) => { if (e.key === 'Escape') fermer(); };
-  ok.addEventListener('click', fermer);
-  document.addEventListener('keydown', echap);
-  boite.append(p, ok);
-  fond.appendChild(boite);
-  document.body.appendChild(fond);
-  ok.focus();
-}
-
-// Contenu de l'éditeur, dans le bandeau
+// Contenu de l'éditeur, dans le bandeau : quels favoris, avec ou sans étiquettes, pseudo, « Créer le lien », puis
+// l'adresse courte à copier, les messages et « Fermer ». Chaque changement de choix efface le lien déjà créé : il
+// ne correspondrait plus.
 function editeurPartage() {
-  const titre = spanBandeau();
-  titre.textContent = 'Partager mes favoris';
   // Le partage est toujours en mode Sélectionner (ouvrirPartage) : un clic sur une carte la coche
-  const elements = [titre];
-  // En mode Sélectionner, « Tout sélectionner » coche toutes les cartes affichées
+  const elements = [messageBandeau('Partager mes favoris')];
   if (modeEtiquettes === 'selection') {
     elements.push(outilBandeau('Tout sélectionner', 'tout-selectionner', 'Cocher toutes les cartes affichées pour le partage'));
   }
@@ -544,22 +540,21 @@ function editeurPartage() {
   const portee = menuBandeau('partage-portee', 'Favoris',
     [['tous', `tous mes favoris (${total})`], ['choisis', `les choisis (${choisis})`, choisis === 0]],
     partage.portee,
-    (v) => {
+    (valeur) => {
       partage.pseudo = pseudoSaisi() || partage.pseudo;
-      partage.portee = v;
+      partage.portee = valeur;
       partage.lien = '';
       partage.info = '';
-      if (v === 'choisis') calculerLongueurPrevue();
     }, rafraichirFavorisMenu);
   elements.push(portee);
-  // Ce qui part dans le lien : cartes et étiquettes (par défaut), ou cartes seules
+  // Ce qui part dans le lien : cartes et étiquettes, ou cartes seules (par défaut, ouvrirPartage)
   const contenu = menuBandeau('partage-contenu', 'Partager',
     [['tout', 'cartes et étiquettes'], ['cartes', 'cartes seules']],
     partage.avecEtiquettes ? 'tout' : 'cartes',
-    (v) => {
+    (valeur) => {
       // Le pseudo tapé est gardé ; un lien déjà créé ne correspond plus au choix : il faut le recréer
       partage.pseudo = pseudoSaisi() || partage.pseudo;
-      partage.avecEtiquettes = v === 'tout';
+      partage.avecEtiquettes = valeur === 'tout';
       partage.lien = '';
       partage.info = '';
     }, rafraichirFavorisMenu);
@@ -590,30 +585,26 @@ function editeurPartage() {
       champ.dataset.role = 'lien-court';
       champ.value = court;
       champ.setAttribute('aria-label', 'Lien à envoyer');
-      const aide = spanBandeau();
-      aide.textContent = `Valable jusqu’au ${dateCourte(partage.expire)}.`;
-      elements.push(champ, boutonValider('Copier le lien', 'copier-lien-court', ''), aide);
+      elements.push(champ, boutonValider('Copier le lien', 'copier-lien-court', ''),
+        messageBandeau(`Valable jusqu’au ${dateCourte(partage.expire)}.`));
     }
   }
-  if (partage.info) {
-    const info = spanBandeau('', { role: 'status' });
-    info.textContent = partage.info;
-    elements.push(info);
-  }
+  if (partage.info) elements.push(messageBandeau(partage.info, 'status'));
   if (partage.erreur) {
-    const erreur = spanBandeau('erreur', { role: 'alert' });
-    erreur.textContent = partage.erreur;
+    const erreur = messageBandeau(partage.erreur, 'alert');
+    erreur.classList.add('erreur');
     elements.push(erreur);
   }
   elements.push(boutonEtiquette('etiquette-annuler', 'Fermer', '', 'fermer-partage-editeur'));
   return elements;
 }
 
-// ----- Étiquettes d'un article partagé (bouton 📤) : dans le « # » de l'adresse, jamais envoyées au site -----
+// ----- Étiquettes d'un article partagé (bouton 📤) : dans le « # » de l'adresse, jamais envoyées au site -------
 
 const ETIQUETTES_EN_ADRESSE = 'etiquettes=';
 
-// Adresse de l'article, avec ses étiquettes si l'article est en favori et étiqueté
+// Adresse de l'article, avec ses étiquettes si l'article est en favori et étiqueté (partage.js).
+// Le cœur ♡ porte le lien d'origine de l'article : on le cherche dans la barre du bas (nav) ou la carte ouverte.
 function adresseDePartage(bouton) {
   const base = location.origin + location.pathname;
   const coeur = bouton.closest('nav')?.querySelector('.fav-heart[data-article-link]')
@@ -626,12 +617,13 @@ function adresseDePartage(bouton) {
     : base;
 }
 
-// Étiquettes portées par l'adresse ouverte (vides si l'adresse n'en a pas)
+// Étiquettes portées par l'adresse ouverte (vides si l'adresse n'en a pas). Nettoyées comme une saisie : l'adresse
+// peut avoir été modifiée à la main.
 function etiquettesDeLAdresse() {
   const debut = '#' + ETIQUETTES_EN_ADRESSE;
   if (!location.hash.startsWith(debut)) return [];
-  const noms = location.hash.slice(debut.length).split(',').map(x => {
-    try { return decodeURIComponent(x); } catch (e) { return ''; }
+  const noms = location.hash.slice(debut.length).split(',').map(morceau => {
+    try { return decodeURIComponent(morceau); } catch (e) { return ''; }   // « % » mal formé : ignoré
   });
   return sansDoublon(noms.map(nettoyerEtiquette).filter(Boolean)).slice(0, ETIQUETTES_PAR_FAVORI);
 }
@@ -668,7 +660,8 @@ function montrerEtiquettesPartagees() {
   ajouter.textContent = 'Ajouter à mes favoris avec ces étiquettes';
   ajouter.addEventListener('click', () => {
     if (!cle) return;
-    if (!getFavorites()[cle] && coeur) coeur.click();   // comme un clic sur ♡ : l'article devient un favori
+    // Comme un clic sur ♡ : l'article devient un favori, avec exactement les mêmes données
+    if (!getFavorites()[cle] && coeur) coeur.click();
     const favoris = getFavorites();
     if (!favoris[cle]) return;
     favoris[cle].etiquettes = sansDoublon([...etiquettesDe(favoris[cle]), ...noms]).slice(0, ETIQUETTES_PAR_FAVORI);
@@ -685,4 +678,3 @@ function montrerEtiquettesPartagees() {
   else article.append(zone);
 }
 document.addEventListener('DOMContentLoaded', montrerEtiquettesPartagees);
-

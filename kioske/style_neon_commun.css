@@ -1,0 +1,100 @@
+/* Partie commune des thèmes néon (trans, neon_bi, palestine, lgbtqia) : tout ce qui les différencie de
+   style_default.css, sauf leurs couleurs. Chaque thème (style_<nom>.css) commence par
+   @import url("style_neon_commun.css"); puis donne ses couleurs (--neon-coeur, --neon-halo, leurs versions
+   r, g, b, --panneau-fond) et, s'il en a un, son drapeau (--drapeau).
+   Cette feuille n'est jamais servie seule : le build remplace l'@import par son contenu (themes.lire_css_theme),
+   et build/style_<nom>.css reste d'un seul tenant (pas de requête de plus, rien à ajouter côté nginx).
+   Tout se règle par les variables : une règle propre à un seul thème va dans sa feuille, pas ici. */
+:root {
+  /* Le violet des favoris (style_default.css, style_favoris.css) prend la couleur du halo dans ce thème. */
+  --violet-light: var(--neon-halo);
+  --tag-survol: var(--color-text-main);   /* les néons gardent le survol de leur couleur */
+  --overflow-y-galerie: hidden;
+  --border-color-groupe-h2-titre-panneau: var(--neon-coeur);
+  --color-groupe-h2-titre-panneau: var(--neon-coeur);
+  --text-shadow-groupe-h2-titre-panneau: 0 0 6px var(--neon-coeur), 0 0 12px var(--neon-coeur), 0 0 24px var(--neon-halo), 0 0 36px rgba(var(--neon-halo-rgb), 0.8);
+  --text-shadow-groupe-h2-titre-panneau-hover: 0 0 10px var(--neon-coeur), 0 0 20px var(--neon-coeur), 0 0 40px var(--neon-halo), 0 0 60px rgba(var(--neon-halo-rgb), 0.8);
+  --border-color-groupe-h3-titre-panneau: var(--neon-coeur);
+  --color-groupe-h3-titre-panneau: #FFF;
+  --text-shadow-groupe-h3-titre-panneau: 0 0 6px var(--neon-coeur), 0 0 12px var(--neon-coeur), 0 0 24px var(--neon-halo), 0 0 36px rgba(var(--neon-halo-rgb), 0.8);
+  --text-shadow-groupe-h3-titre-panneau-hover: 0 0 10px var(--neon-coeur), 0 0 20px var(--neon-coeur), 0 0 40px var(--neon-halo), 0 0 60px rgba(var(--neon-halo-rgb), 0.8);
+  --background-html-body: var(--bg);
+  --color-text-accent: var(--neon-halo);
+  --color-text-main: var(--neon-coeur);
+  --sous-menu-fleche: var(--neon-halo);   /* flèche des sous-menus de Paramètres : couleur secondaire */
+}
+
+/* Titres des sous-catégories (.titre-categorie dans .sous-categorie) : texte blanc, bordure de la couleur du halo */
+.groupe .sous-categorie > :is(h2, h3).titre-categorie {
+  color: #FFF;
+  border-color: var(--neon-halo);
+}
+
+/* Bordures des titres de panneaux : néon (repos et survol) */
+.groupe :is(h2, h3).titre-categorie, .groupe :is(h2, h3).titre-du-panneau { box-shadow: 0 0 6px var(--neon-coeur), 0 0 14px var(--neon-halo), inset 0 0 8px rgba(var(--neon-coeur-rgb), 0.4); }
+.groupe :is(h2, h3).titre-categorie:hover, .groupe :is(h2, h3).titre-du-panneau:hover { box-shadow: 0 0 10px var(--neon-coeur), 0 0 24px var(--neon-halo), inset 0 0 12px rgba(var(--neon-coeur-rgb), 0.5); }
+
+/* Néon des grands panneaux qui s'ouvrent : cœur et halo du thème (comme les titres). */
+.categorie-panneau { box-shadow: 0 0 8px var(--neon-coeur), 0 0 22px var(--neon-halo), inset 0 0 10px rgba(var(--neon-coeur-rgb), 0.25); }
+/* Zone principale de l'accueil (la grande zone qui contient les galeries et les étiquettes) : même néon. */
+body[data-page="accueil"] > main.panel { box-shadow: 0 0 8px var(--neon-coeur), 0 0 22px var(--neon-halo), inset 0 0 10px rgba(var(--neon-coeur-rgb), 0.25); }
+
+/* Favoris : le violet prend la couleur du halo (bouton ♡ de la barre, cœur actif, fond du cœur). */
+.btn-favs {
+  color: var(--neon-halo);
+  border-color: var(--neon-halo);
+  box-shadow: 0 0 4px var(--neon-halo), 0 0 10px var(--neon-halo), 0 0 20px rgba(var(--neon-halo-rgb), 0.6), inset 0 0 8px rgba(var(--neon-halo-rgb), 0.45);
+}
+button.fav-heart.active { background: rgba(var(--neon-halo-rgb), .25); }
+
+/* Libellés des galeries (« Les derniers articles », « Les + vus… ») et marque kioske.fr : texte blanc, néon du cœur. */
+.galerie-titre, .navbar-brand {
+  color: #FFF;
+  text-shadow: 0 0 6px var(--neon-coeur), 0 0 12px var(--neon-coeur), 0 0 24px var(--neon-coeur), 0 0 36px rgba(var(--neon-coeur-rgb), 0.8);
+}
+
+
+/* Néons sur la barre du haut, la recherche, le panneau principal et le pied de page (demandés le 2026-11-24 pour le
+   thème trans, puis repris par les autres). Même réglage que le ♡ (.btn-favs). */
+.btn-settings, .btn-favs {
+  border-color: var(--neon-halo);
+  text-shadow: 0 0 6px var(--neon-halo);
+  box-shadow: 0 0 4px var(--neon-halo), 0 0 10px var(--neon-halo), 0 0 20px rgba(var(--neon-halo-rgb), 0.6), inset 0 0 8px rgba(var(--neon-halo-rgb), 0.45);
+}
+.navbar-search input {
+  border-color: var(--neon-halo);
+  box-shadow: 0 0 4px var(--neon-halo), 0 0 10px var(--neon-halo), 0 0 20px rgba(var(--neon-halo-rgb), 0.6), inset 0 0 8px rgba(var(--neon-halo-rgb), 0.45);
+}
+.kioske-navbar {
+  border-bottom-color: var(--neon-coeur);
+  box-shadow: 0 2px 8px -2px var(--neon-coeur), 0 4px 16px -4px var(--neon-halo);
+}
+body[data-page="accueil"] > main.panel {
+  box-shadow: 0 0 12px var(--neon-coeur), 0 0 30px var(--neon-halo), inset 0 0 12px rgba(var(--neon-coeur-rgb), 0.3);
+}
+.pied-page {
+  border-color: var(--neon-halo);
+  box-shadow: 0 0 4px var(--neon-coeur), 0 0 12px var(--neon-halo);
+}
+
+/* Phrase d'accroche de la barre du haut : texte néon */
+.navbar-accroche {
+  text-shadow: 0 0 6px var(--neon-coeur), 0 0 12px var(--neon-coeur), 0 0 22px var(--neon-halo);
+}
+
+/* Icônes RSS, Mastodon et Discord de la barre : sans cadre, en néon. Couleurs du thème. */
+.navbar-rss, .navbar-mastodon, .navbar-discord {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--neon-halo);
+  box-shadow: none;
+  text-shadow: none;
+  filter: drop-shadow(0 0 2px var(--neon-halo)) drop-shadow(0 0 6px var(--neon-halo));
+}
+.navbar-rss:hover, .navbar-rss:focus-visible, .navbar-mastodon:hover, .navbar-discord:hover, .navbar-mastodon:focus-visible, .navbar-discord:focus-visible {
+  color: var(--neon-coeur);
+  border: 0;
+  outline: 2px solid var(--neon-coeur);
+  outline-offset: 3px;
+}

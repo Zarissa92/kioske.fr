@@ -110,7 +110,9 @@ def charger_types(cfg: configparser.ConfigParser = CFG) -> list[dict]:
         if not motifs and not sites and not sources:
             raise SystemExit(f"{CONFIG.name} : [{section}] : ni « mots » ni « sites » (valeurs séparées par des virgules)")
         motif = re.compile(r"(?<!\w)(?:" + "|".join(motifs) + ")") if motifs else None
-        types.append({"nom": nom, "mots": mots, "motif": motif, "sites": sites, "sources": sources,
+        # Nom affiché (titre du groupe dans « Mon KiosKe », collection.js) : clé `libelle`, sinon le nom
+        libelle = " ".join(cfg.get(section, "libelle", fallback="").split()) or nom.capitalize()
+        types.append({"nom": nom, "libelle": libelle, "mots": mots, "motif": motif, "sites": sites, "sources": sources,
                       **lire_couleurs(cfg, section)})
     return types
 
@@ -209,3 +211,12 @@ def css_types(types: list[dict] = TYPES_MYTHIQUES, sans_type: dict | None = SANS
         return ""
     return ("/* Couleurs des mythiques (kioske.cfg : [mythiques] sans type, [mythique.<nom>] par type ; "
             "kioske/mythiques.py) */\n" + "\n".join(regles) + "\n")
+
+
+def libelles_types(types: list[dict] | None = None, cfg: configparser.ConfigParser = CFG) -> dict[str, str]:
+    """{nom du type: nom affiché}, dans l'ordre de kioske.cfg, et "" pour les mythiques sans type ([mythiques]
+    libelle, « Sans type » par défaut). Part dans top-jour.json (« libelles ») : groupes de « Mon KiosKe »."""
+    types = TYPES_MYTHIQUES if types is None else types
+    libelles = {t["nom"]: t.get("libelle") or t["nom"].capitalize() for t in types}
+    libelles[""] = " ".join(cfg.get(SECTION_SANS_TYPE, "libelle", fallback="").split()) or "Sans type"
+    return libelles

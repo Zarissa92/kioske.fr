@@ -3,7 +3,11 @@
 // et d'autres sites : ils sont posés avec textContent, jamais interprétés comme du HTML.
 // « /https://… » : adresse externe abîmée par un ancien index des articles (avant le 2026-11-19), encore présente
 // dans des favoris enregistrés. Le « / » en trop la faisait demander au site (404 en série, puis ban) : il est retiré.
+// « /img/veille/… » : ancienne copie locale de l'image (avant le chargement depuis le site d'origine). Le dossier
+// est vidé à chaque publication : une telle adresse, gardée dans un favori, l'historique ou une sauvegarde,
+// donne un 404 (journal du 29/11). Elle est ignorée : la carte prend la lettre de repli.
 function adresseImage(image) {
+  if (/^\/?img\/veille\//.test(image || '')) return '';
   return /^\/https?:\/\//.test(image || '') ? image.slice(1) : (image || '');
 }
 

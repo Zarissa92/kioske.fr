@@ -1,6 +1,7 @@
 /* Porte du KiosKe : sans JavaScript, le site ne s'affiche pas.
    static/theme.js pose la classe js-ok sur <html> ; sans elle, seul ce texte reste visible.
    La page d'entrée (kioske/gabarits/entree.html) n'utilise pas cette feuille. */
+/* !important voulu : sans JavaScript, tout est caché, quel que soit le display des éléments de la page. */
 html:not(.js-ok) body > * {
   display: none !important;
 }

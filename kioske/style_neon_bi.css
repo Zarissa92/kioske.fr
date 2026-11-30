@@ -1,0 +1,17 @@
+/* Thème « neon_bi » (drapeau bisexuel : rose #D60270, violet #9B4F96, bleu #0038A8) : ses couleurs et son drapeau ; le reste
+   est dans style_neon_commun.css. Cœur rose, halo bleu, éclaircis pour rester lisibles sur le fond noir
+   (le bleu du drapeau est trop sombre). */
+@import url("style_neon_commun.css");   /* remplacé au build par la partie commune des thèmes néon */
+:root {
+  /* Couleurs du thème : cœur et halo. Les néons et le texte en dépendent. */
+  --neon-coeur: #FF4FA0;
+  --neon-halo: #5C8DFF;
+  --neon-coeur-rgb: 255, 79, 160;
+  --neon-halo-rgb: 92, 141, 255;
+  --panneau-fond: rgba(28, 18, 34, 0.7);
+}
+
+/* Bande aux couleurs du drapeau bisexuel (rose 40 %, violet 20 %, bleu 40 %) : sous la barre du haut et au-dessus du pied de page. */
+:root { --drapeau: linear-gradient(90deg, #D60270 0 40%, #9B4F96 40% 60%, #0038A8 60% 100%); }
+.kioske-navbar { border-bottom-width: 3px; border-image: var(--drapeau) 1; }
+.pied-page { border-top-width: 3px; border-image: var(--drapeau) 1; }

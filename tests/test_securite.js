@@ -44,7 +44,7 @@ const sain = (el) => !el.querySelector('b, img[onerror], script') && el.textCont
   ({ w, d, erreurs } = charger('menu/favoris/index.html', '/menu/favoris/', {
     avant: (fenetre) => fenetre.localStorage.setItem('kioske_favoris', JSON.stringify({
       'https://exemple.test/a': { title: PIEGE, summary: PIEGE, host: PIEGE, source: PIEGE, url: 'javascript:window.pirate=1', image: 'javascript:window.pirate=1' },
-      'https://exemple.test/b': { title: 'Favori ordinaire', url: '/articles/abc-def/', image: '/img/veille/x.jpg' },
+      'https://exemple.test/b': { title: 'Favori ordinaire', url: '/articles/abc-def/', image: '/img/previews/x.jpg' },
       'https://exemple.test/c': { title: 'Double barre', url: '//exemple.test/ailleurs' }
     }))
   }));
@@ -53,7 +53,7 @@ const sain = (el) => !el.querySelector('b, img[onerror], script') && el.textCont
   t.verif('favoris : trois cartes', cartes.length === 3, '(' + cartes.length + ')');
   t.verif('favoris : le texte reste du texte', cartes[0] && sain(cartes[0]));
   t.verif('favoris : une adresse « javascript: » est neutralisée', cartes[0] && cartes[0].getAttribute('href') === '#' && !cartes[0].querySelector('img'));
-  t.verif('favoris : une page du site est gardée', cartes[1] && cartes[1].getAttribute('href') === '/articles/abc-def/' && cartes[1].querySelector('img').getAttribute('src') === '/img/veille/x.jpg');
+  t.verif('favoris : une page du site est gardée', cartes[1] && cartes[1].getAttribute('href') === '/articles/abc-def/' && cartes[1].querySelector('img').getAttribute('src') === '/img/previews/x.jpg');
   t.verif('favoris : une adresse « //autre-site » est neutralisée', cartes[2] && cartes[2].getAttribute('href') === '#');
   t.verif('aucun code du piège exécuté', w.pirate === undefined);
   t.verif('aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '));

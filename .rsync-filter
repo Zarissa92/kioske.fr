@@ -1,6 +1,6 @@
 # Filtre rsync de secours, pour un envoi à la main : rsync -a --delete --filter='. .rsync-filter' …
 # Il n'est PAS utilisé par kioske_update : la fonction fish a sa propre liste blanche (bin/, kioske/, accueil/,
-# sources/, static/, menu/, deploy/, data/immuable.json, kioske.cfg, requirements.txt), qui fait foi.
+# sources/, static/, menu/, deploy/, kioske.cfg, requirements.txt), qui fait foi.
 # Attention : ce filtre exclut kioske.cfg, que kioske_update envoie.
 
 # Fichiers avec chemin serveur en dur (racine web)

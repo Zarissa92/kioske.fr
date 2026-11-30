@@ -9,6 +9,7 @@ from __future__ import annotations
 import configparser
 import hashlib
 import json
+import re
 
 from .config import CFG, CONFIG, PAQUET
 from .config import GALERIES_DEFAUT, CHAINES_TWITCH, FLUX_RSS
@@ -33,18 +34,48 @@ def _categories_galerie() -> list[dict]:
 CATEGORIES_GALERIE = _categories_galerie()
 
 
+# Ligne « @import url("<feuille>.css"); » en tête d'une feuille de thème (commentaire possible derrière) : les
+# thèmes néon importent ainsi leur partie commune, kioske/style_neon_commun.css.
+MOTIF_IMPORT_LOCAL = re.compile(r'^@import url\("([\w.-]+\.css)"\);[^\n]*\n', re.M)
+
+
+def lire_css_theme(nom_fichier: str) -> str:
+    """Texte d'une feuille de thème de kioske/, chaque @import local remplacé par le contenu de la feuille importée.
+
+    Le remplacement se fait au build : laissé tel quel, l'@import coûterait une requête de plus, bloquante, vers une
+    feuille que le build ne copie pas (404, que fail2ban compte comme une sonde). L'@import est en tête : la partie
+    commune passe avant les couleurs du thème, comme une feuille importée par le navigateur. Un seul niveau : une
+    feuille importée n'importe rien elle-même (sinon le build s'arrête).
+    """
+    texte = (PAQUET / nom_fichier).read_text(encoding="utf-8")
+
+    def contenu_importe(correspondance: re.Match) -> str:
+        importee = PAQUET / correspondance.group(1)
+        if not importee.exists():
+            raise SystemExit(f"{nom_fichier} : feuille importée « {correspondance.group(1)} » introuvable dans kioske/")
+        return importee.read_text(encoding="utf-8").rstrip("\n") + "\n\n"
+
+    texte = MOTIF_IMPORT_LOCAL.sub(contenu_importe, texte)
+    if MOTIF_IMPORT_LOCAL.search(texte):
+        raise SystemExit(f"{nom_fichier} : @import imbriqué (une feuille importée ne doit rien importer)")
+    return texte
+
+
 def url_css_versionnee(css: str) -> str:
     """URL de la feuille de thème suivie de son empreinte (?v=…), calculée sur son contenu.
 
     Quand le CSS change, l'URL change : le navigateur ne reprend pas sa copie HTTP et un ancien
     service worker (cache-first) ne retrouve pas l'ancienne feuille. Le nom du fichier ne change pas.
+    L'empreinte porte sur la feuille telle que le build l'écrit (partie commune comprise) : une retouche de
+    style_neon_commun.css change aussi l'URL des thèmes qui l'importent.
     """
     if not css:
         return css
     fichier = PAQUET / css.lstrip("/")
     if not fichier.exists():
         return css
-    return f"{css}?v={hashlib.sha256(fichier.read_bytes()).hexdigest()[:12]}"
+    contenu = lire_css_theme(css.lstrip("/"))
+    return f"{css}?v={hashlib.sha256(contenu.encode('utf-8')).hexdigest()[:12]}"
 
 # Fonds possibles (clé `fond` d'un thème). Le dessin est dans style_default.css : html[data-fond="…"].
 FONDS = ("noir",)
@@ -105,7 +136,7 @@ def charger_css_theme() -> str:
     chemin_css = PAQUET / css_fichier
     if not chemin_css.exists():
         raise SystemExit(f"fichier CSS « {css_fichier} » du thème « {defaut} » introuvable (expected: {chemin_css})")
-    return chemin_css.read_text(encoding="utf-8")
+    return lire_css_theme(css_fichier)
 
 
 def _morceaux_de_page() -> tuple[str, str, str, str]:

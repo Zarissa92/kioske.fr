@@ -63,7 +63,7 @@ class Historique:
             return []
         marques = ",".join("?" * len(sources))
         rows = self.conn.execute(
-            f"SELECT source_key, source, title, link, date, summary, content, image, kind "
+            f"SELECT source_key, source, title, link, date, summary, content, image, kind, premier_vu "
             f"FROM articles WHERE source_key IN ({marques})",
             tuple(sources),
         ).fetchall()
@@ -72,8 +72,10 @@ class Historique:
                 "key": key, "source": source, "title": title, "link": link,
                 "date": datetime.fromisoformat(date) if date else None,
                 "summary": summary or "", "content": content or "", "image": image, "kind": kind,
+                # Arrivée de l'article sur le KiosKe (premier build qui l'a vu) : « Depuis ta visite » (nouveautes.json)
+                "premier_vu": datetime.fromisoformat(premier_vu) if premier_vu else None,
             }
-            for key, source, title, link, date, summary, content, image, kind in rows
+            for key, source, title, link, date, summary, content, image, kind, premier_vu in rows
         ]
 
     def fermer(self) -> None:

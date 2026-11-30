@@ -63,6 +63,8 @@
 "https://editionslibertalia.com/spip.php?page=backend"
 "https://cerveauxnondisponibles.net/feed/"
 "https://www.lechni.info/feed/"
+"https://www.lesnouvellesnews.fr/feed/"
+"https://marsactu.fr/accueil/feed/"
 [Panneau: International]
 [International: Presse]
 "https://theintercept.com/feeds/"
@@ -98,6 +100,7 @@
 "https://similiqueer.com/feed/"
 "https://www.actupparis.org/feed/"
 "https://transat-asso.fr/feed/"
+"https://www.stophomophobie.com/feed/"
 [LGBT: EN]
 "https://thepinktimes.com/rss.xml"
 "https://www.thepinknews.com/feed/"

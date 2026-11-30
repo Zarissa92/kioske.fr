@@ -51,6 +51,8 @@ function saveMythiques(liste) {
 let promesseTop = null;
 let ensembleTop = new Set();
 let typesMythiques = new Map();
+let libellesMythiques = new Map();   // nom du type → nom affiché ('' : sans type), dans l'ordre de kioske.cfg
+let carteDuJour = null;              // [id, titre, image, adresse, source] du n° 1 du top (l'article du jour)
 const NOM_TYPE_MYTHIQUE = /^[a-z0-9-]+$/;   // comme kioske/mythiques.py : sûr dans un attribut
 // Contenu de top-jour.json : objet {top, types}, ou l'ancienne liste d'identifiants (fichier d'avant les types)
 function lireTopJour(donnees) {
@@ -58,6 +60,12 @@ function lireTopJour(donnees) {
   ensembleTop = new Set(top.filter(i => typeof i === 'string' && ID_MYTHIQUE.test(i)));
   const types = donnees && !Array.isArray(donnees) && donnees.types && typeof donnees.types === 'object' ? donnees.types : {};
   typesMythiques = new Map(Object.entries(types).filter(([id, nom]) => ID_MYTHIQUE.test(id) && typeof nom === 'string' && NOM_TYPE_MYTHIQUE.test(nom)));
+  // Noms affichés des types et carte du n° 1 (top-jour.json depuis le 2026-11-28 ; absents d'un fichier plus ancien)
+  const libelles = donnees && !Array.isArray(donnees) && donnees.libelles && typeof donnees.libelles === 'object' ? donnees.libelles : {};
+  libellesMythiques = new Map(Object.entries(libelles).filter(([nom, texte]) => (nom === '' || NOM_TYPE_MYTHIQUE.test(nom)) && typeof texte === 'string'));
+  const premier = donnees && !Array.isArray(donnees) ? donnees.premier : null;
+  carteDuJour = Array.isArray(premier) && premier.length === 5 && premier.every(x => typeof x === 'string')
+    && ID_MYTHIQUE.test(premier[0]) && ensembleTop.has(premier[0]) && premier[3].startsWith('/articles/') ? premier : null;
 }
 function chargerTopJour() {
   if (!promesseTop) {

@@ -28,6 +28,12 @@ Ces réglages sont gardés dans ton navigateur : rien n'est envoyé.
 <button type="button" class="menu-button" id="btn-grande-galerie" aria-pressed="true">🖼️ Grande galerie : affichée</button>
 <button type="button" class="menu-button" id="btn-galeries-blocs" aria-pressed="false">🖼️ Galeries des catégories : masquées</button></p>
 
+<p>« Depuis ta visite » montre les articles arrivés depuis ton dernier passage (plus de 30 minutes d'absence), et un point sur les sources qui ont du nouveau. « Reprendre où tu en étais » montre tes derniers favoris pas encore lus. « L'article du jour » (l'étoile en haut à droite de l'accueil) montre l'article le plus lu du jour, à récupérer pour ta collection (Mes favoris, onglet « Collection »). La date de ta visite reste dans ton navigateur : rien n'est envoyé au site.</p>
+
+<p><button type="button" class="menu-button" id="btn-nouveautes" aria-pressed="true">🖼️ Depuis ta visite : affichée</button>
+<button type="button" class="menu-button" id="btn-reprendre" aria-pressed="true">🖼️ Reprendre où tu en étais : affiché</button>
+<button type="button" class="menu-button" id="btn-article-jour" aria-pressed="true">🖼️ L'article du jour : affiché</button></p>
+
 </details>
 
 <details class="reglages">
@@ -63,9 +69,18 @@ Ces réglages sont gardés dans ton navigateur : rien n'est envoyé.
 </details>
 
 <details class="reglages">
+<summary><h3>Historique</h3></summary>
+
+<p>Une fois activé, chaque article que tu ouvres avec « Lire sur … » est noté dans ton navigateur (200 au plus). Tu les retrouves dans <a href="/menu/favoris/#lus">Mes favoris, onglet « Lus »</a>. Rien n'est envoyé au site.</p>
+
+<p><button type="button" class="menu-button" data-reglage="historique" aria-pressed="false">🕘 Historique des lectures : désactivé</button></p>
+
+</details>
+
+<details class="reglages">
 <summary><h3>Réinitialiser</h3></summary>
 
-<p>Remet le thème, le mode sobre, les galeries, le flux personnalisé et les notifications comme à la première visite. Vos favoris sont gardés.</p>
+<p>Remet le thème, le mode sobre, les galeries, le flux personnalisé, les notifications et l'historique des lectures (désactivé) comme à la première visite. Vos favoris et les articles déjà lus sont gardés.</p>
 
 <p><button type="button" class="menu-button" data-reglage="reinitialiser">↺ Tout remettre par défaut</button></p>
 

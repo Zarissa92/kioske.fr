@@ -1,9 +1,14 @@
-// Notifications. Désactivées par défaut ; la cloche est toujours là (barre du haut). Deux types :
-//  - les nouveaux flux ajoutés au site (si un flux personnalisé est choisi) ;
+// Notifications. Désactivées par défaut ; la cloche est toujours là (barre du haut). Trois types, chacun avec sa
+// case dans le panneau de la cloche :
+//  - les nouveaux flux ajoutés au site (si un flux personnalisé est choisi ; appelé par flux_personnalise.js) ;
 //  - les mises à jour du site : nouveaux points de la page Mise à jour (menu/Mise_à_jours.md), le changelog seul ;
 //  - la vie du site : nouveaux documents du Menu (kioske_notif_vie, indépendant des mises à jour).
 // Le site n'a pas de serveur qui pousse les nouveautés : les notifications arrivent pendant que le site
 // est ouvert (dans un onglet ou dans l'app installée). Rien ne passe par un service tiers.
+//
+// Deux choses distinctes :
+//  - la notification système (celle du téléphone ou du bureau), qui demande l'autorisation du navigateur ;
+//  - la liste « Mes notifications » du panneau, gardée dans le navigateur, avec le point rouge sur la cloche.
 //
 // Les notifications d'articles sont gardées dans ce fichier, désactivées : NOTIF_ARTICLES = true les remet en service.
 
@@ -20,25 +25,32 @@ const MENU_VUES_KEY = 'kioske_menu_vues';            // documents du Menu déjà
 const NOTIF_VUES_KEY = 'kioske_notifications_vues';  // adresses des articles déjà vus (articles, en pause)
 const NOTIF_INTERVALLE = 30 * 60 * 1000;             // ms entre deux vérifications (articles, en pause)
 const NOTIF_MAX_VUES = 5000;                         // au-delà, les plus anciennes sont oubliées
+const EFFACEES_MAX = 1000;                           // identifiants et points effacés gardés : les plus anciens sont oubliés
+const ICONE_NOTIFICATION = '/icon-192.png';
 let notifTimer = null;
 
-function notificationsActivees() {
-  try { return localStorage.getItem(NOTIF_ACTIVEES_KEY) === '1'; } catch (e) { return false; }
+// ----- Stockage dans le navigateur ---------------------------------------------------------------------------
+// try/catch partout : localStorage peut être interdit (cookies bloqués, certains modes privés). Les notifications
+// sont alors simplement désactivées, sans erreur.
+
+// Interrupteur gardé en « 1 » / « 0 »
+function lireInterrupteur(cle) {
+  try { return localStorage.getItem(cle) === '1'; } catch (e) { return false; }
+}
+function ecrireInterrupteur(cle, actif) {
+  try { localStorage.setItem(cle, actif ? '1' : '0'); } catch (e) {}
 }
 
-function setNotificationsActivees(on) {
-  try { localStorage.setItem(NOTIF_ACTIVEES_KEY, on ? '1' : '0'); } catch (e) {}
-}
+// Des fonctions classiques plutôt que des « const » : elles existent dès le chargement du bundle, quel que soit
+// l'ordre des fichiers
+function notificationsActivees() { return lireInterrupteur(NOTIF_ACTIVEES_KEY); }
+function setNotificationsActivees(actif) { ecrireInterrupteur(NOTIF_ACTIVEES_KEY, actif); }
+function siteNotifActive() { return lireInterrupteur(NOTIF_SITE_KEY); }
+function setSiteNotifActive(actif) { ecrireInterrupteur(NOTIF_SITE_KEY, actif); }
+function setVieNotifActive(actif) { ecrireInterrupteur(NOTIF_VIE_KEY, actif); }
 
-function siteNotifActive() {
-  try { return localStorage.getItem(NOTIF_SITE_KEY) === '1'; } catch (e) { return false; }
-}
-
-function setSiteNotifActive(on) {
-  try { localStorage.setItem(NOTIF_SITE_KEY, on ? '1' : '0'); } catch (e) {}
-}
-
-// Vie du site : si le réglage n'existe pas encore (avant cette case), il suit l'ancien interrupteur « changements du site »
+// Vie du site : si le réglage n'existe pas encore (avant cette case), il suit l'ancien interrupteur « changements
+// du site », qui couvrait les deux. Ainsi, rien ne change pour qui l'avait activé.
 function vieNotifActive() {
   try {
     const valeur = localStorage.getItem(NOTIF_VIE_KEY);
@@ -46,10 +58,7 @@ function vieNotifActive() {
   } catch (e) { return false; }
 }
 
-function setVieNotifActive(on) {
-  try { localStorage.setItem(NOTIF_VIE_KEY, on ? '1' : '0'); } catch (e) {}
-}
-
+// Tableau JSON gardé dans le navigateur (aussi utilisé par flux_personnalise.js). Illisible : tableau vide.
 function lireTableau(cle) {
   try { return JSON.parse(localStorage.getItem(cle) || '[]'); } catch (e) { return []; }
 }
@@ -66,51 +75,45 @@ function ecrireArticlesVus(ensemble) {
   ecrireTableau(NOTIF_VUES_KEY, [...ensemble].slice(-NOTIF_MAX_VUES));
 }
 
+// Texte d'un élément, espaces et retours à la ligne réduits à une espace. Les points de la page Mise à jour sont
+// reconnus par ce texte : il doit être le même d'une lecture à l'autre, quelle que soit la mise en forme du HTML.
+const texteNormalise = (element) => element.textContent.replace(/\s+/g, ' ').trim();
+
+// ----- Notifications système ---------------------------------------------------------------------------------
+
 function permissionNotifications() {
   return ('Notification' in window) ? Notification.permission : 'indisponible';
 }
 
-// Noms des sources cochées dans le flux personnalisé (les articles de l'index ne portent que le nom).
-function nomsSourcesChoisies() {
-  const choix = getCustomFluxSources();
-  const noms = new Set();
-  Object.keys(choix).forEach(cle => {
-    if (choix[cle] && window.sourcesMetadata && window.sourcesMetadata[cle]) {
-      noms.add(window.sourcesMetadata[cle].name);
+// Notification système. `tag` : une nouvelle notification du même tag remplace la précédente au lieu de s'empiler.
+// `auClic` : en plus de ramener la page au premier plan.
+function notificationSysteme(titre, corps, tag, auClic = () => {}) {
+  const options = { body: corps, tag, icon: ICONE_NOTIFICATION };
+  try {
+    const notification = new Notification(titre, options);
+    notification.onclick = () => { window.focus(); notification.close(); auClic(); };
+  } catch (e) {
+    // Certains navigateurs (téléphones, app installée) n'acceptent que celles du service worker
+    if (navigator.serviceWorker) {
+      navigator.serviceWorker.getRegistration().then(enregistrement => {
+        if (enregistrement) enregistrement.showNotification(titre, options);
+      });
     }
-  });
-  return noms;
+  }
 }
 
 // Notification système d'articles (en pause tant que NOTIF_ARTICLES est faux).
 function afficherNotification(nouveaux) {
   const titre = nouveaux.length === 1 ? 'Nouvel article dans tes flux'
     : nouveaux.length + ' nouveaux articles dans tes flux';
-  const corps = nouveaux.slice(0, 3).map(a => a.title).join('\n');
-  const options = { body: corps, tag: 'kioske-flux', icon: '/icon-192.png' };
-  try {
-    const n = new Notification(titre, options);
-    n.onclick = () => { window.focus(); n.close(); };
-  } catch (e) {
-    // Certains navigateurs (téléphones, app installée) n'acceptent que celles du service worker
-    if (navigator.serviceWorker) {
-      navigator.serviceWorker.getRegistration().then(r => { if (r) r.showNotification(titre, options); });
-    }
-  }
+  notificationSysteme(titre, nouveaux.slice(0, 3).map(article => article.title).join('\n'), 'kioske-flux');
 }
 
-// Envoie une notification système ; au clic, ouvre le panneau des notifications (où s'affiche la mise à jour).
+// Envoie une notification système, si elle est autorisée ; au clic, ouvre le panneau des notifications (où
+// s'affiche la mise à jour).
 function envoyerNotification(titre, corps, tag) {
   if (permissionNotifications() !== 'granted') return;
-  const options = { body: corps, tag: tag, icon: '/icon-192.png' };
-  try {
-    const n = new Notification(titre, options);
-    n.onclick = () => { window.focus(); n.close(); ouvrirPanneauNotifications(); };
-  } catch (e) {
-    if (navigator.serviceWorker) {
-      navigator.serviceWorker.getRegistration().then(r => { if (r) r.showNotification(titre, options); });
-    }
-  }
+  notificationSysteme(titre, corps, tag, ouvrirPanneauNotifications);
 }
 
 // Notification système quand une source nouvelle entre dans le site (appelée par flux_personnalise.js).
@@ -121,30 +124,36 @@ function notifierNouvellesSources(noms) {
   envoyerNotification(titre, noms.slice(0, 3).join('\n'), 'kioske-nouveaux-flux');
 }
 
+// ----- Ce qui est vérifié : page Mise à jour, Menu, articles -------------------------------------------------
+// Chaque vérification compare ce qu'elle lit à ce qu'elle a gardé la fois d'avant. « baseline » (à l'activation
+// d'une case) : tout ce qui existe devient connu sans notification ; sinon, activer une case ferait pleuvoir une
+// notification par point déjà publié. Une première lecture sans mémoire ne notifie rien, pour la même raison.
+
 // Page Mise à jour : les points (éléments de liste sans sous-élément) et le contenu HTML de la zone de texte.
+// cache 'no-cache' : le navigateur redemande la page au site (sinon il pourrait rendre une copie d'avant le point).
 async function chargerMisesAJour() {
-  const html = await fetch(MAJ_URL, { cache: 'no-cache' }).then(r => r.text());
+  const html = await fetch(MAJ_URL, { cache: 'no-cache' }).then(reponse => reponse.text());
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const zone = doc.querySelector('.menu-texte');
   if (!zone) return null;
   const points = [...zone.querySelectorAll('li')]
-    .filter(li => !li.querySelector('li'))
-    .map(li => li.textContent.replace(/\s+/g, ' ').trim())
+    .filter(li => !li.querySelector('li'))   // un élément qui contient une liste est un groupe (une date), pas un point
+    .map(texteNormalise)
     .filter(Boolean);
   return { html: zone.innerHTML, points };
 }
 
-// Vérifie la page Mise à jour. « baseline » : tout ce qui existe est considéré comme connu, sans notifier
-// (à l'activation). Un point nouveau : point rouge sur la cloche et notification système.
+// Vérifie la page Mise à jour. Un point nouveau : une notification dans la liste (point rouge sur la cloche) et
+// une notification système.
 async function verifierMisesAJour(baseline = false) {
   if (!siteNotifActive() || permissionNotifications() !== 'granted') return;
   let maj;
   try { maj = await chargerMisesAJour(); } catch (e) { return; }
   if (!maj) return;
   const connus = lireTableau(MAJ_VUES_KEY);
-  const nouveaux = (baseline || connus.length === 0) ? [] : maj.points.filter(p => !connus.includes(p));
+  const nouveaux = (baseline || connus.length === 0) ? [] : maj.points.filter(point => !connus.includes(point));
   ecrireTableau(MAJ_VUES_KEY, maj.points);
-  nouveaux.forEach(p => ajouterNotif('maj:' + p, 'maj', 'Mise à jour du site', p, MAJ_URL));
+  nouveaux.forEach(point => ajouterNotif('maj:' + point, 'maj', 'Mise à jour du site', point, MAJ_URL));
   if (nouveaux.length) {
     envoyerNotification('Mise à jour du site', nouveaux.slice(0, 3).join('\n'), 'kioske-maj');
   }
@@ -170,13 +179,14 @@ async function afficherMisesAJour() {
   }
   const effacees = lireTableau(MAJ_EFFACEES_KEY);
   const contenu = document.createElement('div');
-  contenu.innerHTML = maj.html;
-  const parents = [...contenu.querySelectorAll('li')].filter(li => li.querySelector('li'));
+  contenu.innerHTML = maj.html;   // HTML de la page Mise à jour du site lui-même, écrit par le build
+  // Les groupes (dates) sont repérés avant de retirer les points : après, un groupe vidé ne se distingue plus
+  const groupes = [...contenu.querySelectorAll('li')].filter(li => li.querySelector('li'));
   contenu.querySelectorAll('li').forEach(li => {
-    if (!li.querySelector('li') && effacees.includes(li.textContent.replace(/\s+/g, ' ').trim())) li.remove();
+    if (!li.querySelector('li') && effacees.includes(texteNormalise(li))) li.remove();
   });
   // Un groupe (date) dont tous les points sont effacés disparaît avec eux
-  parents.forEach(li => { if (!li.querySelector('li')) li.remove(); });
+  groupes.forEach(li => { if (!li.querySelector('li')) li.remove(); });
   zone.textContent = '';
   // Tout effacé : le bloc entier (titre compris) disparaît, et revient avec le premier point nouveau.
   bloc.hidden = !contenu.querySelector('li');
@@ -184,52 +194,65 @@ async function afficherMisesAJour() {
 }
 
 // Nouveaux documents dans le Menu : une notification (effaçable avec « Tout effacer »). Première lecture
-// silencieuse. La page Mise à jour est exclue (ses points sont déjà notifiés) ; les catégories aussi, car un lien
-// qui sert de préfixe à un autre lien est une catégorie.
-// « baseline » : les documents déjà présents sont connus, sans notification (à l'activation de la vie du site)
+// silencieuse. La page Mise à jour est exclue (ses points sont déjà notifiés).
 async function verifierMenu(baseline = false) {
   if (!vieNotifActive()) return;
   let html;
-  try { html = await fetch(MENU_URL, { cache: 'no-cache' }).then(r => r.text()); } catch (e) { return; }
+  try { html = await fetch(MENU_URL, { cache: 'no-cache' }).then(reponse => reponse.text()); } catch (e) { return; }
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const liens = new Map();
-  doc.querySelectorAll('a[href^="' + MENU_URL + '"]').forEach(a => {
-    const href = a.getAttribute('href');
+  const liens = new Map();   // adresse → titre affiché
+  doc.querySelectorAll('a[href^="' + MENU_URL + '"]').forEach(lien => {
+    const href = lien.getAttribute('href');
     if (href === MENU_URL || href.startsWith(MAJ_URL) || liens.has(href)) return;
-    liens.set(href, a.textContent.replace(/\s+/g, ' ').trim());
+    liens.set(href, texteNormalise(lien));
   });
-  const cles = [...liens.keys()];
-  const documents = cles.filter(h => !cles.some(autre => autre !== h && autre.startsWith(h)));
+  // Les catégories sont aussi des liens du sommaire. Une adresse qui sert de début à une autre est une catégorie
+  // (/menu/<catégorie>/ devant /menu/<catégorie>/<document>/) : seuls les documents, au bout de l'arborescence, sont gardés.
+  const adresses = [...liens.keys()];
+  const documents = adresses.filter(adresse => !adresses.some(autre => autre !== adresse && autre.startsWith(adresse)));
   const connus = lireTableau(MENU_VUES_KEY);
   if (!baseline && connus.length > 0) {
-    documents.filter(h => !connus.includes(h))
-      .forEach(h => ajouterNotif('menu:' + h, 'menu', 'Nouveau dans Menu', liens.get(h) || h, h));
+    documents.filter(adresse => !connus.includes(adresse))
+      .forEach(adresse => ajouterNotif('menu:' + adresse, 'menu', 'Nouveau dans Menu', liens.get(adresse) || adresse, adresse));
   }
+  // Réunion avec les connus (pas un remplacement) : un document retiré puis remis ne notifie pas une seconde fois
   ecrireTableau(MENU_VUES_KEY, [...new Set([...connus, ...documents])]);
 }
 
-// Vérifie l'index des articles (en pause tant que NOTIF_ARTICLES est faux).
-// « baseline » : marque tout comme vu, sans notifier (à l'activation).
-// Une première vérification sans mémoire ne notifie rien non plus, pour ne pas inonder l'utilisateur.
+// Noms des sources cochées dans le flux personnalisé (les articles de l'index ne portent que le nom).
+function nomsSourcesChoisies() {
+  const choix = getCustomFluxSources();
+  const noms = new Set();
+  Object.keys(choix).forEach(cle => {
+    if (choix[cle] && window.sourcesMetadata && window.sourcesMetadata[cle]) {
+      noms.add(window.sourcesMetadata[cle].name);
+    }
+  });
+  return noms;
+}
+
+// Vérifie l'index des articles (en pause tant que NOTIF_ARTICLES est faux) : les articles nouveaux des sources
+// du flux personnalisé.
 async function verifierNouveautes(baseline = false) {
   if (!NOTIF_ARTICLES) return;
   if (!notificationsActivees() || permissionNotifications() !== 'granted' || !isFluxPersonnalise()) return;
   let index;
   try {
-    index = await fetch('/articles-index.json', { cache: 'no-cache' }).then(r => r.json());
+    index = await fetch('/articles-index.json', { cache: 'no-cache' }).then(reponse => reponse.json());
   } catch (e) { return; }
   const vus = lireArticlesVus();
   const noms = nomsSourcesChoisies();
-  const nouveaux = (baseline || vus.size === 0) ? [] : index.filter(a => noms.has(a.source) && !vus.has(a.link));
-  index.forEach(a => vus.add(a.link));
+  const nouveaux = (baseline || vus.size === 0) ? [] : index.filter(article => noms.has(article.source) && !vus.has(article.link));
+  index.forEach(article => vus.add(article.link));
   ecrireArticlesVus(vus);
-  nouveaux.forEach(a => ajouterNotif('article:' + a.link, 'article', a.title, a.source, a.link));
+  nouveaux.forEach(article => ajouterNotif('article:' + article.link, 'article', article.title, article.source, article.link));
   if (nouveaux.length) afficherNotification(nouveaux);
 }
 
+// Vérification des articles toutes les NOTIF_INTERVALLE, tant que la page reste ouverte (en pause)
 function demarrerVerification() {
   if (!NOTIF_ARTICLES) return;
-  arreterVerification();
+  arreterVerification();   // jamais deux minuteries en même temps
   notifTimer = setInterval(() => verifierNouveautes(), NOTIF_INTERVALLE);
 }
 
@@ -238,8 +261,10 @@ function arreterVerification() {
   notifTimer = null;
 }
 
-// Demande l'autorisation (geste de l'utilisateur, nécessaire). Renvoie « granted », « denied », « default »
-// ou « indisponible ».
+// ----- Activer et désactiver chaque type ---------------------------------------------------------------------
+
+// Demande l'autorisation. Le navigateur n'accepte la demande que pendant un geste de l'utilisateur (ici, cocher
+// une case). Renvoie « granted », « denied », « default » ou « indisponible ».
 async function demanderAutorisation() {
   if (!('Notification' in window)) return 'indisponible';
   let autorisation = Notification.permission;
@@ -247,14 +272,23 @@ async function demanderAutorisation() {
   return autorisation;
 }
 
-// Case « nouveaux flux ». Renvoie « granted » si activé.
-async function activerNotifications() {
+// Activation commune aux trois cases : autorisation, interrupteur, puis première vérification en « baseline »
+// (tout ce qui existe devient connu, sans notification). Renvoie « granted » si activé, sinon la réponse du
+// navigateur (la case est alors décochée).
+async function activerType(ecrireActif, verifierBaseline) {
   const autorisation = await demanderAutorisation();
   if (autorisation !== 'granted') return autorisation;
-  setNotificationsActivees(true);
-  await verifierNouveautes(true);   // articles (en pause : ne fait rien) ; tout ce qui existe est considéré comme vu
-  demarrerVerification();           // articles (en pause : ne fait rien)
+  ecrireActif(true);
+  await verifierBaseline();
   return 'granted';
+}
+
+// Case « nouveaux flux ». La vérification des articles est en pause : verifierNouveautes et demarrerVerification
+// ne font rien tant que NOTIF_ARTICLES est faux.
+async function activerNotifications() {
+  const resultat = await activerType(setNotificationsActivees, () => verifierNouveautes(true));
+  if (resultat === 'granted') demarrerVerification();
+  return resultat;
 }
 
 function desactiverNotifications() {
@@ -262,35 +296,18 @@ function desactiverNotifications() {
   arreterVerification();
 }
 
-// Case « mises à jour du site » (changelog seul). Renvoie « granted » si activé. À l'activation, les points existants sont connus.
-async function activerNotifSite() {
-  const autorisation = await demanderAutorisation();
-  if (autorisation !== 'granted') return autorisation;
-  setSiteNotifActive(true);
-  await verifierMisesAJour(true);
-  return 'granted';
-}
+// Case « mises à jour du site » (changelog seul)
+function activerNotifSite() { return activerType(setSiteNotifActive, () => verifierMisesAJour(true)); }
+function desactiverNotifSite() { setSiteNotifActive(false); }
 
-// Case « vie du site » (nouveaux documents du Menu). Renvoie « granted » si activé. Les documents déjà présents
-// sont mémorisés sans notification.
-async function activerNotifVie() {
-  const autorisation = await demanderAutorisation();
-  if (autorisation !== 'granted') return autorisation;
-  setVieNotifActive(true);
-  await verifierMenu(true);
-  return 'granted';
-}
+// Case « vie du site » (nouveaux documents du Menu)
+function activerNotifVie() { return activerType(setVieNotifActive, () => verifierMenu(true)); }
+function desactiverNotifVie() { setVieNotifActive(false); }
 
-function desactiverNotifVie() {
-  setVieNotifActive(false);
-}
-
-function desactiverNotifSite() {
-  setSiteNotifActive(false);
-}
-
-// Liste des notifications (cloche) : elles restent jusqu'à « Tout effacer ». Ouvrir le panneau les marque
-// comme lues : le point rouge s'éteint, mais la notification reste dans la liste jusqu'à « Tout effacer ».
+// ----- Liste « Mes notifications » ---------------------------------------------------------------------------
+// Elles restent jusqu'à « Tout effacer ». Fermer le panneau les marque comme lues : le point rouge s'éteint et
+// elles quittent la liste affichée (qui ne montre que les non lues), mais restent gardées jusqu'à « Tout effacer ».
+// Chaque notification : { id, type ('maj', 'menu', 'flux', 'article'), titre, texte, lien, date, lue }.
 const NOTIFS_KEY = 'kioske_notifs';                   // liste des notifications
 const NOTIFS_EFFACEES_KEY = 'kioske_notifs_effacees'; // identifiants effacés : ils ne reviennent pas
 const NOTIFS_MAX = 100;
@@ -299,13 +316,14 @@ function lireNotifs() { return lireTableau(NOTIFS_KEY); }
 
 function ecrireNotifs(liste) { ecrireTableau(NOTIFS_KEY, liste.slice(-NOTIFS_MAX)); }
 
-function notifsNonLues() { return lireNotifs().filter(n => !n.lue).length; }
+function notifsNonLues() { return lireNotifs().filter(notif => !notif.lue).length; }
 
-// Ajoute une notification, une seule fois par identifiant (sauf si elle a été effacée).
+// Ajoute une notification, une seule fois par identifiant (sauf si elle a été effacée). L'identifiant est tiré
+// de son sujet (« maj:<texte du point> », « menu:<adresse> »…) : une même nouveauté vue deux fois n'en fait qu'une.
 function ajouterNotif(id, type, titre, texte, lien = '') {
   if (lireTableau(NOTIFS_EFFACEES_KEY).includes(id)) return;
   const liste = lireNotifs();
-  if (liste.some(n => n.id === id)) return;
+  if (liste.some(notif => notif.id === id)) return;
   liste.push({ id, type, titre, texte, lien, date: new Date().toISOString(), lue: false });
   ecrireNotifs(liste);
   majCloche();
@@ -320,64 +338,65 @@ let notifsAffichees = [];
 
 function marquerNotifsLues() {
   const affichees = new Set(notifsAffichees);
-  ecrireNotifs(lireNotifs().map(n => affichees.has(n.id) ? Object.assign({}, n, { lue: true }) : n));
+  ecrireNotifs(lireNotifs().map(notif => affichees.has(notif.id) ? Object.assign({}, notif, { lue: true }) : notif));
   majCloche();
 }
 
 // « Tout effacer » : ne touche qu'aux notifications (ni flux, ni réglages, ni page Mise à jour).
 function toutEffacerNotifs() {
-  const ids = lireNotifs().map(n => n.id);
-  ecrireTableau(NOTIFS_EFFACEES_KEY, [...lireTableau(NOTIFS_EFFACEES_KEY), ...ids].slice(-1000));
+  const ids = lireNotifs().map(notif => notif.id);
+  ecrireTableau(NOTIFS_EFFACEES_KEY, [...lireTableau(NOTIFS_EFFACEES_KEY), ...ids].slice(-EFFACEES_MAX));
   ecrireNotifs([]);
   majCloche();
   majListeNotifs();
   // La mise à jour affichée est effacée aussi : ses points actuels ne reviennent pas (les nouveaux, si).
+  // Page illisible : rien n'est ajouté aux effacés, le bloc est quand même réaffiché.
   chargerMisesAJour()
     .then(maj => {
       const points = maj ? maj.points : [];
-      ecrireTableau(MAJ_EFFACEES_KEY, [...lireTableau(MAJ_EFFACEES_KEY), ...points].slice(-1000));
+      ecrireTableau(MAJ_EFFACEES_KEY, [...lireTableau(MAJ_EFFACEES_KEY), ...points].slice(-EFFACEES_MAX));
     })
     .catch(() => {})
     .then(() => afficherMisesAJour());
 }
 
-// Affiche la liste dans le panneau (seulement les notifications non lues).
+// Affiche la liste dans le panneau (seulement les notifications non lues, la plus récente en haut).
 function majListeNotifs() {
   const zone = document.getElementById('notif-liste');
   if (!zone) return;
-  // Seules les non lues s'affichent : une notification lue (panneau fermé) disparaît de la liste.
-  const liste = lireNotifs().filter(n => !n.lue).reverse();
-  notifsAffichees = liste.map(n => n.id);
+  const liste = lireNotifs().filter(notif => !notif.lue).reverse();
+  notifsAffichees = liste.map(notif => notif.id);
   zone.textContent = '';
   if (liste.length === 0) {
     const vide = document.createElement('p');
     vide.textContent = 'Aucune notification non lue.';
     zone.appendChild(vide);
-  } else {
-    const ul = document.createElement('ul');
-    ul.className = 'notif-liste-items';
-    liste.forEach(n => {
-      const li = document.createElement('li');
-      const titre = document.createElement('strong');
-      titre.textContent = n.titre;
-      let texte;
-      if (n.lien) {
-        // Lien vers le sujet de la notification (pas de lien pour les flux)
-        texte = document.createElement('a');
-        texte.href = n.lien;
-        if (/^https?:\/\//.test(n.lien)) { texte.target = '_blank'; texte.rel = 'noopener noreferrer'; }
-      } else {
-        texte = document.createElement('span');
-      }
-      texte.textContent = ' ' + n.texte;
-      li.append(titre, texte);
-      ul.appendChild(li);
-    });
-    zone.appendChild(ul);
+    return;
   }
+  const ul = document.createElement('ul');
+  ul.className = 'notif-liste-items';
+  liste.forEach(notif => {
+    const li = document.createElement('li');
+    const titre = document.createElement('strong');
+    titre.textContent = notif.titre;
+    let texte;
+    if (notif.lien) {
+      // Lien vers le sujet de la notification (pas de lien pour les flux). Une adresse hors du site s'ouvre dans
+      // un autre onglet, sans lui donner accès à cette page (noopener) ni lui dire d'où vient la visite (noreferrer).
+      texte = document.createElement('a');
+      texte.href = notif.lien;
+      if (/^https?:\/\//.test(notif.lien)) { texte.target = '_blank'; texte.rel = 'noopener noreferrer'; }
+    } else {
+      texte = document.createElement('span');
+    }
+    texte.textContent = ' ' + notif.texte;   // textContent : le texte d'une notification n'est jamais du HTML
+    li.append(titre, texte);
+    ul.appendChild(li);
+  });
+  zone.appendChild(ul);
 }
 
-// La cloche est toujours visible ; le point rouge signale une notification en attente.
+// La cloche est toujours visible ; le point rouge (classe a-notif) signale une notification non lue.
 function majCloche() {
   const cloche = document.getElementById('btn-notifications');
   if (cloche) {
@@ -386,9 +405,37 @@ function majCloche() {
     cloche.classList.toggle('a-notif', attente);
     cloche.setAttribute('aria-label', attente ? 'Notifications (une notification en attente)' : 'Notifications');
   }
+  // Appelée aussi quand le flux personnalisé change (flux_personnalise.js) : sans flux personnalisé, plus rien à
+  // surveiller côté articles
   if (!isFluxPersonnalise()) arreterVerification();
 }
 
+// ----- Le panneau de la cloche -------------------------------------------------------------------------------
+
+// Une case à cocher du panneau, branchée : cochée, elle demande l'activation ; si le navigateur refuse, elle se
+// décoche. Le message d'état est mis à jour dans tous les cas.
+function caseNotification(id, texte, activer, desactiver) {
+  const ligne = document.createElement('label');
+  ligne.className = 'notif-activation';
+  const caseACocher = document.createElement('input');
+  caseACocher.type = 'checkbox';
+  caseACocher.id = id;
+  const libelle = document.createElement('span');
+  libelle.textContent = texte;
+  ligne.append(caseACocher, libelle);
+  caseACocher.addEventListener('change', async () => {
+    if (caseACocher.checked) {
+      const resultat = await activer();
+      if (resultat !== 'granted') caseACocher.checked = false;
+    } else {
+      desactiver();
+    }
+    majPanneauNotifications();
+  });
+  return ligne;
+}
+
+// Crée le panneau une fois, à la première ouverture (pas au chargement : la plupart des visites ne l'ouvrent pas).
 function createNotificationsPanel() {
   if (document.getElementById('container-notifications')) return;
 
@@ -397,7 +444,8 @@ function createNotificationsPanel() {
   container.className = 'categorie-container';
   container.hidden = true;
   // Fermer le panneau vaut lecture : les notifications affichées passent en « lues » et disparaissent de la liste.
-  // (Observe l'attribut hidden : vaut pour la croix, le fond, la touche Échap et le retour arrière.)
+  // On observe l'attribut hidden plutôt que la croix : ainsi, cela vaut pour la croix, le fond, la touche Échap et
+  // le retour arrière, qui ferment tous le panneau par des chemins différents.
   new MutationObserver(() => {
     if (container.hidden) { marquerNotifsLues(); majListeNotifs(); }
   }).observe(container, { attributes: true, attributeFilter: ['hidden'] });
@@ -428,7 +476,7 @@ function createNotificationsPanel() {
   const corps = document.createElement('div');
   corps.className = 'panneau-defilant';
 
-  // Explication générale
+  // Explication générale (texte fixe écrit ici : innerHTML sans risque)
   const explication = document.createElement('div');
   explication.className = 'notif-explication';
   explication.innerHTML =
@@ -438,70 +486,18 @@ function createNotificationsPanel() {
     'pendant que le site est ouvert, dans un onglet ou dans l\'app installée. Site fermé, il ne peut rien t\'envoyer.</li>' +
     '</ul>';
 
-  // Case « mises à jour du site » : le changelog seul
-  const ligneSite = document.createElement('label');
-  ligneSite.className = 'notif-activation';
-  const caseSite = document.createElement('input');
-  caseSite.type = 'checkbox';
-  caseSite.id = 'notif-site';
-  const libelleSite = document.createElement('span');
-  libelleSite.textContent = 'Me prévenir des mises à jour du site (le changelog)';
-  ligneSite.append(caseSite, libelleSite);
-
-  // Case « vie du site » : nouveaux documents du Menu
-  const ligneVie = document.createElement('label');
-  ligneVie.className = 'notif-activation';
-  const caseVie = document.createElement('input');
-  caseVie.type = 'checkbox';
-  caseVie.id = 'notif-vie';
-  const libelleVie = document.createElement('span');
-  libelleVie.textContent = 'La vie du site (nouvelles pages du Menu)';
-  ligneVie.append(caseVie, libelleVie);
-
-  // Case « nouveaux flux » (utile seulement avec un flux personnalisé)
-  const ligne = document.createElement('label');
-  ligne.className = 'notif-activation';
-  const caseActiver = document.createElement('input');
-  caseActiver.type = 'checkbox';
-  caseActiver.id = 'notif-activer';
-  const libelle = document.createElement('span');
-  libelle.textContent = 'Me prévenir des nouveaux flux de mon flux personnalisé';
-  ligne.append(caseActiver, libelle);
+  const ligneSite = caseNotification('notif-site', 'Me prévenir des mises à jour du site (le changelog)',
+    activerNotifSite, desactiverNotifSite);
+  const ligneVie = caseNotification('notif-vie', 'La vie du site (nouvelles pages du Menu)',
+    activerNotifVie, desactiverNotifVie);
+  // Utile seulement avec un flux personnalisé
+  const ligneFlux = caseNotification('notif-activer', 'Me prévenir des nouveaux flux de mon flux personnalisé',
+    activerNotifications, desactiverNotifications);
 
   const etat = document.createElement('p');
   etat.id = 'notif-etat';
   etat.className = 'notif-etat';
-  etat.setAttribute('aria-live', 'polite');
-
-  caseSite.addEventListener('change', async () => {
-    if (caseSite.checked) {
-      const resultat = await activerNotifSite();
-      if (resultat !== 'granted') caseSite.checked = false;
-    } else {
-      desactiverNotifSite();
-    }
-    majPanneauNotifications();
-  });
-
-  caseVie.addEventListener('change', async () => {
-    if (caseVie.checked) {
-      const resultat = await activerNotifVie();
-      if (resultat !== 'granted') caseVie.checked = false;
-    } else {
-      desactiverNotifVie();
-    }
-    majPanneauNotifications();
-  });
-
-  caseActiver.addEventListener('change', async () => {
-    if (caseActiver.checked) {
-      const resultat = await activerNotifications();
-      if (resultat !== 'granted') caseActiver.checked = false;
-    } else {
-      desactiverNotifications();
-    }
-    majPanneauNotifications();
-  });
+  etat.setAttribute('aria-live', 'polite');   // lu par les lecteurs d'écran quand il change
 
   // Liste des notifications, avec « Tout effacer » (efface seulement cette liste)
   const notifs = document.createElement('section');
@@ -530,35 +526,36 @@ function createNotificationsPanel() {
   contenuMaj.textContent = 'Chargement…';
   maj.append(titreMaj, contenuMaj);
 
-  corps.append(explication, ligneSite, ligneVie, ligne, etat, notifs, maj);
+  corps.append(explication, ligneSite, ligneVie, ligneFlux, etat, notifs, maj);
   panneau.append(header, corps);
   container.append(backdrop, panneau);
   document.body.appendChild(container);
 }
 
-// Met les cases et le message à jour selon l'état réel (activé, refusé, indisponible).
+// Met les cases et le message à jour selon l'état réel. Une case n'est cochée que si l'interrupteur est actif ET
+// que le navigateur autorise encore les notifications (l'autorisation peut être retirée dans ses réglages).
 function majPanneauNotifications() {
-  const caseActiver = document.getElementById('notif-activer');
+  const caseFlux = document.getElementById('notif-activer');
   const caseSite = document.getElementById('notif-site');
   const caseVie = document.getElementById('notif-vie');
   const etat = document.getElementById('notif-etat');
-  if (!caseActiver || !caseSite || !caseVie || !etat) return;
+  if (!caseFlux || !caseSite || !caseVie || !etat) return;
   const permission = permissionNotifications();
-  caseActiver.checked = notificationsActivees() && permission === 'granted';
+  caseFlux.checked = notificationsActivees() && permission === 'granted';
   caseSite.checked = siteNotifActive() && permission === 'granted';
   caseVie.checked = vieNotifActive() && permission === 'granted';
   if (permission === 'indisponible') {
     etat.textContent = 'Ce navigateur ne permet pas les notifications.';
   } else if (permission === 'denied') {
     etat.textContent = 'Les notifications sont refusées pour ce site : à autoriser dans les réglages du navigateur.';
-  } else if (caseActiver.checked || caseSite.checked || caseVie.checked) {
+  } else if (caseFlux.checked || caseSite.checked || caseVie.checked) {
     etat.textContent = 'Notifications activées.';
   } else {
     etat.textContent = 'Notifications désactivées.';
   }
 }
 
-// Ouvre le panneau : la mise à jour s'affiche, le point rouge disparaît.
+// Ouvre le panneau : la mise à jour s'affiche, le point rouge disparaît à la fermeture.
 function ouvrirPanneauNotifications() {
   createNotificationsPanel();
   majPanneauNotifications();
@@ -575,7 +572,8 @@ function ouvrirPanneauNotifications() {
   if (siteNotifActive() && permissionNotifications() === 'granted') {
     verifierMisesAJour();
   }
-  // Nouveaux documents du Menu : seulement si « vie du site » est activé (désactivé par défaut)
+  // Nouveaux documents du Menu : seulement si « vie du site » est activé (désactivé par défaut). Pas besoin de
+  // l'autorisation du navigateur : ils ne vont que dans la liste de la cloche, sans notification système.
   if (vieNotifActive()) verifierMenu();
   if (NOTIF_ARTICLES && isFluxPersonnalise() && notificationsActivees() && permissionNotifications() === 'granted') {
     verifierNouveautes();

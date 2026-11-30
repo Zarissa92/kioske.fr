@@ -1,15 +1,16 @@
-// Bouton « Tout remettre par défaut » (page Paramètres) : deux clics, les réglages sont effacés, les favoris
-// et les notifications reçues restent.
+// Bouton « Tout remettre par défaut » (page Paramètres) : deux clics, les réglages sont effacés (interrupteur de
+// l'historique des lectures compris), les favoris, l'historique des lectures et les notifications reçues restent.
 const { attendre, charger, suite } = require('./outils');
 
 const REGLAGES = {
   'kioske-theme': 'trans', 'kioske-sobre': '1', 'kioske-galerie-plus-lus': '0', 'kioske-grande-galerie': '1',
   'kioske-galeries-blocs': '1', 'kioske_flux_personnalise': '{"a":true}', 'kioske_flux_connus': '["a"]',
-  'kioske_notifications': '1', 'kioske_notif_site': '1',
+  'kioske_notifications': '1', 'kioske_notif_site': '1', 'kioske_historique_actif': '1',
+  'kioske_taille_galeries': '120',
 };
 const DONNEES = {
   kioske_favoris: '[{"url":"/articles/x/","title":"Un favori"}]', kioske_notifs: '[{"id":"maj:x"}]',
-  kioske_menu_vues: '["/menu/discord/"]', kioske_maj_vues: '["point"]', kioske_flux_annonces: '["a"]',
+  kioske_menu_vues: '["/menu/discord/"]', kioske_historique: '[{"lien":"https://exemple.test/a","lu":1}]', kioske_maj_vues: '["point"]', kioske_flux_annonces: '["a"]',
 };
 
 (async () => {

@@ -31,12 +31,23 @@ Chaque article a une carte : une image (ou sa première lettre, quand il n'y en 
 
 ## Tes favoris
 
+La **maison**, à gauche de la recherche, ramène à l'accueil du site, comme le nom « kioske.fr ».
+
 Le **cœur ♡** de la barre du haut ouvre la page « Mes favoris ».
 
 - Tu peux **trier** tes favoris (date de l'article, date d'ajout, média, étiquettes, mythiques), les **filtrer** par média ou par étiquette, et y faire une **recherche**.
 - La page montre **20, 50 ou 100 cartes** à la fois, au choix (menu « Cartes par page »), avec « Page précédente » et « Page suivante » sous les cartes.
 - Dans un favori ouvert, **Précédent** et **Suivant** passent d'un de tes favoris à l'autre, dans l'ordre où tu les vois.
 - Les **étiquettes** rangent tes favoris comme tu veux. Tu peux les sauvegarder dans un fichier, et les partager par un lien.
+
+## Tes lectures
+
+Tu peux retrouver les articles que tu as lus à la source. C'est **désactivé au départ** : active « Historique des lectures » dans [Paramètres](/menu/parametres/).
+
+- Chaque article que tu ouvres avec **« Lire sur … »** est noté, avec la date et l'heure. Un article relu remonte en tête de la liste.
+- Tu les retrouves dans la page « Mes favoris », onglet **« Lus »** : les 200 derniers, du plus récent au plus ancien. Un article du top du jour y a aussi son bouton **Récupérer**.
+- La **×** d'une carte la retire de la liste ; **Effacer l'historique** vide tout.
+- Ton historique reste dans ton navigateur. Il suit ta sauvegarde des favoris, mais ne part jamais dans un lien partagé.
 
 ## Le top du jour et les mythiques
 
@@ -47,6 +58,23 @@ Chaque jour, les 10 articles les plus lus du KiosKe (de minuit à minuit, heure 
 - **Une seule fois** par article, et **seulement le jour même** : le lendemain, l'article sort du top.
 - **Les couleurs** viennent du sujet de l'article ou de son média : Palestine, trans, LGBTQIA+, féminisme. Sans sujet reconnu, la mythique est rouge.
 - Tes mythiques restent dans ton navigateur, comme tes favoris. Elles suivent ta sauvegarde des favoris, mais ne partent jamais dans un lien partagé.
+- **L'article du jour** : l'étoile ★ en haut à droite de l'accueil. Un clic te montre l'article le plus lu aujourd'hui, avec son bouton **Récupérer**. Elle brille tant que tu ne l'as pas récupéré.
+- **Mon KiosKe** : la page « Mes favoris », onglet **« Mon KiosKe »**, range toutes tes mythiques par type (Palestine, trans, LGBTQIA+, féminisme, sans type). Une mythique reste dans ta collection même si tu retires le favori.
+
+## Depuis ta dernière visite
+
+Quand tu reviens sur KiosKe après plus de 30 minutes d'absence, l'accueil te montre ce qui est arrivé entre-temps :
+
+- la galerie **« Depuis ta visite »**, avec le nombre de nouveaux articles et le moment de ta dernière visite. **Tout marquer comme vu** la fait disparaître ;
+- un **point** sur l'étiquette de chaque source qui a du nouveau. Il s'éteint quand tu ouvres la source.
+
+Et **« Reprendre où tu en étais »**, la dernière galerie de l'accueil (après « Les derniers articles » et « Les plus vus »), te montre tes derniers favoris pas encore lus. Si tu as activé l'historique des lectures, il te remet aussi ta dernière lecture, et laisse de côté les favoris déjà lus.
+
+La date de ta visite reste dans ton navigateur : le site ne sait pas quand tu viens. Tout se désactive dans [Paramètres](/menu/parametres/) (Affichage, Galeries de l'accueil).
+
+## La semaine du KiosKe
+
+Chaque vendredi à 8 h, [La semaine du KiosKe](/menu/semaine/) fait le bilan des sept jours : les plus vus par catégorie, les éditos, les mythiques de chaque jour et les nouvelles sources. Les semaines précédentes restent en ligne. Tu peux la suivre par RSS ([rss-semaine.xml](/rss-semaine.xml)), et les éditos seuls aussi ([rss-editos.xml](/rss-editos.xml)). Le compte Mastodon du KiosKe l'annonce aussi chaque vendredi (voir « Suivre KiosKe »).
 
 ## Personnaliser ton flux
 
@@ -57,13 +85,28 @@ C'est la façon la plus utile de rendre KiosKe à ton image. Par défaut, tu voi
 **Ce que ça change** :
 - l'accueil et la galerie ne montrent que les sources que tu as cochées ;
 - une source que tu décoches disparaît de ton accueil, sans rien perdre : tu peux la recocher à tout moment ;
-- les **nouvelles sources** ajoutées au site sont cochées pour toi, et un bandeau te le signale sur l'accueil. Tu peux les décocher si elles ne te plaisent pas.
+- les **nouvelles sources** ajoutées au site sont cochées pour toi, et un bandeau te le signale sur l'accueil. Tu peux les décocher si elles ne te plaisent pas ;
+- le bouton **« Voir mon flux »** rassemble les articles de tes sources dans une seule liste, du plus récent au plus ancien.
 
 **Si tu hésites** : commence par quelques médias que tu lis déjà, et ajoute-en au fil des visites. Tu peux revenir sur ton choix à tout moment.
 
+## Suivre KiosKe
+
+Trois icônes en haut à droite de la barre, sur la ligne du nom « kioske.fr », mènent hors des pages du site :
+
+- **RSS** : la page des flux du KiosKe (tous les articles, les plus vus, La semaine, les éditos), à suivre dans ton lecteur de flux.
+- **Mastodon** : le compte [@kioske@piaille.fr](https://piaille.fr/@kioske). Il publie, sans intervention à la main :
+  - les **nouvelles sources** suivies par le site, quand elles apparaissent ;
+  - chaque jour à 16 h 30, les **plus lus des dernières 24 heures** ;
+  - chaque vendredi, **La semaine du KiosKe**, avec le lien vers son bilan.
+- **Discord** : la page [Discord](/menu/discord/) du Menu, avec l'invitation et le code de conduite.
+
+Le compte Mastodon ne publie que des titres et des liens vers le site : jamais de donnée sur les visiteurs.
+
 ## Ce qu'on peut régler
 
-- **Les thèmes** et le **mode sobre** (sans animation, moins d'images) se choisissent dans la page [Paramètres](/menu/parametres/).
+- **Les thèmes** (Défaut, Néon trans, Néon bi, Palestine, LGBTQIA+) et le **mode sobre** (sans animation, moins d'images) se choisissent dans la page [Paramètres](/menu/parametres/).
+- **La taille des cartes** des galeries se règle de 90 à 130 %, dans Paramètres (Affichage).
 - **Les galeries** défilent avec les flèches (survol ou clic), au doigt, ou à la molette de la souris. Celles de l'accueil peuvent être affichées ou masquées. Les galeries par catégorie sont masquées par défaut : tu les actives une à une dans Paramètres, sous chaque panneau.
 - **Les médias français** passent en premier dans les galeries, sans cacher les autres : un article anglais plus récent qu'un article français de plus d'un jour apparaît avant lui.
 - **L'accueil** se personnalise directement sur la page : chaque titre de panneau et de catégorie a un bouton **👁** à droite. Il masque le bloc : l'œil se ferme, le titre reste grisé et le contenu disparaît. Un second clic le réaffiche. Masquer un panneau masque toutes ses catégories. Les articles masqués disparaissent des galeries, qui se remplissent avec le reste. Un bandeau « Réafficher » apparaît dès qu'un élément est masqué. Ces réglages restent dans ton navigateur.
@@ -71,17 +114,17 @@ C'est la façon la plus utile de rendre KiosKe à ton image. Par défaut, tu voi
 
 ## Ce que le site garde sur ton appareil
 
-Tes réglages, tes favoris et tes notifications sont enregistrés **dans ton navigateur**, et nulle part ailleurs. Ils ne partent pas sur un serveur. Si tu vides les données de ton navigateur, ils disparaissent.
+Tes réglages, tes favoris, ta collection de mythiques, ton historique des lectures (si tu l'as activé), la date de ta dernière visite et tes notifications sont enregistrés **dans ton navigateur**, et nulle part ailleurs. Ils ne partent pas sur un serveur. Si tu vides les données de ton navigateur, ils disparaissent.
 
 Une seule exception, et seulement si tu la demandes : quand tu crées un **lien court** pour partager tes favoris, la liste partagée est gardée 30 jours sur le serveur, puis effacée. Le détail est dans les [dispositions légales](/menu/dispositions-legales/).
 
 ## Les plus vus de la semaine
 
-La galerie « Les + vus de la semaine » montre les 10 articles les plus ouverts ces 7 derniers jours. Le même classement existe en flux RSS : [plus-lus.xml](/plus-lus.xml). Il est figé chaque vendredi à 8 h, pour que la liste de la semaine reste la même toute la semaine. Le classement se fait à partir du journal d'accès du serveur, qui compte les visites. Il ne sait pas qui a lu quoi, et ne suit personne d'une page à l'autre.
+La galerie « Les plus vus des 7 derniers jours » montre les 10 articles les plus ouverts ces 7 derniers jours. Le même classement existe en flux RSS : [plus-lus.xml](/plus-lus.xml). Il est figé chaque vendredi à 8 h, pour que la liste de la semaine reste la même toute la semaine. Le classement se fait à partir du journal d'accès du serveur, qui compte les visites. Il ne sait pas qui a lu quoi, et ne suit personne d'une page à l'autre.
 
 ## La recherche
 
-La loupe, en haut, cherche dans les titres, les résumés et les noms de médias. Les résultats s'affichent pendant que tu tapes.
+Le champ de recherche, dans la barre du haut, cherche dans les titres, les résumés et les noms de médias. Les résultats s'affichent pendant que tu tapes ; **Entrée** lance aussi la recherche. Il n'y a pas de bouton à cliquer.
 
 ## Installer l'app, et lire hors connexion
 

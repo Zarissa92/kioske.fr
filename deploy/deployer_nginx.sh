@@ -75,6 +75,7 @@ map $uri $kioske_cache_control {
     # Articles des panneaux de l'accueil : changent avec chaque build, comme la page qui les appelle
     /donnees-accueil.json             "no-cache, must-revalidate, max-age=0";
     /top-jour.json                    "no-cache, must-revalidate, max-age=0";
+    /nouveautes.json                  "no-cache, must-revalidate, max-age=0";
     # Icônes PWA : 1 an
     ~/icon-[0-9]+\.png$               "public, max-age=31536000, immutable";
     # Images de la veille : 30 jours
@@ -200,7 +201,7 @@ EMPLACEMENTS="$(cat <<'NGINX'
     }
 
     # Pages et données à la racine : accueil, page des flux, flux RSS, plan du site, index de recherche
-    location ~ ^/(index\.html|rss\.html|hors-ligne\.html|code-de-conduite\.html|rss\.xml|plus-lus\.xml|rss-menu\.xml|rss-mises-a-jour\.xml|sitemap\.xml|robots\.txt|articles-index\.json|donnees-accueil\.json|top-jour\.json)$ {
+    location ~ ^/(index\.html|rss\.html|hors-ligne\.html|code-de-conduite\.html|rss\.xml|plus-lus\.xml|rss-menu\.xml|rss-semaine\.xml|rss-editos\.xml|rss-mises-a-jour\.xml|sitemap\.xml|robots\.txt|articles-index\.json|donnees-accueil\.json|top-jour\.json|nouveautes\.json)$ {
         limit_req zone=kioske_pages burst=40 nodelay;
         limit_req zone=kioske_robots burst=10 nodelay;
         limit_req zone=kioske_robots_ia burst=3 nodelay;

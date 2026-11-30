@@ -34,8 +34,18 @@
   }
   const galerieDefaut = (nom, sinon) => (typeof galeriesDefaut[nom] === 'boolean' ? galeriesDefaut[nom] : sinon);
 
+  // Thèmes renommés : l'ancien choix gardé dans le navigateur passe au nouveau nom (prune_neon → neon_bi, 2026-11-28).
+  // Un thème supprimé sans remplaçant n'a pas d'entrée ici : le thème par défaut s'affiche.
+  const THEMES_RENOMMES = { prune_neon: 'neon_bi' };
   function lireChoix() {
-    try { return localStorage.getItem(CLE); } catch (e) { return null; }
+    try {
+      const choix = localStorage.getItem(CLE);
+      if (choix && Object.prototype.hasOwnProperty.call(THEMES_RENOMMES, choix)) {
+        localStorage.setItem(CLE, THEMES_RENOMMES[choix]);
+        return THEMES_RENOMMES[choix];
+      }
+      return choix;
+    } catch (e) { return null; }
   }
 
   function lireSobre() {
@@ -51,6 +61,15 @@
       libelle: 'Grande galerie', etat: ['affichée', 'masquée'], defaut: galerieDefaut('grande', false) },
     { id: 'btn-galeries-blocs', attribut: 'galeriesBlocs', cle: 'kioske-galeries-blocs',
       libelle: 'Galeries des catégories', etat: ['affichées', 'masquées'], defaut: galerieDefaut('blocs', false) },
+    // Nouveautés (kioske/js/nouveautes.js) : galerie « Depuis ta visite » et points sur les étiquettes des sources ;
+    // « Reprendre où tu en étais » : bandeau des favoris pas encore lus. Actifs par défaut, désactivables.
+    { id: 'btn-nouveautes', attribut: 'nouveautes', cle: 'kioske-nouveautes',
+      libelle: 'Depuis ta visite', etat: ['affichée', 'masquée'], defaut: galerieDefaut('nouveautes', true) },
+    { id: 'btn-reprendre', attribut: 'reprendre', cle: 'kioske-reprendre',
+      libelle: 'Reprendre où tu en étais', etat: ['affiché', 'masqué'], defaut: galerieDefaut('reprendre', true) },
+    // « L'article du jour » (kioske/js/collection.js) : l'étoile du coin de l'accueil, qui ouvre le n° 1 du top du jour
+    { id: 'btn-article-jour', attribut: 'articleJour', cle: 'kioske-article-jour',
+      libelle: 'L\'article du jour', etat: ['affiché', 'masqué'], defaut: galerieDefaut('article_jour', true) },
   ];
   // Réglages remis par défaut par le bouton « Tout remettre par défaut » (page Paramètres). Une clé ajoutée pour
   // un nouveau réglage se déclare ici aussi. Les données (favoris, notifications, vus) n'y sont pas.
@@ -58,7 +77,8 @@
     'kioske_flux_personnalise', 'kioske_flux_connus',   // flux personnalisé (flux_personnalise.js)
     'kioske_notifications', 'kioske_notif_site', 'kioske_notif_vie',   // interrupteurs des notifications (notifications.js)
     'kioske_tri_favoris', 'kioske_echelle_favoris', 'kioske_par_page_favoris',   // tri, taille et cartes par page de « Mes favoris » (accueil_favoris.js)
-    'kioske_echelle_galeries'];   // taille des cartes des galeries (page Paramètres, appliquerEchelleGaleries)
+    'kioske_historique_actif',   // interrupteur de l'historique des lectures (historique.js) ; la liste kioske_historique est une donnée, gardée
+    'kioske_taille_galeries', 'kioske_echelle_galeries'];   // taille des cartes des galeries (page Paramètres, appliquerEchelleGaleries ; ancienne clé)
   function lireGalerie(g) {
     try {
       const choix = localStorage.getItem(g.cle);
@@ -148,8 +168,25 @@
 
   // Taille des cartes des galeries, de 90 % à 130 % de la taille de base (curseur de la page Paramètres).
   // Posée sur <html> avant l'affichage : la grille lit --echelle-galeries (style_default.css, fin de fichier).
-  const CLE_ECHELLE_GALERIES = 'kioske_echelle_galeries';
+  // Le 2026-11-28, la taille de base a grandi de 15 % sur ordinateur (l'ancien 115 % est le nouveau 100 %), pas sur
+  // téléphone (la base y reste la demi-galerie : deux colonnes entières, voir style_default.css), et la clé a changé :
+  // une valeur gardée sous l'ancienne clé est convertie une fois (même taille à l'écran), puis l'ancienne clé est effacée.
+  const CLE_ECHELLE_GALERIES = 'kioske_taille_galeries';
+  const ANCIENNE_CLE_ECHELLE_GALERIES = 'kioske_echelle_galeries', RAPPORT_ANCIENNE_BASE = 1.15;
   const ECHELLE_GALERIES_MIN = 90, ECHELLE_GALERIES_MAX = 130, ECHELLE_GALERIES_DEFAUT = 100;
+  const bornerEchelleGaleries = (v) => Math.min(ECHELLE_GALERIES_MAX, Math.max(ECHELLE_GALERIES_MIN, v));
+  function convertirAncienneEchelle() {
+    try {
+      const ancienne = localStorage.getItem(ANCIENNE_CLE_ECHELLE_GALERIES);
+      if (ancienne === null) return;
+      localStorage.removeItem(ANCIENNE_CLE_ECHELLE_GALERIES);
+      const v = Number(ancienne);
+      if (!Number.isFinite(v) || v <= 0 || localStorage.getItem(CLE_ECHELLE_GALERIES) !== null) return;
+      // Pas de 5 du curseur ; une taille plus petite que le nouveau minimum est ramenée à 90 %
+      localStorage.setItem(CLE_ECHELLE_GALERIES, String(bornerEchelleGaleries(Math.round(v / RAPPORT_ANCIENNE_BASE / 5) * 5)));
+    } catch (e) {}
+  }
+  convertirAncienneEchelle();
   function lireEchelleGaleries() {
     try {
       const v = Number(localStorage.getItem(CLE_ECHELLE_GALERIES));
