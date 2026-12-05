@@ -72,7 +72,12 @@ fi
 # 2. Code
 sudo install -d -m 755 "$LIB"
 installer "$SOURCE/liens_courts.py" "$LIB/liens_courts.py" 644
-installer "$SOURCE/kioske-liens-recharger" "$BIN" 755
+# Le déclencheur root reçoit le domaine (__DOMAINE__) : il n'accepte que des liens vers les favoris de ce site.
+# Copié tel quel, il refuserait toute table (garde en tête du script). Domaine déjà contrôlé plus haut (a-z, 0-9, . -).
+RECHARGEUR_REGLE="$(mktemp)"
+trap 'rm -f "$RECHARGEUR_REGLE"' EXIT
+sed "s|__DOMAINE__|$DOMAINE|g" "$SOURCE/kioske-liens-recharger" > "$RECHARGEUR_REGLE"
+installer "$RECHARGEUR_REGLE" "$BIN" 755
 info "Service et déclencheur installés"
 
 # 3. Table : créée vide si elle manque (les scripts nginx la créent aussi), jamais écrasée

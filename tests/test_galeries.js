@@ -59,6 +59,32 @@ const { attendre, charger, clic, panneauOuvert, poserHistorique, surAccueil, sui
   clic(w, d.querySelector('.groupe .titre-panneau[data-category-name]')); await attendre();
   t.verif('le bouton + du bloc ouvre toujours le panneau', !!w.history.state.panneau);
   t.verif('aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '));
+  // ---------- chargement par paquets : /galeries.json au premier geste (pas le fichier des panneaux), 24 cartes de
+  // plus, puis un paquet de plus près du bout (2026-11-30)
+  {
+    const { w, d, erreurs } = charger('site/index.html', '/site/');
+    await attendre(300);
+    const gal = d.querySelector('.galerie[data-liste="principale"]');
+    const originales = () => gal.querySelectorAll(':scope > .galerie-carte-wrapper:not(.galerie-copie)').length;
+    const depart = originales();
+    gal.dispatchEvent(new w.Event('pointerdown'));
+    await attendre(200);
+    const liste = w.galeriesData && w.galeriesData.listes.principale;
+    t.verif('premier geste : /galeries.json chargé', Array.isArray(liste) && liste.length > 0);
+    t.verif('premier geste : le fichier des panneaux n’est pas téléchargé', w.sourcesData === null);
+    t.verif('premier geste : un paquet de 24 cartes de plus', originales() === Math.min(depart + 24, liste.length), depart + ' → ' + originales());
+    gal.dispatchEvent(new w.Event('pointerdown'));
+    await attendre(100);
+    t.verif('geste suivant loin du bout : rien de plus', originales() === Math.min(depart + 24, liste.length), String(originales()));
+    // Près du bout : jsdom ne mesure rien (offsetLeft 0), une largeur suffit pour que la fin paraisse proche
+    Object.defineProperty(gal, 'clientWidth', { configurable: true, value: 1000 });
+    gal.dispatchEvent(new w.Event('scroll'));
+    t.verif('près du bout : un paquet de plus', originales() === Math.min(depart + 48, liste.length), String(originales()));
+    t.verif('aucune carte en double', new Set([...gal.querySelectorAll(':scope > .galerie-carte-wrapper:not(.galerie-copie)')].map(c => c.dataset.id)).size === originales());
+    t.verif('aucune erreur JavaScript (paquets)', erreurs.length === 0, erreurs.join(' | '));
+    w.close();
+  }
+
   // ---------- image qui ne charge pas : la carte garde le titre à la place de l'image
   {
     const { w, d } = charger('site/index.html', '/site/');
@@ -77,7 +103,8 @@ const { attendre, charger, clic, panneauOuvert, poserHistorique, surAccueil, sui
     w.close();
   }
 
-  // ---------- molette de la souris : la molette verticale fait défiler la galerie (brancherMolette, galerie.js)
+  // ---------- molette de la souris : elle ne fait plus défiler les galeries (choix de l'utilisatrice, 2026-11-30) ;
+  // au-dessus d'une galerie, elle fait défiler la page (aucun écouteur ne l'empêche)
   {
     const { w, d, erreurs } = charger('site/index.html', '/site/');
     await attendre(60);
@@ -95,15 +122,13 @@ const { attendre, charger, clic, panneauOuvert, poserHistorique, surAccueil, sui
       gal.dispatchEvent(e);
       return e.defaultPrevented;
     };
-    t.verif('molette vers le bas : la galerie la prend (la page ne défile pas)', molette({ deltaY: 100 }));
-    t.verif('geste horizontal (pavé tactile) : laissé au navigateur', !molette({ deltaX: 80, deltaY: 10 }));
-    t.verif('Ctrl + molette (zoom) : laissé au navigateur', !molette({ deltaY: 100, ctrlKey: true }));
-    t.verif('Maj + molette : laissé au navigateur', !molette({ deltaY: 100, shiftKey: true }));
-    await attendre(400);   // fin du mouvement vers la cible
-    gal.scrollLeft = 0;
-    t.verif('molette vers le haut au début : la page remonte', !molette({ deltaY: -100 }));
-    Object.defineProperty(gal, 'scrollWidth', { value: 400 });
-    t.verif('galerie sans rien à défiler : laissé au navigateur', !molette({ deltaY: 100 }));
+    const avant = gal.scrollLeft;
+    t.verif('molette vers le bas : laissée à la page (pas de preventDefault)', !molette({ deltaY: 100 }));
+    t.verif('molette vers le haut : laissée à la page', !molette({ deltaY: -100 }));
+    await attendre(100);
+    t.verif('molette : la galerie ne bouge pas', gal.scrollLeft === avant);
+    t.verif('galerie non marquée en mouvement (galerie-anime)', !gal.classList.contains('galerie-anime'));
+    t.verif('brancherMolette n’existe plus', typeof w.brancherMolette === 'undefined');
     t.verif('molette : aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '));
     w.close();
   }

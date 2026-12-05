@@ -1,0 +1,13 @@
+// Figure : ordre d'installation sur le serveur (chapitre Dépendances, 4.3)
+// Source commune avec docs/dependances.md (partie 4.4) : mettre les deux à jour ensemble.
+digraph installation {
+  graph [rankdir=LR, fontname="Inter", fontsize=11, nodesep=0.3, ranksep=0.4];
+  node [shape=box, style="rounded,filled", fillcolor="#f3f0f7", color="#5b4b73", fontname="Inter", fontsize=9.5];
+  edge [color="#7a6a92", arrowsize=0.7];
+  a [label="1. installer_serveur.sh\npython3, python3-venv, venv/,\npip install -r requirements.txt,\ntimer de veille", fillcolor="#e3eefc"];
+  c [label="2. deployer_nginx.sh\nnginx, certbot, certificats"];
+  d [label="3. deployer_liens.sh\nservice des liens courts"];
+  e [label="4. fail2ban (apt, à la main),\npuis kioske.sh fail2ban (jails)"];
+  f [label="5. deploy_bot.sh\nrobot Mastodon (apprise du venv)"];
+  a -> c; c -> d; c -> e; a -> f;
+}

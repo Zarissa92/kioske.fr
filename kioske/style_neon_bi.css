@@ -14,4 +14,6 @@
 /* Bande aux couleurs du drapeau bisexuel (rose 40 %, violet 20 %, bleu 40 %) : sous la barre du haut et au-dessus du pied de page. */
 :root { --drapeau: linear-gradient(90deg, #D60270 0 40%, #9B4F96 40% 60%, #0038A8 60% 100%); }
 .kioske-navbar { border-bottom-width: 3px; border-image: var(--drapeau) 1; }
+/* Barre d'onglets du téléphone : le même filet au drapeau, en haut */
+@media (max-width: 600px) { .kioske-navbar .navbar-controls { border-top-width: 3px; border-image: var(--drapeau) 1; } }
 .pied-page { border-top-width: 3px; border-image: var(--drapeau) 1; }

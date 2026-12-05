@@ -82,12 +82,6 @@ body { min-height: 100vh; }
 body.page-texte { display: flex; flex-direction: column; }
 body.page-texte > main.panel { flex: 1 0 auto; }
 
-/* Sous 900 px, les boutons de la barre ne servent plus de repère aux éléments positionnés (position: static) :
-   ce qui se place en absolu se place par rapport à la barre entière. Posé pour l'ancien menu ≡ déroulant (retiré),
-   gardé tant qu'on n'a pas vérifié qu'aucun élément de la barre n'en dépend encore. */
-@media (max-width: 900px) {
-  .kioske-navbar .navbar-controls { position: static; }
-}
 
 .menu-fil { font-size: 0.85rem; color: var(--color-light); opacity: 0.8; margin: 0 0 0.4rem; overflow-wrap: anywhere; }
 .menu-contenu h1 { font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1.2; margin: 0 0 0.6rem; overflow-wrap: anywhere; }
@@ -136,18 +130,19 @@ body.page-texte > main.panel { flex: 1 0 auto; }
 .galerie-bloc .galerie-carte.galerie-carte-sans-image { flex-basis: 7.5rem; height: 4.2rem; }
 .galerie-carte-texte { font-size: 0.6rem; line-height: 1.25; color: var(--color-light); text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; hyphens: auto; }
 
-/* Nom du site et drapeau de la barre, plus grands. Sélecteurs à « .kioske-navbar » : ils l'emportent sur les
+/* Nom du site et drapeau de la barre, plus grands. Sélecteurs à « .kioske-entete » (l'en-tête de la barre, qui porte
+   la marque depuis le 2026-12-01) : ils l'emportent sur les
    feuilles de thème (voir la note sur la spécificité dans CLAUDE.md), et sur les tailles de .navbar-brand de
    style_default.css. Agrandis le 2026-11-30 (choix de l'utilisatrice) : le nom était trop petit sur téléphone. */
-.kioske-navbar .navbar-brand { font-size: 1.85rem; }
-.kioske-navbar .navbar-brand .flag { font-size: 2.3rem; }
+.kioske-entete .navbar-brand { font-size: 1.85rem; }
+.kioske-entete .navbar-brand .flag { font-size: 2.3rem; }
 @media (max-width: 768px) {
-  .kioske-navbar .navbar-brand { font-size: 1.6rem; }
-  .kioske-navbar .navbar-brand .flag { font-size: 2rem; }
+  .kioske-entete .navbar-brand { font-size: 1.6rem; }
+  .kioske-entete .navbar-brand .flag { font-size: 2rem; }
 }
 @media (max-width: 480px) {
-  .kioske-navbar .navbar-brand { font-size: 1.45rem; }
-  .kioske-navbar .navbar-brand .flag { font-size: 1.75rem; }
+  .kioske-entete .navbar-brand { font-size: 1.45rem; }
+  .kioske-entete .navbar-brand .flag { font-size: 1.75rem; }
 }
 
 /* Texte des documents du Menu : espaces et retraits tels qu'écrits (un saut de ligne = un <br>, voir _html_du_markdown) */

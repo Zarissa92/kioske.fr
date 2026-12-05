@@ -1,6 +1,9 @@
 // Branche les flèches d'une galerie : défilement continu au survol, saut de 250 px au clic.
 // Sert à toutes les galeries : accueil, catégories de l'accueil, panneaux.
-// Le premier geste sur une galerie (flèche, doigt, molette, clavier) charge le reste de ses cartes (completerGalerie).
+// Le premier geste sur une galerie (flèche, doigt, pavé tactile, clavier) prépare la suite de ses cartes et en ajoute un
+// paquet (completerGalerie) ; les paquets suivants arrivent quand on approche du bout (ajouterSuiteSiBesoin).
+// La molette verticale de la souris ne fait pas défiler les galeries (choix de l'utilisatrice, 2026-11-30) : elle fait
+// défiler la page, même au-dessus d'une galerie. Ne pas remettre d'écouteur « wheel » qui la détourne (preventDefault).
 function brancherGalerie(slider) {
         const galerie = slider.querySelector(".galerie");
         const gauche = slider.querySelector(".galerie-arrow-left");
@@ -11,7 +14,8 @@ function brancherGalerie(slider) {
         const completer = () => completerGalerie(galerie);
         ["wheel", "touchstart", "pointerdown", "keydown", "focusin"].forEach(evenement =>
             galerie.addEventListener(evenement, completer, { passive: true }));
-        brancherMolette(galerie);
+        // Doigt, pavé tactile, barre de défilement : le paquet suivant arrive avant le bout des cartes
+        galerie.addEventListener("scroll", () => ajouterSuiteSiBesoin(galerie), { passive: true });
 
         if (!gauche || !droite) return;
 
@@ -88,66 +92,6 @@ function brancherGalerie(slider) {
         });
 
         window.addEventListener("blur", arreter);
-}
-
-// ----- Molette de la souris -----
-// Une galerie défile de côté ; la molette verticale d'une souris d'ordinateur la fait donc défiler, comme Maj +
-// molette. Restent au navigateur : un geste déjà horizontal (pavé tactile, Maj), le zoom (Ctrl), une galerie qui
-// n'a rien à défiler, et la molette vers le haut au début de la galerie (la page remonte).
-// Chaque cran pousse une cible ; la galerie la rejoint en quelques images (déplacements instantanés : pas de
-// « smooth » relancé à chaque cran). Pendant ce temps, la classe galerie-anime coupe l'aimantage (téléphone, fenêtre
-// étroite), qui ramènerait les petits pas sur la colonne d'avant. « Réduire les animations » : saut direct.
-const PIXELS_PAR_LIGNE = 40;
-// Début de la galerie : position où la première carte est au bord (sa colonne d'aimantage). La marge intérieure
-// reste avant elle : avec l'aimantage, la galerie revient toujours là, et non à 0.
-function debutGalerie(galerie) {
-    const premiere = [...galerie.querySelectorAll(ORIGINALES)].find(visible);
-    if (!premiere) return 0;
-    const bord = galerie.getBoundingClientRect().left + galerie.clientLeft;
-    return Math.max(0, premiere.getBoundingClientRect().left - bord + galerie.scrollLeft);
-}
-function brancherMolette(galerie) {
-    let cible = null;
-    let image = null;
-
-    function avancer() {
-        const reste = cible - galerie.scrollLeft;
-        if (Math.abs(reste) < 1) {
-            galerie.scrollTo({ left: cible, behavior: "instant" });
-            cible = null;
-            image = null;
-            galerie.classList.remove("galerie-anime");
-            return;
-        }
-        const avant = galerie.scrollLeft;
-        // Au moins un pixel par image : scrollLeft peut être arrondi, une fraction ne ferait jamais avancer
-        galerie.scrollTo({ left: avant + Math.sign(reste) * Math.max(1, Math.abs(reste) * 0.3), behavior: "instant" });
-        if (galerie.scrollLeft === avant) { cible = galerie.scrollLeft; }   // bloquée (bord) : on s'arrête là
-        image = requestAnimationFrame(avancer);
-    }
-
-    galerie.addEventListener("wheel", (e) => {
-        if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-        if (galerie.scrollWidth <= galerie.clientWidth) return;
-        const debut = debutGalerie(galerie);
-        if (e.deltaY < 0 && (cible ?? galerie.scrollLeft) <= debut + 1) return;
-        e.preventDefault();
-        const unite = e.deltaMode === 1 ? PIXELS_PAR_LIGNE : e.deltaMode === 2 ? galerie.clientWidth : 1;
-        const ecart = e.deltaY * unite;
-        const avant = galerie.scrollLeft;
-        boucler(galerie, (cible ?? avant) - avant + ecart);   // saut d'un tour avant d'aller trop loin
-        const saut = galerie.scrollLeft - avant;
-        const max = galerie.scrollWidth - galerie.clientWidth;
-        cible = Math.min(max, Math.max(debut, (cible ?? avant) + saut + ecart));
-        galerie.classList.add("galerie-anime");
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            galerie.scrollTo({ left: cible, behavior: "instant" });
-            cible = null;
-            galerie.classList.remove("galerie-anime");
-        } else if (image === null) {
-            image = requestAnimationFrame(avancer);
-        }
-    }, { passive: false });
 }
 
 // ----- Défilement infini vers la droite (toutes les galeries) -----
@@ -261,6 +205,7 @@ function decaler(galerie, ecart) {
 // on saute d'un tour d'abord. Le saut ne tombe ainsi jamais au milieu d'une animation (Firefox la laissait finir).
 // Vers la gauche, rien à faire : la galerie s'arrête au début.
 function boucler(galerie, ecart) {
+    ajouterSuiteSiBesoin(galerie);   // des cartes restent à afficher : elles passent avant le saut d'un tour
     const m = mesures(galerie);
     if (!m) return;
     if (galerie.scrollLeft + ecart >= m.debut + m.tour) decaler(galerie, -m.tour);
@@ -273,7 +218,7 @@ function brancherBoucle(galerie) {
     if (typeof ResizeObserver === "function") {
         new ResizeObserver(() => { if (galerie.dataset.centree !== "1") construireBoucle(galerie); }).observe(galerie);
     }
-    // Filet de sécurité pour le doigt et la molette : saut d'un tour dès qu'on sort des cartes d'origine vers la
+    // Filet de sécurité pour le doigt et le pavé tactile : saut d'un tour dès qu'on sort des cartes d'origine vers la
     // droite (le doigt ne doit jamais atteindre le bout des copies, où il n'y a plus rien à défiler).
     galerie.addEventListener("scroll", () => {
         const m = mesures(galerie);
@@ -294,13 +239,17 @@ function remettreGaleriesAuDebut() {
     });
 }
 
-// ----- Chargement au défilement -----
+// ----- Chargement au défilement, par paquets -----
 // Les galeries de l'accueil n'ont dans la page que leurs premières cartes (rendu.py, CARTES_DANS_LA_PAGE) ; leur
-// liste complète (la semaine) est dans /donnees-accueil.json, clé « galeries » (chargerDonneesAccueil,
-// donnees_accueil.js). Une galerie de panneau a déjà ses articles : ceux qui restent sont dans
-// galerie.resteACharger, avec galerie.creerCarte pour les afficher (accueil_panneaux.js).
+// liste complète (la semaine) est dans /galeries.json (chargerDonneesGaleries, donnees_accueil.js). Une galerie de
+// panneau ou « Depuis ta visite » a déjà ses articles. Dans tous les cas, ceux qui restent vont dans
+// galerie.resteACharger, avec galerie.creerCarte pour les afficher (accueil_panneaux.js, nouveautes.js).
+// Ils sont affichés par paquets, quand on approche du bout : ajouter d'un coup les ~1000 cartes de la semaine de
+// « Les derniers articles » (et refaire toutes les boucles de l'accueil) bloquait la page au premier clic (2026-11-30).
 const PREMIERES_CARTES = 12;   // même nombre que CARTES_DANS_LA_PAGE (rendu.py)
 const JOURS_GALERIES = 7;      // même durée que JOURS_GALERIES (rendu.py)
+const PAQUET_CARTES = 24;      // cartes visibles ajoutées à la fois (nombre pair : deux rangées sur téléphone)
+const AVANCE_SUITE = 2;        // le paquet suivant arrive quand il reste moins de 2 largeurs de galerie à voir
 
 // Carte d'une galerie de l'accueil, comme le HTML de rendu.py : [identifiant, titre, image, adresse, source]
 function creerCarteGalerie(galerie, [id, titre, image, adresse, source]) {
@@ -352,42 +301,79 @@ function dansLaSemaine(date) {
     return jour >= limite;
 }
 
-async function completerGalerie(galerie) {
-    if (galerie.dataset.complete) return;   // « en-cours » ou « 1 »
-    galerie.dataset.complete = "en-cours";
-    let nouvelles = [];
-    if (Array.isArray(galerie.resteACharger)) {
-        nouvelles = galerie.resteACharger.map(article => galerie.creerCarte(article));
+// Prépare la suite d'une galerie de l'accueil (data-liste) : télécharge /galeries.json si besoin, puis met dans
+// galerie.resteACharger les articles de sa liste qui ne sont pas déjà affichés. false si le réseau a échoué.
+async function preparerSuite(galerie) {
+    if (Array.isArray(galerie.resteACharger)) return true;   // panneau, « Depuis ta visite » : déjà prête
+    if (!galerie.dataset.liste || typeof chargerDonneesGaleries !== "function") {
         galerie.resteACharger = [];
-    } else if (galerie.dataset.liste && typeof chargerDonneesAccueil === "function") {
-        try {
-            await chargerDonneesAccueil();
-        } catch (erreur) {
-            delete galerie.dataset.complete;   // réseau : on réessaiera au prochain geste
-            return;
-        }
-        const donnees = window.galeriesData;
-        if (donnees && donnees.listes && donnees.cartes) {
-            const deja = new Set([...galerie.querySelectorAll(ORIGINALES)].map(c => c.dataset.id));
-            nouvelles = (donnees.listes[galerie.dataset.liste] || [])
-                .filter(id => !deja.has(id) && donnees.cartes[id])
-                .map(id => creerCarteGalerie(galerie, [id, ...donnees.cartes[id]]));
-        }
+        return true;
+    }
+    try {
+        await chargerDonneesGaleries();
+    } catch (erreur) {
+        return false;
+    }
+    const donnees = window.galeriesData || {};
+    const cartes = donnees.cartes || {};
+    const deja = new Set([...galerie.querySelectorAll(ORIGINALES)].map(c => c.dataset.id));
+    // deja grandit au fil du tri : un identifiant présent deux fois dans la liste (ancien fichier) n'entre qu'une fois
+    galerie.resteACharger = ((donnees.listes || {})[galerie.dataset.liste] || [])
+        .filter(id => cartes[id] && !deja.has(id) && deja.add(id));
+    galerie.creerCarte = (id) => creerCarteGalerie(galerie, [id, ...cartes[id]]);
+    return true;
+}
+
+// Premier geste sur une galerie : sa suite est préparée (une fois), et un premier paquet ajouté. Les gestes suivants
+// n'ajoutent un paquet que près du bout (ajouterSuiteSiBesoin).
+async function completerGalerie(galerie) {
+    if (galerie.dataset.complete === "1") { ajouterSuiteSiBesoin(galerie); return; }
+    if (galerie.dataset.complete === "en-cours") return;
+    galerie.dataset.complete = "en-cours";
+    if (!(await preparerSuite(galerie))) {
+        delete galerie.dataset.complete;   // réseau : on réessaiera au prochain geste
+        return;
     }
     galerie.dataset.complete = "1";
-    if (!nouvelles.length) return;
-    // Les nouvelles cartes viennent après les cartes d'origine : copies retirées, position gardée
-    if (galerie.dataset.boucle === "1") galerie.positionAGarder = positionRelative(galerie);
-    retirerCopies(galerie);
-    const fragment = document.createDocumentFragment();
-    nouvelles.forEach(carte => fragment.appendChild(carte));
-    galerie.appendChild(fragment);
-    if (typeof galerie.apresChargement === "function") galerie.apresChargement();
+    ajouterPaquet(galerie);
+}
+
+// Près du bout des cartes déjà affichées (moins de AVANCE_SUITE largeurs de galerie à voir), le paquet suivant.
+// Appelée à chaque défilement : sans rien à ajouter, elle s'arrête tout de suite. Le bout est le début des copies
+// du défilement infini quand la galerie boucle, sinon la largeur totale.
+function ajouterSuiteSiBesoin(galerie) {
+    if (galerie.dataset.complete !== "1" || !galerie.resteACharger || !galerie.resteACharger.length) return;
+    if (!galerie.clientWidth) return;   // galerie cachée : rien à mesurer
+    const apres = galerie.querySelector(":scope > .galerie-copie-apres");
+    const origine = galerie.firstElementChild;
+    const bout = apres && origine ? apres.offsetLeft - origine.offsetLeft : galerie.scrollWidth;
+    if (galerie.scrollLeft + galerie.clientWidth * (1 + AVANCE_SUITE) >= bout) ajouterPaquet(galerie);
+}
+
+// Ajoute au moins PAQUET_CARTES cartes visibles après les cartes d'origine (avant les copies), à la même position
+// à l'écran. Avec un filtre (sources cochées, catégories masquées), une partie des cartes ajoutées est cachée : on
+// recommence, avec des paquets deux fois plus grands à chaque tour, jusqu'à en avoir assez ou au bout de la liste.
+function ajouterPaquet(galerie) {
+    let visibles = 0;
+    let taille = PAQUET_CARTES;
+    while (galerie.resteACharger.length && visibles < PAQUET_CARTES) {
+        const nouvelles = galerie.resteACharger.splice(0, taille).map(element => galerie.creerCarte(element));
+        // Position dans les cartes d'origine (galerie en boucle) ou défilement brut : construireBoucle la remet
+        galerie.positionAGarder = positionRelative(galerie) ?? galerie.scrollLeft;
+        retirerCopies(galerie);
+        const fragment = document.createDocumentFragment();
+        nouvelles.forEach(carte => fragment.appendChild(carte));
+        galerie.appendChild(fragment);
+        if (typeof galerie.apresChargement === "function") galerie.apresChargement();
+        // Accueil : sources cochées et catégories masquées s'appliquent aussi aux nouvelles cartes (les boucles sont
+        // refaites par appliquerMasquesAccueil) ; ailleurs, seulement la boucle de cette galerie.
+        if (galerie.dataset.liste && typeof appliquerFiltreAccueil === "function") appliquerFiltreAccueil();
+        else if (galerie.dataset.boucle === "1") construireBoucle(galerie);
+        else delete galerie.positionAGarder;
+        visibles += nouvelles.filter(visible).length;
+        taille *= 2;
+    }
     if (typeof updateCartesFavorites === "function") updateCartesFavorites();
-    // Accueil : sources cochées et catégories masquées s'appliquent aussi aux nouvelles cartes (les boucles sont
-    // refaites par appliquerMasquesAccueil) ; ailleurs, seulement la boucle de cette galerie.
-    if (galerie.dataset.liste && typeof appliquerFiltreAccueil === "function") appliquerFiltreAccueil();
-    else if (galerie.dataset.boucle === "1") construireBoucle(galerie);
 }
 
 document.addEventListener("DOMContentLoaded", () => {

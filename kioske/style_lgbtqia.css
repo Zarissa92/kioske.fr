@@ -14,4 +14,6 @@
 /* Bande aux couleurs du drapeau progressiste (chevron, puis l'arc-en-ciel) : sous la barre du haut et au-dessus du pied de page. */
 :root { --drapeau: linear-gradient(90deg, #000000 0 5%, #613915 5% 10%, #5BCEFA 10% 15%, #F5A9B8 15% 20%, #FFFFFF 20% 25%, #E40303 25% 37.5%, #FF8C00 37.5% 50%, #FFED00 50% 62.5%, #008026 62.5% 75%, #24408E 75% 87.5%, #732982 87.5% 100%); }
 .kioske-navbar { border-bottom-width: 3px; border-image: var(--drapeau) 1; }
+/* Barre d'onglets du téléphone : le même filet au drapeau, en haut */
+@media (max-width: 600px) { .kioske-navbar .navbar-controls { border-top-width: 3px; border-image: var(--drapeau) 1; } }
 .pied-page { border-top-width: 3px; border-image: var(--drapeau) 1; }

@@ -11,13 +11,29 @@
 // (les variables plus bas), puis afficherFavoris() refait la barre des étiquettes, le bandeau et la grille. Plus
 // simple à suivre qu'une mise à jour au cas par cas, et assez rapide : au plus 100 cartes par page.
 
+// Chemin du site (« /… ») venu d'une source peu sûre (paramètre d'adresse, fichier importé), ou null s'il sortirait
+// du site. On compare l'origine de l'adresse résolue par le navigateur, pas les premiers caractères : le navigateur
+// retire tabulations et retours à la ligne, si bien que « /<tab>/exemple.org » devient « //exemple.org », une adresse
+// d'un autre site, alors qu'un test sur le deuxième caractère la laissait passer (audit du 2026-12-04). « /\exemple.org »
+// est refusé de même (la barre inversée vaut « / » pour le navigateur). Rend le chemin nettoyé, chemin + requête + #.
+function cheminInterne(adresse) {
+  const texte = String(adresse || '');
+  if (!texte.startsWith('/')) return null;
+  try {
+    const url = new URL(texte, location.origin);
+    return url.origin === location.origin ? url.pathname + url.search + url.hash : null;
+  } catch (e) {
+    return null;   // adresse que le navigateur ne sait pas lire
+  }
+}
+
 // Adresse venue des favoris enregistrés ou d'un fichier importé : gardée seulement si c'est un chemin
-// du site ou une adresse http(s), pour qu'un fichier trafiqué ne puisse pas glisser « javascript: ».
+// du site (cheminInterne) ou une adresse http(s), pour qu'un fichier trafiqué ne puisse pas glisser « javascript: ».
 // « //exemple.org » (adresse sans protocole, qui sortirait du site) est refusé, comme « /\exemple.org ».
 function adresseSure(adresse, defaut = '#') {
   const texte = String(adresse || '');
-  if (/^\/(?![\/\\])/.test(texte) || /^https?:\/\//i.test(texte)) return texte;
-  return defaut;
+  if (/^https?:\/\//i.test(texte)) return texte;
+  return cheminInterne(texte) ?? defaut;
 }
 
 // « Mes favoris » est une page : /menu/favoris/ (écrite par render_page_favoris, kioske/rendu.py ; hors du Menu,
@@ -171,16 +187,19 @@ function nomMedia(data) {
 // Recherche : majuscules et accents ne comptent pas (« ecologie » trouve « Écologie »). normalize('NFD') sépare
 // chaque lettre de son accent, puis les accents (plage Unicode U+0300 à U+036F) sont retirés.
 const normaliserTexte = (texte) => String(texte || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-// title ou titre : les deux noms existent selon l'âge du favori
-const correspondRecherche = (data, aiguille) =>
-  [data.title, data.titre, data.summary, data.source, data.host].some(texte => normaliserTexte(texte).includes(aiguille));
+// title ou titre : les deux noms existent selon l'âge du favori. note : la note de l'article (notes.js), lue sans ses
+// signes de Markdown (chercher « important » trouve « **important** »).
+const correspondRecherche = (data, aiguille, note = null) =>
+  [data.title, data.titre, data.summary, data.source, data.host, note && texteBrutNote(note.texte)]
+    .some(texte => normaliserTexte(texte).includes(aiguille));
 
 // ----- État de la page ---------------------------------------------------------------------------------------
 // Filtres de la grille. Ils s'additionnent : étiquettes, média et recherche à la fois.
 let etiquettesChoisies = [];          // filtre de la grille ([] : tous les favoris)
 let sansEtiquette = false;            // filtre : seulement les favoris sans aucune étiquette
 let mediaChoisi = '';                 // filtre « Média » ('' : tous les médias)
-let texteRecherche = '';              // recherche dans mes favoris (titre, résumé, média) : '' : pas de filtre
+let texteRecherche = '';              // recherche dans mes favoris (titre, résumé, média, note) : '' : pas de filtre
+let filtreNotes = '';                 // filtre « Notes » : '' (tous), 'avec' (avec une note), 'sans' (sans note)
 // Pages
 let numeroPageFavoris = 0;            // page affichée (0 : la première)
 let filtresPage = '';                 // tri, filtres, recherche et nombre par page de la page affichée : s'ils changent, page 1
@@ -206,7 +225,7 @@ function champRecherche() {
   champ.dataset.role = 'recherche';
   champ.value = texteRecherche;
   champ.placeholder = 'Rechercher dans mes favoris';
-  champ.setAttribute('aria-label', 'Rechercher dans mes favoris (titre, résumé, média)');
+  champ.setAttribute('aria-label', 'Rechercher dans mes favoris (titre, résumé, média, note)');
   champ.autocomplete = 'off';
   champ.maxLength = 200;
   return champ;
@@ -221,7 +240,8 @@ function champRecherche() {
 //   data      : données enregistrées (donneesArticle, favoris.js), peut-être incomplètes (anciens favoris, fichier importé)
 //   meta      : ligne au-dessus du titre (défaut : date de l'article · site)
 //   favori    : allure de favori (défaut : oui) ; mythiques : identifiants récupérés (getMythiques, lu une fois par liste)
-function boiteCarte(cle, data, { meta, favori = true, mythiques = getMythiques() } = {}) {
+//   notes     : notes de l'article (lireNotes, notes.js), lues une fois par liste : bouton « Note » et aperçu
+function boiteCarte(cle, data, { meta, favori = true, mythiques = getMythiques(), notes = lireNotes() } = {}) {
   const boite = document.createElement('div');
   boite.className = 'carte-fav';
   boite.dataset.cle = cle;
@@ -235,6 +255,9 @@ function boiteCarte(cle, data, { meta, favori = true, mythiques = getMythiques()
     favori,
     doree: mythiques.includes(idArticleDuLien(data.url))   // article du top du jour récupéré (mythiques.js)
   }));
+  // Note : seules les cartes de cette fabrique en ont une (data-notes) ; la liste partagée reçue, non (notes.js)
+  boite.dataset.notes = '';
+  poserNote(boite, notes);
   return boite;
 }
 
@@ -285,13 +308,16 @@ function trierFavoris(entrees, tri, { rang, mediaDe, mythiques }) {
   }
 }
 
-// Les entrées qui passent tous les filtres de la page (étiquettes, « sans étiquette », média, recherche)
-function filtrerFavoris(entrees, mediaDe, aiguille) {
-  return entrees.filter(([, data, etiquettes]) => {
+// Les entrées qui passent tous les filtres de la page (étiquettes, « sans étiquette », média, notes, recherche).
+// notes : lireNotes() (notes.js), lu une fois par affichage.
+function filtrerFavoris(entrees, mediaDe, aiguille, notes) {
+  return entrees.filter(([cle, data, etiquettes]) => {
     if (sansEtiquette && etiquettes.length) return false;
     if (!etiquettesChoisies.every(nom => etiquettes.includes(nom))) return false;
     if (mediaChoisi && mediaDe.get(data) !== mediaChoisi) return false;
-    return !aiguille || correspondRecherche(data, aiguille);
+    const note = noteDe(cle, notes);
+    if ((filtreNotes === 'avec' && !note) || (filtreNotes === 'sans' && note)) return false;
+    return !aiguille || correspondRecherche(data, aiguille, note);
   });
 }
 
@@ -330,12 +356,13 @@ function afficherFavoris(favorites) {
   const tri = lireTriFavoris();
   trierFavoris(entrees, tri, { rang, mediaDe, mythiques });
   const aiguille = normaliserTexte(texteRecherche);
-  const retenues = filtrerFavoris(entrees, mediaDe, aiguille);
+  const notes = lireNotes();
+  const retenues = filtrerFavoris(entrees, mediaDe, aiguille, notes);
 
   // Pages : seulement les cartes de la page affichée. Un autre tri, filtre, recherche ou nombre par page ramène à la
   // première ; un favori retiré garde la page (ou la dernière qui existe encore).
   const parPage = lireParPage();
-  const filtres = JSON.stringify([tri, mediaChoisi, etiquettesChoisies, sansEtiquette, aiguille, parPage]);
+  const filtres = JSON.stringify([tri, mediaChoisi, etiquettesChoisies, sansEtiquette, filtreNotes, aiguille, parPage]);
   if (filtres !== filtresPage) { numeroPageFavoris = 0; filtresPage = filtres; }
   const nbPages = Math.max(1, Math.ceil(retenues.length / parPage));
   numeroPageFavoris = Math.min(Math.max(0, numeroPageFavoris), nbPages - 1);
@@ -345,13 +372,15 @@ function afficherFavoris(favorites) {
     // La carte est un lien : les étiquettes (des boutons) ne peuvent pas être dedans (un bouton dans un lien
     // n'est pas du HTML valide, et le clic ouvrirait l'article). Elles sont posées à côté, dans la même boîte,
     // dans le coin en haut à droite de la carte, une par ligne (style_favoris.css).
-    const boite = boiteCarte(cle, data, { mythiques });
+    const boite = boiteCarte(cle, data, { mythiques, notes });
     if (cartesChoisies.includes(cle)) boite.classList.add('choisie');
     boite.append(zoneEtiquettes(etiquettes));
-    // « + » : en bas au centre de la carte, hors de la colonne des étiquettes ; absent quand le maximum est atteint
-    if (etiquettes.length < ETIQUETTES_PAR_FAVORI) {
-      boite.appendChild(boutonEtiquette('etiquette-ajout', '+', 'Ajouter une étiquette à ce favori', 'saisir'));
-    }
+    // « + » : en bas au centre de la carte, hors de la colonne des étiquettes. Il ouvre le sélecteur d'étiquettes
+    // (etiquettes.js) ; il reste à 12 étiquettes : le sélecteur sert aussi à en retirer et dit la limite.
+    const ajout = boutonEtiquette('etiquette-ajout', '+', 'Étiquettes de ce favori', 'saisir');
+    ajout.setAttribute('aria-haspopup', 'dialog');
+    ajout.setAttribute('aria-expanded', String(selecteurOuvertPour(cle, document.getElementById('favoris'))));
+    boite.appendChild(ajout);
     favGrille.appendChild(boite);
   });
   if (!favGrille.children.length) {
@@ -570,7 +599,7 @@ function outilsBandeauFavoris(liste, comptes, medias) {
   selectionner.disabled = ranger.disabled = modifier.disabled = liste.length === 0;
   const choix = document.createElement('span');
   choix.className = 'bandeau-choix';
-  choix.append(choixTri(), choixMedia(medias), choixEtiquette(liste, comptes), choixParPage(), curseurTaille());
+  choix.append(choixTri(), choixMedia(medias), choixEtiquette(liste, comptes), choixNotes(), choixParPage(), curseurTaille());
   // Sauvegarde : dans le bandeau aussi (même quand il n'y a encore aucune étiquette, pour pouvoir charger)
   const fichiers = document.createElement('span');
   fichiers.className = 'bandeau-fichiers';
@@ -665,6 +694,17 @@ function choixMedia(medias) {
   return menu;
 }
 
+// Menu Notes : tous les favoris, ceux qui ont une note (notes.js), ceux qui n'en ont pas. Désactivé tant qu'aucun
+// favori n'a de note (sauf si un filtre est déjà choisi : on doit pouvoir revenir à « Tous »).
+function choixNotes() {
+  const favorites = getFavorites(), notes = lireNotes();
+  const avecNote = Object.keys(favorites).filter(cle => noteDe(cle, notes)).length;
+  const menu = menuBandeau('fav-notes', 'Notes', [['', 'Tous'], ['avec', `Avec une note (${avecNote})`], ['sans', 'Sans note']],
+    filtreNotes, (valeur) => { filtreNotes = valeur; }, rafraichirFavorisMenu);
+  menu.querySelector('select').disabled = avecNote === 0 && !filtreNotes;
+  return menu;
+}
+
 // Menu Étiquette. Valeurs : '' (toutes), 'sans' (sans étiquette), un nom, ou '*' quand plusieurs étiquettes sont
 // choisies à la fois (le filtre le permet) : cette option, désactivée, l'indique ; en choisir une remplace le tout.
 function choixEtiquette(liste, comptes) {
@@ -746,8 +786,15 @@ function etiquettesDesChoisis(action, texte) {
 
 // Favoris modifiés ailleurs pendant que la page est affichée (carte d'article ouverte par-dessus : 🏷, ♡) :
 // la page se met à jour tout de suite. saveFavorites (favoris.js) envoie l'évènement à chaque écriture.
-// Pas pendant une saisie d'étiquette dans la page : elle serait effacée.
+// Pas pendant une saisie d'étiquette dans le bandeau : elle serait effacée. Le sélecteur d'étiquettes d'une
+// carte, lui, est hors de la grille : la grille suit chacun de ses changements.
 document.addEventListener('kioske-favoris', () => {
+  if (!favorisVisibles() || document.querySelector('#favoris .etiquette-saisie')) return;
+  afficherFavoris(getFavorites());
+});
+// Note ajoutée, modifiée ou supprimée (notes.js) : le menu « Notes » (son compte), son filtre et la recherche suivent.
+// La fenêtre de la note est hors de la grille (dans <body>) : elle reste ouverte et retrouve le bouton de sa carte.
+document.addEventListener('kioske-notes', () => {
   if (!favorisVisibles() || document.querySelector('#favoris .etiquette-saisie')) return;
   afficherFavoris(getFavorites());
 });
@@ -882,15 +929,22 @@ document.getElementById('favoris')?.addEventListener('click', e => {
       retirerEtiquette(cle, nom);
       rafraichirFavoris({ action: 'saisir', cle });
       break;
-    case 'saisir':
-      saisirEtiquette(bouton, {
-        libelle: 'Nouvelle étiquette pour ce favori',
-        ancre: bouton.closest('.carte-fav'),
-        exclure: etiquettesDe(getFavorites()[cle]),
-        valider: (texte) => { ajouterEtiquettes(cle, texte); rafraichirFavoris({ action: 'saisir', cle }); },
-        annuler: () => rafraichirFavoris({ action: 'saisir', cle }),
+    case 'saisir': {
+      // Sélecteur d'étiquettes (etiquettes.js), posé dans #favoris et non dans la carte : la grille est refaite à
+      // chaque changement (la carte avec elle), le sélecteur doit rester ouvert. Second clic sur « + » : il se ferme.
+      const hote = document.getElementById('favoris');
+      if (selecteurOuvertPour(cle, hote)) { fermerSelecteurEtiquettes(true); break; }
+      const plusDeLaCarte = () => [...document.querySelectorAll('#fav-grille .carte-fav')]
+        .find(carte => carte.dataset.cle === cle)?.querySelector(':scope > .etiquette-ajout') || null;
+      ouvrirSelecteurEtiquettes(cle, {
+        hote,
+        ancre: plusDeLaCarte,
+        titre: 'Étiquettes du favori',
+        apresFermeture: (rendreFocus) => rafraichirFavoris(rendreFocus ? { action: 'saisir', cle } : null),
       });
+      rafraichirFavoris(null);   // aria-expanded du « + »
       break;
+    }
 
     // --- Fichiers
     case 'exporter':
@@ -1043,11 +1097,13 @@ function exportFavorites() {
   const etiquettes = etiquettesRangees(favorites).liste;
   const mythiques = getMythiques();   // articles du top du jour récupérés (mythiques.js)
   const historique = lireHistorique();   // articles lus à la source (historique.js)
-  if (Object.keys(favorites).length === 0 && etiquettes.length === 0 && mythiques.length === 0 && historique.length === 0) {
+  const notes = lireNotes();   // notes des articles (notes.js)
+  if (Object.keys(favorites).length === 0 && etiquettes.length === 0 && mythiques.length === 0 && historique.length === 0
+      && Object.keys(notes).length === 0) {
     alert('Aucun favori à exporter');
     return;
   }
-  const sauvegarde = { kioske: 'favoris', version: VERSION_SAUVEGARDE, favoris: favorites, etiquettes, couleurs: lireCouleurs(), mythiques, historique };
+  const sauvegarde = { kioske: 'favoris', version: VERSION_SAUVEGARDE, favoris: favorites, etiquettes, couleurs: lireCouleurs(), mythiques, historique, notes };
   // Téléchargement sans serveur : le fichier est fabriqué dans le navigateur (Blob), puis un lien temporaire avec
   // l'attribut download le fait enregistrer. L'adresse temporaire est libérée aussitôt après.
   const blob = new Blob([JSON.stringify(sauvegarde, null, 2)], {type: 'application/json'});
@@ -1061,7 +1117,7 @@ function exportFavorites() {
   URL.revokeObjectURL(adresse);
 }
 
-// Contenu d'un fichier de sauvegarde, quel que soit son format : { favoris, etiquettes, couleurs, mythiques, historique }.
+// Contenu d'un fichier de sauvegarde, quel que soit son format : { favoris, etiquettes, couleurs, mythiques, historique, notes }.
 // Chaque champ absent ou mal formé est remplacé par une valeur vide : un fichier d'une ancienne version, ou
 // retouché à la main, se charge quand même. Seul un fichier qui n'est pas un objet est refusé (Error).
 function lireSauvegarde(data) {
@@ -1070,17 +1126,20 @@ function lireSauvegarde(data) {
     const couleurs = data.couleurs && typeof data.couleurs === 'object' && !Array.isArray(data.couleurs) ? data.couleurs : {};
     return { favoris: data.favoris, etiquettes: Array.isArray(data.etiquettes) ? data.etiquettes : [], couleurs,
       mythiques: idsMythiques(data.mythiques !== undefined ? data.mythiques : data.dorees),   // absent dans les fichiers d'avant (optionnel) ; « dorees » : ancien nom de la clé
-      historique: nettoyerHistorique(data.historique) };   // historique des lectures : absent des fichiers d'avant le 2026-11-28
+      historique: nettoyerHistorique(data.historique),   // historique des lectures : absent des fichiers d'avant le 2026-11-28
+      notes: nettoyerNotes(data.notes) };   // notes des articles (notes.js) : absentes des fichiers d'avant le 2026-12-04
   }
-  return { favoris: data, etiquettes: [], couleurs: {}, mythiques: [], historique: [] };   // ancien format : les favoris seuls
+  return { favoris: data, etiquettes: [], couleurs: {}, mythiques: [], historique: [], notes: {} };   // ancien format : les favoris seuls
 }
 
 // Charge les favoris d'un fichier sans rien perdre : un favori déjà présent garde ses étiquettes, réunies
 // avec celles du fichier ; les étiquettes du fichier qui manquent sont ajoutées à la fin de la liste, dans
 // l'ordre du fichier (l'ordre déjà choisi ici reste).
 function chargerSauvegarde(data) {
-  const { favoris, etiquettes, couleurs, mythiques, historique } = lireSauvegarde(data);
+  const { favoris, etiquettes, couleurs, mythiques, historique, notes } = lireSauvegarde(data);
   const favorites = getFavorites();
+  // Notes : réunies avec celles d'ici ; un article noté des deux côtés garde la note la plus récemment modifiée
+  if (Object.keys(notes).length && ecrireNotes(fusionnerNotes(lireNotes(), notes))) document.dispatchEvent(new Event('kioske-notes'));
   // Historique des lectures : réuni avec celui d'ici ; un article des deux garde sa lecture la plus récente
   if (historique.length) ecrireHistorique([...lireHistorique(), ...historique]);
   saveMythiques([...getMythiques(), ...mythiques]);   // récupérés : réunis avec ceux d'ici, jamais retirés
@@ -1193,7 +1252,7 @@ function importFavorites() {
 
 // « Effacer tous les favoris » : les favoris, l'ordre des étiquettes et leurs couleurs.
 // À noter : passe par confirm() et retire la clé directement, sans saveFavorites (donc sans l'évènement
-// « kioske-favoris ») ; mythiques et historique des lectures restent.
+// « kioske-favoris ») ; mythiques, historique des lectures et notes restent.
 function clearFavorites() {
   if (confirm('Êtes-vous sûr de vouloir effacer tous vos favoris ?')) {
     try {

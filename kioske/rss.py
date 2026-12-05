@@ -6,6 +6,7 @@ from email.utils import format_datetime
 from zoneinfo import ZoneInfo
 
 from .config import DOMAINE, RSS_MAX, URL_SITE
+from .droits import texte_publiable
 from .texte import esc
 
 FUSEAU_PARIS = ZoneInfo("Europe/Paris")
@@ -48,7 +49,8 @@ def render_rss(items: list[dict], titre: str = DOMAINE, adresse_flux: str = f"{U
         if it["date"]:
             lignes.append(f"<pubDate>{date_rss(it['date'])}</pubDate>")
         lignes.append(f"<category>{esc(it['source'])}</category>")
-        content = it.get("content") or it.get("summary", "")
+        # Même règle que la page d'article : texte complet seulement pour une source autorisée (kioske/droits.py)
+        content = texte_publiable(it)
         if content:
             lignes.append(f"<description>{esc(content)}</description>")
         lignes.append("</item>")

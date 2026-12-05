@@ -61,8 +61,10 @@ map "$request_method $uri" $kioske_methode_ok {
     "~^(GET|HEAD) " 1;
     "POST /api/lien" 1;
 }
-# Créations de liens courts : 6 par minute et par adresse IP (le service en garde aussi une limite globale)
-limit_req_zone $binary_remote_addr zone=kioske_liens:10m rate=6r/m;
+# Créations de liens courts : 2 par minute et par adresse IP, rafale de 3 (le service garde aussi une limite
+# globale de 120 par heure). À 6 par minute, une seule adresse épuisait le quota global en une vingtaine de
+# minutes et bloquait la création pour tout le monde (audit du 2026-12-04). 2 par minute suffit à un vrai usage.
+limit_req_zone $binary_remote_addr zone=kioske_liens:10m rate=2r/m;
 
 # Durée de cache selon le fichier demandé. Une seule variable, lue par un seul add_header au niveau
 # « server » : dans nginx, un add_header placé dans un bloc « location » annule tous ceux du niveau
@@ -72,8 +74,9 @@ map $uri $kioske_cache_control {
     /sw.js                            "no-cache, must-revalidate, max-age=0";
     # Manifest PWA : 1 jour
     /manifest.json                    "public, max-age=86400";
-    # Articles des panneaux de l'accueil : changent avec chaque build, comme la page qui les appelle
+    # Articles des panneaux et des galeries de l'accueil : changent avec chaque build, comme la page qui les appelle
     /donnees-accueil.json             "no-cache, must-revalidate, max-age=0";
+    /galeries.json                    "no-cache, must-revalidate, max-age=0";
     /top-jour.json                    "no-cache, must-revalidate, max-age=0";
     /nouveautes.json                  "no-cache, must-revalidate, max-age=0";
     # Icônes PWA : 1 an
@@ -93,8 +96,9 @@ map $uri $kioske_cache_control {
     ~^/menu(/|$)                      "no-cache, must-revalidate, max-age=0";
     # Pages HTML (articles, catégories, flux, dossiers) : revérifiées à chaque visite. Sinon une page en cache
     # garde l'ancien JavaScript (notifications, thèmes) jusqu'à 30 min, et Ctrl+Maj+R ne suffit pas toujours.
-    # Bundle JavaScript (/js/kioske.<empreinte>.js) : le nom change avec le contenu, donc cache longue durée
-    ~^/js/kioske\.[0-9a-f]+\.js$     "public, max-age=31536000, immutable";
+    # Fichiers à empreinte (bundle /js/kioske.<empreinte>.js, script des thèmes /js/theme.<empreinte>.js, feuille
+    # commune /css/kioske.<empreinte>.css) : le nom change avec le contenu, donc cache longue durée
+    ~^/(js/(kioske|theme)\.[0-9a-f]+\.js|css/kioske\.[0-9a-f]+\.css)$  "public, max-age=31536000, immutable";
     ~\.html$                          "no-cache, must-revalidate, max-age=0";
     ~/$                               "no-cache, must-revalidate, max-age=0";
     # theme.js, index des articles, autres : 30 min (durée du timer de mise à jour)
@@ -176,6 +180,14 @@ EMPLACEMENTS="$(cat <<'NGINX'
         try_files /404.html =404;
     }
 
+    # Fichiers cachés (.git, .env, .obsidian…) : refusés (la jail kioske-scan bannit à la première demande).
+    # Première des règles « location ~ » : nginx essaie les expressions dans l'ordre du fichier et garde la première
+    # qui répond. Placée plus bas, elle laissait passer /menu/.dossier/image.png (règle des images du Menu, plus
+    # haut) : un .obsidian/ copié par erreur aurait été servi (audit du 2026-12-04).
+    location ~ /\. {
+        return 404;
+    }
+
     # Accueil
     location = / {
         access_log /var/log/nginx/__DOMAINE__.racine.access.log;
@@ -201,7 +213,7 @@ EMPLACEMENTS="$(cat <<'NGINX'
     }
 
     # Pages et données à la racine : accueil, page des flux, flux RSS, plan du site, index de recherche
-    location ~ ^/(index\.html|rss\.html|hors-ligne\.html|code-de-conduite\.html|rss\.xml|plus-lus\.xml|rss-menu\.xml|rss-semaine\.xml|rss-editos\.xml|rss-mises-a-jour\.xml|sitemap\.xml|robots\.txt|articles-index\.json|donnees-accueil\.json|top-jour\.json|nouveautes\.json)$ {
+    location ~ ^/(index\.html|rss\.html|hors-ligne\.html|code-de-conduite\.html|rss\.xml|plus-lus\.xml|rss-menu\.xml|rss-semaine\.xml|rss-editos\.xml|rss-mises-a-jour\.xml|sitemap\.xml|robots\.txt|articles-index\.json|donnees-accueil\.json|galeries\.json|top-jour\.json|nouveautes\.json)$ {
         limit_req zone=kioske_pages burst=40 nodelay;
         limit_req zone=kioske_robots burst=10 nodelay;
         limit_req zone=kioske_robots_ia burst=3 nodelay;
@@ -267,9 +279,10 @@ EMPLACEMENTS="$(cat <<'NGINX'
         default_type application/manifest+json;
     }
 
-    # Bundle JavaScript des pages (/js/kioske.<empreinte>.js) : sans cette règle, la liste blanche le renvoie en 404.
+    # Fichiers à empreinte des pages (bundle /js/kioske.<empreinte>.js, script des thèmes /js/theme.<empreinte>.js,
+    # feuille commune /css/kioske.<empreinte>.css) : sans cette règle, la liste blanche les renvoie en 404.
     # Le cache longue durée vient de la table map (immutable), comme le reste.
-    location ~ ^/js/kioske\.[0-9a-f]+\.js$ {
+    location ~ ^/(js/(kioske|theme)\.[0-9a-f]+\.js|css/kioske\.[0-9a-f]+\.css)$ {
         limit_req zone=kioske_fichiers burst=300 nodelay;
         limit_conn kioske_connexions_fichiers 200;   # HTTP/2 : chaque fichier en cours compte pour une connexion ; compteur à part, les pages gardent leurs 40
         try_files $uri =404;
@@ -308,16 +321,12 @@ EMPLACEMENTS="$(cat <<'NGINX'
         return 404;
     }
 
-    # Fichiers cachés (.git, .env…) : refusés (la jail kioske-scan bannit à la première demande)
-    location ~ /\. {
-        return 404;
-    }
 
     # Liens courts : création d'une adresse courte depuis « Mes favoris ». POST seulement, JSON seulement.
     # Transmis au service local liens_courts.py (127.0.0.1:8790) ; le corps est limité ici.
     location = /api/lien {
         limit_except POST { deny all; }
-        limit_req zone=kioske_liens burst=5 nodelay;
+        limit_req zone=kioske_liens burst=3 nodelay;
         client_max_body_size 16k;
         proxy_pass http://127.0.0.1:8790;
         proxy_set_header Host $host;
@@ -447,6 +456,10 @@ PROTECTIONS="$(cat <<'NGINX'
     gzip_comp_level   5;
     gzip_min_length   1024;
     gzip_types        text/css application/javascript text/javascript application/json application/rss+xml application/xml image/svg+xml text/plain;
+    # Copies déjà compressées (<fichier>.gz, niveau 9, écrites par le build : construction.compresser_fichiers) :
+    # servies telles quelles, sans calcul à chaque requête. Sans .gz (images, petits fichiers), la compression à la
+    # volée ci-dessus reste. Module présent dans le nginx de Debian (nginx -V : --with-http_gzip_static_module).
+    gzip_static       on;
 
     # Robots d'IA exclus : 403, sauf sur /robots.txt (voir la map kioske_refus_robot)
     if ($kioske_refus_robot) {

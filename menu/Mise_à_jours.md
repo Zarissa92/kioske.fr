@@ -3,14 +3,45 @@ description: MAJ
 ordre: 2
 titre: Mises à jour
 ---
+## 04/12/2026
+
+
+#### Nouveautés
+- **Des notes sur tes articles** : sur chaque carte de Mes favoris, le bouton **＋ Note** te laisse écrire ce que tu veux sur l'article : à relire, un passage important, un lien vers une autre source… Le Markdown marche (**gras**, *italique*, listes, citations, liens). Une carte annotée affiche **📝 Note** et la première ligne de ta note ; un clic l'ouvre, avec **Modifier** et **Supprimer**.
+- Dans Mes favoris, le nouveau menu **Notes** montre seulement les favoris annotés (ou ceux sans note), et la recherche fouille aussi dans tes notes.
+- Tes notes restent dans ton navigateur. Elles suivent ta sauvegarde des favoris, mais ne partent jamais dans un lien partagé. Retirer le ♡ ne les efface pas.
+- **L'article du jour a son nom** : l'étoile seule en haut de l'accueil devient une pastille « ★ Article du jour », sur sa propre ligne. Tant que tu ne l'as pas récupéré, un point la signale, même en mode sobre ou si tu as réduit les animations. Une fois récupéré, il ne reste que l'étoile.
+- **Barre du haut sur grand écran** : la recherche est centrée sous la phrase d'accueil, et ♡, cloche et Menu sont regroupés à droite.
+
+#### Changements
+
+- **Respect des médias** : la page d'un article ne montre plus qu'un court extrait (280 caractères) et le lien vers l'article complet chez le média. Les flux RSS du KiosKe font de même. Les sources sous licence libre, ou qui ont donné leur accord, gardent leur texte complet, avec la licence indiquée sous le texte (LinuxFr.org pour commencer).
+- **Images d'aperçu** (celles qui s'affichent quand tu partages un article) : elles ne reprennent plus la photo du média, sauf pour les sources autorisées. À la place : la première lettre de la source.
+
+#### Sécurité et corrections
+
+- **Liens courts plus fiables** : un lien court tout juste créé pouvait parfois se perdre et afficher une page introuvable. C'est corrigé. Si un de tes liens courts ne marche plus, recrée-le depuis Mes favoris.
+- **Liens courts protégés** : un lien court du KiosKe ne peut mener qu'à une liste de favoris du KiosKe, jamais vers un autre site. Pour éviter les abus, on peut en créer au plus deux par minute.
+- **Bouton « ← Retour » des articles** : il ne mène plus qu'à une page du KiosKe, même depuis un lien trafiqué.
+- **Serveur** : protections renforcées. Rien ne change pour toi, et toujours aucun pistage.
+
+## 01/12/2026 
+### Matin : 
+- Étiquettes plus simples à poser. Le bouton 🏷 d'un article (et le « + » d'un favori) ouvre maintenant un sélecteur juste à côté : tes étiquettes les plus utilisées en premier, puis toutes de A à Z. Coche-en autant que tu veux sans tout rouvrir. Pour en créer une nouvelle, tape son nom puis choisis « ＋ Créer ». Fini les étiquettes créées par erreur.
+- Une barre du haut plus légère. En faisant défiler, seule la ligne des boutons et de la recherche reste en haut de l'écran. Le bouton de la page où tu te trouves s'allume, et la recherche t'indique combien d'articles elle fouille. Au clavier : / pour chercher, Échap pour effacer, et un lien « Aller au contenu » au premier Tab.
+- Sur téléphone, tout à portée de pouce. Accueil, Favoris, Notifications et Menu sont maintenant dans une barre en bas de l'écran. En haut, il ne reste que la recherche : plus de place pour lire. 
 ## 30/11/2026
 
+### Nuit 
+- Amelioration du chargement des galeries, pour plus de fluidité.
+- Site plus fluide dans le chargement des pages. Moins de ressources demandés. 
+
+### Journée
 - Le nom kioske.fr est plus grand dans la barre du haut, surtout sur téléphone.
 - Sur ordinateur, le nombre d'articles et de sources passe sous le nom : il ne chevauche plus la phrase d'accueil.
 - « Mon flux personnalisé » est maintenant bien trié, du plus récent au plus ancien.
 - Partage des favoris : le lien envoyé est toujours un lien court, quelle que soit la taille de ta liste.
 - differentes corrections de bugs mineurs
-
 ## 29/11/2026
 
 #### Nouveautés

@@ -24,7 +24,7 @@ from .images import image_affichable
 from .javascript import json_pour_page
 from .sources import AUTRES, ordre_des_categories, ordres_du_fichier
 from .texte import article_id, cle_alphabetique, esc, slug_article, slug_categorie, truncate_label
-from .themes import ATTRIBUTS_HTML, CHOIX_THEME, CSS, CSS_FAVORIS, CSS_MENU, SCRIPT_THEME, VARIABLES_HTML
+from .themes import ATTRIBUTS_HTML, BALISE_FEUILLE, CHOIX_THEME, SCRIPT_THEME, VARIABLES_HTML
 
 # Le texte du code de conduite, écrit à la main hors de kioske/ (dossier accueil/ du projet)
 CODE_DE_CONDUITE_PATH = Path(__file__).parent.parent / "accueil" / "code-de-conduite.html"
@@ -113,14 +113,15 @@ def _ordre_galerie(items: list[dict]) -> list[int]:
 
 # ----- Galeries : la semaine entière, chargée au défilement -----------------------------------------------
 # Chaque galerie écrit ses CARTES_DANS_LA_PAGE premières cartes dans la page ; la liste complète (identifiants
-# d'articles, dans l'ordre) et les données des cartes vont dans FICHIER_DONNEES_PANNEAUX (clé « galeries »),
-# que le navigateur charge au premier défilement d'une galerie (galerie.js). Plus de réglage de nombre de cartes :
+# d'articles, dans l'ordre) et les données des cartes vont dans FICHIER_GALERIES, que le navigateur charge au premier
+# geste sur une galerie (galerie.js), puis affiche par paquets. Fichier à part depuis le 2026-11-30 : dans
+# FICHIER_DONNEES_PANNEAUX (3 Mo, surtout les articles des panneaux), le premier geste téléchargeait tout. Plus de réglage de nombre de cartes :
 # une galerie parcourt les articles des JOURS_GALERIES derniers jours (« Les plus vus » garde son classement).
 CARTES_DANS_LA_PAGE = 12
 JOURS_GALERIES = 7
 
 # État partagé d'un rendu de l'accueil : vidé au début de render_page, rempli par les render_galerie_* (_retenir),
-# puis écrit dans FICHIER_DONNEES_PANNEAUX. Des variables du module plutôt qu'un paramètre de plus : les fonctions
+# puis écrit dans FICHIER_GALERIES. Des variables du module plutôt qu'un paramètre de plus : les fonctions
 # de galerie sont aussi appelées seules (tests), sans avoir à leur passer un conteneur.
 _listes_galeries: dict[str, list[str]] = {}      # nom de la galerie → identifiants, dans l'ordre
 _cartes_galeries: dict[str, list[str]] = {}      # identifiant → [titre, image, adresse, source]
@@ -149,8 +150,10 @@ def _attribut_top(ident: str) -> str:
 
 
 def _retenir(nom: str, cartes: list[tuple[str, str, str, str, str]]) -> None:
-    """Garde la liste complète d'une galerie pour FICHIER_DONNEES_PANNEAUX (render_page)."""
-    _listes_galeries[nom] = [carte[0] for carte in cartes]
+    """Garde la liste complète d'une galerie pour FICHIER_GALERIES (render_page)."""
+    # Sans doublon, dans l'ordre : un même article peut arriver deux fois (deux flux qui le publient) ; la galerie
+    # l'affichait alors deux fois une fois chargée.
+    _listes_galeries[nom] = list(dict.fromkeys(carte[0] for carte in cartes))
     for ident, titre, image, adresse, source in cartes:
         _cartes_galeries[ident] = [titre, image, adresse, source]
 
@@ -183,7 +186,7 @@ def _html_galerie(cartes_html: list[str], *, liste: str, repli: str, aria_label:
                   classes_galerie: str = "galerie") -> str:
     """Le cadre commun des galeries : flèches < et >, et la bande des cartes.
     brancherGalerie() (galerie.js) branche toute « .galerie-slider » de la page ; `liste` (data-liste) est le
-    nom de la galerie dans FICHIER_DONNEES_PANNEAUX, d'où arrivent les cartes suivantes au défilement."""
+    nom de la galerie dans FICHIER_GALERIES, d'où arrivent les cartes suivantes au défilement."""
     return (
         f'<section class="{classes_section}"{attributs_section} aria-label="{aria_label}">'
         '<button class="galerie-arrow-left" type="button" aria-label="Défiler vers la gauche">&lt;</button>'
@@ -271,6 +274,7 @@ def render_galerie_plus_lus(classement: list[tuple[dict, int]], previews: dict[s
 
 
 FICHIER_DONNEES_PANNEAUX = "donnees-accueil.json"   # articles des panneaux de l'accueil (build/)
+FICHIER_GALERIES = "galeries.json"   # listes complètes des galeries de l'accueil et leurs cartes (build/, galerie.js)
 CARTES_IMMEDIATES = 5   # cartes de la grande galerie chargées sans attendre (visibles à l'ouverture)
 
 
@@ -320,7 +324,7 @@ def page_statique(gabarit: str, nb_articles: int, nb_sources: int, *, titre: str
     barre = valeurs_barre(nb_articles, nb_sources)
     tete = remplir("partiels/tete_page.html", **barre, attributs_html=ATTRIBUTS_HTML, variables_html=VARIABLES_HTML,
                    titre=esc(titre), description=esc(description), adresse=esc(adresse), nom_site=esc(NOM_SITE),
-                   url_site=URL_SITE, css=CSS + "\n" + barre["css_barre"], script_theme=SCRIPT_THEME)
+                   url_site=URL_SITE, feuille_style=BALISE_FEUILLE, script_theme=SCRIPT_THEME)
     return remplir(gabarit, **barre, tete=tete, **corps)
 
 
@@ -354,7 +358,7 @@ def render_page_favoris(nb_articles: int, nb_sources: int) -> str:
 def valeurs_barre(nb_articles: int = 0, nb_sources: int = 0) -> dict[str, str]:
     """Tout ce que les gabarits reçoivent pour la barre du haut partagée (accueil, Menu, article,
     catégorie, RSS) : le HTML de la barre et des panneaux, les données vides attendues par les scripts
-    (le code de conduite y est), les scripts de la barre et leur feuille de style."""
+    (le code de conduite y est) et les scripts de la barre (la feuille de style est commune : themes.BALISE_FEUILLE)."""
     barre, panneaux = barre_et_panneaux(nb_articles, nb_sources)
     return {
         "barre_haut": barre,
@@ -362,7 +366,6 @@ def valeurs_barre(nb_articles: int = 0, nb_sources: int = 0) -> dict[str, str]:
         # Données vides : les scripts communs (recherche, panneaux) les lisent sur toutes les pages, et ne
         # doivent pas planter hors de l'accueil, qui est seul à en avoir de vraies
         "donnees_json": json_pour_page({"sources": {}, "categories": {}, "sources_metadata": {}, "galerie_panneau": 0}),
-        "css_barre": CSS_FAVORIS + "\n" + CSS_MENU,
         "pied_page": pied_de_page(),
     }
 
@@ -401,14 +404,24 @@ DESCRIPTION_ACCUEIL = f"{ACCROCHE_BARRE} Sans publicité ni pistage."
 
 
 def accroche_html() -> str:
-    """Phrase d'accroche de la barre du haut, sans lien ni script."""
-    return f'<p class="navbar-accroche"><a href="/site/">{esc(ACCROCHE_BARRE)}</a></p>'
+    """Phrase d'accroche de la barre du haut : du texte seul. Elle n'est plus un lien (2026-12-01) : la marque et la
+    maison mènent déjà à l'accueil, un troisième lien n'ajoutait qu'un arrêt de plus au clavier."""
+    return f'<p class="navbar-accroche">{esc(ACCROCHE_BARRE)}</p>'
+
+
+def invite_recherche(nb_articles: int) -> str:
+    """Texte d'invite du champ de recherche, avec le nombre d'articles (« Chercher dans 4 463 articles… ») : il
+    remplace le compteur qui était sous le nom du site, illisible en petit. Sans compte connu (0), invite simple.
+    Espace fine insécable entre les milliers, comme en typographie française."""
+    if nb_articles <= 0:
+        return "Chercher…"
+    return f"Chercher dans {nb_articles:,} article{'s' if nb_articles > 1 else ''}…".replace(",", "\u202f")
 
 
 def barre_et_panneaux(nb_articles: int, nb_sources: int) -> tuple[str, str]:
-    """Barre du haut (marque, nuage de tags, recherche, ♡, notifications, bouton Menu) et panneaux communs.
-    Les mêmes sur toutes les pages."""
-    barre = remplir("partiels/barre_haut.html", domaine=DOMAINE, nb_articles=nb_articles, nb_sources=nb_sources,
+    """Barre du haut (en-tête : marque, phrase, réseaux ; navigation collante : maison, recherche, ♡, notifications,
+    Menu) et panneaux communs. Les mêmes sur toutes les pages (le bouton de la page courante est marqué par barre.js)."""
+    barre = remplir("partiels/barre_haut.html", domaine=DOMAINE, invite_recherche=esc(invite_recherche(nb_articles)),
                     choix_theme=CHOIX_THEME, accroche=accroche_html(), mastodon=valeur('site', 'mastodon'))
     panneaux = remplir("partiels/panneaux_communs.html")
     return barre, panneaux
@@ -430,8 +443,9 @@ def render_page(items: list[dict], previews: dict[str, dict],
                 categories: dict[str, str] | None = None,
                 panneaux: dict[str, str] | None = None,
                 plus_lus: list[tuple[dict, int]] | None = None, jours_plus_lus: int = 7,
-                top_jour: list[str] | None = None) -> tuple[str, str]:
-    """La page d'accueil (le KiosKe) et les données de ses panneaux, à écrire dans FICHIER_DONNEES_PANNEAUX.
+                top_jour: list[str] | None = None) -> tuple[str, str, str]:
+    """La page d'accueil (le KiosKe), les données de ses panneaux (FICHIER_DONNEES_PANNEAUX) et celles de ses
+    galeries (FICHIER_GALERIES), dans cet ordre.
     Les articles des panneaux (par source et par catégorie, plusieurs Mo) ne sont plus dans la page : le
     navigateur les télécharge au premier panneau ouvert (chargerDonneesAccueil, donnees_accueil.js).
 
@@ -578,13 +592,16 @@ def render_page(items: list[dict], previews: dict[str, dict],
     # (métadonnées des sources : flux personnalisé, notifications). Les articles des panneaux : fichier à part.
     donnees_json = json_pour_page(
         {"sources_metadata": sources_metadata, "galerie_panneau": 0,
-         "donnees_panneaux": "/" + FICHIER_DONNEES_PANNEAUX})
-    # « galeries » : liste complète de chaque galerie (identifiants) et données de leurs cartes, chargées au
-    # premier défilement d'une galerie (galerie.js) ; la page n'en contient que les premières cartes.
+         "donnees_panneaux": "/" + FICHIER_DONNEES_PANNEAUX, "donnees_galeries": "/" + FICHIER_GALERIES})
     # « references »: 1 annonce le format à références des catégories (voir plus haut) à donnees_accueil.js.
-    galeries_json = {"listes": dict(_listes_galeries), "cartes": dict(_cartes_galeries)}
+    # « top_jour » est dans les deux fichiers : chacun suffit à poser le bouton « Récupérer » sur les cartes qu'il crée.
     donnees_panneaux = json.dumps({"sources": groupes_json, "categories": categories_json, "references": 1,
-                                   "galeries": galeries_json, "top_jour": list(_top_du_jour)},
+                                   "top_jour": list(_top_du_jour)},
+                                  ensure_ascii=False, separators=(",", ":"))
+    # Galeries : liste complète de chacune (identifiants) et données de leurs cartes, chargées au premier geste sur
+    # une galerie (chargerDonneesGaleries, donnees_accueil.js) ; la page n'en contient que les premières cartes.
+    donnees_galeries = json.dumps({"listes": dict(_listes_galeries), "cartes": dict(_cartes_galeries),
+                                   "top_jour": list(_top_du_jour)},
                                   ensure_ascii=False, separators=(",", ":"))
 
     # Données structurées (schema.org) : le site et qui le publie, lus par les moteurs de recherche
@@ -613,7 +630,7 @@ def render_page(items: list[dict], previews: dict[str, dict],
         nom_site=esc(NOM_SITE),
         domaine=DOMAINE,
         pied_page=pied_de_page(),
-        css=CSS + "\n" + CSS_FAVORIS + "\n" + CSS_MENU,
+        feuille_style=BALISE_FEUILLE,
         script_theme=SCRIPT_THEME,
         donnees_json=donnees_json,
         donnees_structurees=donnees_structurees,
@@ -622,7 +639,7 @@ def render_page(items: list[dict], previews: dict[str, dict],
         galerie=galerie_html,
         nuage=nuage,
     )
-    return page, donnees_panneaux
+    return page, donnees_panneaux, donnees_galeries
 
 
 # ----- Page d'entrée et page RSS --------------------------------------------------------------------------
@@ -689,7 +706,7 @@ def render_rss_page(categories: dict[str, str] | None = None, items: list[dict] 
         nom_site=esc(NOM_SITE),
         domaine_echappe=esc(DOMAINE),
         url_site=URL_SITE,
-        css=CSS + "\n" + barre["css_barre"],
+        feuille_style=BALISE_FEUILLE,
         script_theme=SCRIPT_THEME,
         choix_theme=CHOIX_THEME,
         domaine=DOMAINE,

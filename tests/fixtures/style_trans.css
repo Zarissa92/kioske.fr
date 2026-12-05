@@ -62,13 +62,35 @@ button.fav-heart.active { background: rgba(var(--neon-halo-rgb), .25); }
   text-shadow: 0 0 6px var(--neon-halo);
   box-shadow: 0 0 4px var(--neon-halo), 0 0 10px var(--neon-halo), 0 0 20px rgba(var(--neon-halo-rgb), 0.6), inset 0 0 8px rgba(var(--neon-halo-rgb), 0.45);
 }
+/* Page courante (aria-current, posé par barre.js) : fond teinté et halo du cœur, à la place du violet du thème par
+   défaut (sa règle, .kioske-navbar [aria-current], a la même forme : celle-ci, plus loin, l'emporte). Hors survol et
+   focus seulement : au survol, la règle de survol de style_default.css reprend la main, comme pour les autres boutons. */
+.kioske-navbar [aria-current]:not(:hover):not(:focus-visible) {
+  color: var(--neon-halo);
+  border-color: var(--neon-coeur);
+  background: rgba(var(--neon-halo-rgb), 0.28);
+  box-shadow: 0 0 4px var(--neon-coeur), 0 0 12px var(--neon-coeur), 0 0 24px rgba(var(--neon-coeur-rgb), 0.6), inset 0 0 10px rgba(var(--neon-halo-rgb), 0.5);
+}
 .navbar-search input {
   border-color: var(--neon-halo);
   box-shadow: 0 0 4px var(--neon-halo), 0 0 10px var(--neon-halo), 0 0 20px rgba(var(--neon-halo-rgb), 0.6), inset 0 0 8px rgba(var(--neon-halo-rgb), 0.45);
 }
-.kioske-navbar {
-  border-bottom-color: var(--neon-coeur);
+/* Barre d'onglets du téléphone (600 px et moins) : même filet néon que le bas de la barre, tourné vers le haut */
+@media (max-width: 600px) {
+  .kioske-navbar .navbar-controls {
+    border-top-color: var(--neon-coeur);
+    box-shadow: 0 -2px 8px -2px var(--neon-coeur), 0 -4px 16px -4px var(--neon-halo);
+  }
+}
+.kioske-navbar { border-bottom-color: var(--neon-coeur); }
+/* Lueur sous la barre. Portée par un pseudo-élément coupé au ras du bas (clip-path), pas par la barre elle-même :
+   son flou débordait aussi de 4 à 8 px vers le haut, et depuis que l'en-tête est un élément à part (2026-12-01),
+   cette lueur mordait sur lui et dessinait une jointure entre les deux lignes. -3 px : jusqu'au bas du filet
+   (2 px, 3 px pour les thèmes à drapeau ; le pixel de trop ne se voit pas). */
+.kioske-navbar::after {
+  content: ""; position: absolute; inset: 0 0 -3px 0; pointer-events: none;
   box-shadow: 0 2px 8px -2px var(--neon-coeur), 0 4px 16px -4px var(--neon-halo);
+  clip-path: inset(100% 0 -40px 0);
 }
 body[data-page="accueil"] > main.panel {
   box-shadow: 0 0 12px var(--neon-coeur), 0 0 30px var(--neon-halo), inset 0 0 12px rgba(var(--neon-coeur-rgb), 0.3);

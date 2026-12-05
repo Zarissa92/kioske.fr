@@ -1,0 +1,46 @@
+// Figure : minuteurs et services systemd du serveur (chapitre Dépendances, 4.3)
+// Source commune avec docs/dependances.md (partie 4.3) : mettre les deux à jour ensemble.
+digraph services {
+  graph [rankdir=LR, fontname="Inter", fontsize=11, nodesep=0.22, ranksep=0.4];
+  node [shape=box, style="rounded,filled", fillcolor="#f3f0f7", color="#5b4b73", fontname="Inter", fontsize=9];
+  edge [color="#7a6a92", fontname="Inter", fontsize=8.5, arrowsize=0.6];
+
+  subgraph cluster_timers { label="Minuteurs systemd"; style=rounded; color="#999999";
+    node [fillcolor="#e8f4e8"];
+    tv [label="kioske-veille.timer\n(intervalle de kioske.cfg)"];
+    ts [label="kioske-sauvegarde.timer\nminuit"];
+    tp [label="kioske-liens-purge.timer\n3 h 30"];
+    tma [label="mastodon-articles.timer\n:05 et :35"];
+    tmp [label="mastodon-plus-lus.timer\n16 h 30"];
+  }
+  sv [label="kioske-veille.service\n(durci)"];
+  ss [label="kioske-sauvegarde.service"];
+  sl [label="kioske-liens.service\n(permanent)"];
+  sp [label="kioske-liens-purge.service"];
+  sr [label="kioske-liens-recharger\n.path + .service"];
+  sma [label="mastodon-articles.service"];
+  smp [label="mastodon-plus-lus.service"];
+
+  ksh [label="deploy/kioske.sh veille"];
+  venv [label="venv/bin/python\nbuild_site.py, publier_public.py", fillcolor="#e3eefc"];
+  sauv [label="deploy/sauvegarder.sh"];
+  lc [label="liens_courts.py\n(/usr/bin/python3)", fillcolor="#e3eefc"];
+  pm [label="publier_mastodon.py\n(venv, apprise)", fillcolor="#e3eefc"];
+  ppl [label="publier_plus_lus.py\n(venv)", fillcolor="#e3eefc"];
+  web [label="racine web", shape=folder];
+  nginx [shape=component, fillcolor="#ffffff"];
+  certbot [shape=component, fillcolor="#ffffff"];
+  f2b [label="fail2ban", shape=component, fillcolor="#ffffff"];
+  tar [shape=component, fillcolor="#ffffff"];
+
+  tv -> sv -> ksh -> venv -> web;
+  ksh -> f2b [label="fail2ban-client"];
+  ts -> ss -> sauv -> tar;
+  tp -> sp; sp -> lc [label="--purger"];
+  sl -> lc; sr -> sl [label="redémarre"];
+  tma -> sma -> pm;
+  tmp -> smp -> ppl;
+  nginx -> web; nginx -> lc [label="/api/lien"];
+  nginx -> f2b [label="journal"];
+  certbot -> nginx [label="certificats"];
+}

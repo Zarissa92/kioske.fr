@@ -175,6 +175,7 @@ async function afficherMisesAJour() {
   if (!maj) {
     bloc.hidden = true;   // rien à montrer : le bloc entier (titre compris) disparaît
     zone.textContent = '';
+    majBarreNotifs();
     return;
   }
   const effacees = lireTableau(MAJ_EFFACEES_KEY);
@@ -191,6 +192,7 @@ async function afficherMisesAJour() {
   // Tout effacé : le bloc entier (titre compris) disparaît, et revient avec le premier point nouveau.
   bloc.hidden = !contenu.querySelector('li');
   zone.append(...contenu.childNodes);
+  majBarreNotifs();
 }
 
 // Nouveaux documents dans le Menu : une notification (effaçable avec « Tout effacer »). Première lecture
@@ -344,6 +346,7 @@ function marquerNotifsLues() {
 
 // « Tout effacer » : ne touche qu'aux notifications (ni flux, ni réglages, ni page Mise à jour).
 function toutEffacerNotifs() {
+  annoncerNotifs('Notifications effacées');
   const ids = lireNotifs().map(notif => notif.id);
   ecrireTableau(NOTIFS_EFFACEES_KEY, [...lireTableau(NOTIFS_EFFACEES_KEY), ...ids].slice(-EFFACEES_MAX));
   ecrireNotifs([]);
@@ -367,8 +370,10 @@ function majListeNotifs() {
   const liste = lireNotifs().filter(notif => !notif.lue).reverse();
   notifsAffichees = liste.map(notif => notif.id);
   zone.textContent = '';
+  majBarreNotifs();
   if (liste.length === 0) {
     const vide = document.createElement('p');
+    vide.className = 'notif-vide';
     vide.textContent = 'Aucune notification non lue.';
     zone.appendChild(vide);
     return;
@@ -377,7 +382,9 @@ function majListeNotifs() {
   ul.className = 'notif-liste-items';
   liste.forEach(notif => {
     const li = document.createElement('li');
+    // Un bloc par notification : son type (petit, au-dessus), son sujet (lien), son moment
     const titre = document.createElement('strong');
+    titre.className = 'notif-type';
     titre.textContent = notif.titre;
     let texte;
     if (notif.lien) {
@@ -389,11 +396,54 @@ function majListeNotifs() {
     } else {
       texte = document.createElement('span');
     }
-    texte.textContent = ' ' + notif.texte;   // textContent : le texte d'une notification n'est jamais du HTML
+    texte.className = 'notif-texte';
+    texte.textContent = notif.texte;   // textContent : le texte d'une notification n'est jamais du HTML
     li.append(titre, texte);
+    const quand = dateNotif(notif.date);
+    if (quand) {
+      const date = document.createElement('time');
+      date.className = 'notif-date';
+      date.dateTime = notif.date;
+      date.textContent = quand;
+      li.append(date);
+    }
     ul.appendChild(li);
   });
   zone.appendChild(ul);
+}
+
+// Moment d'une notification, court : « aujourd'hui à 14 h 10 », « hier à 9 h 05 », « le 02/12 à 18 h 30 ».
+// '' si la date est absente ou illisible (notification d'une ancienne version).
+function dateNotif(iso) {
+  const date = new Date(iso || '');
+  if (isNaN(date)) return '';
+  const deux = (nombre) => String(nombre).padStart(2, '0');
+  const heure = `${date.getHours()} h ${deux(date.getMinutes())}`;
+  const jour = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const ecart = Math.round((jour(new Date()) - jour(date)) / 86400000);
+  if (ecart === 0) return `aujourd'hui à ${heure}`;
+  if (ecart === 1) return `hier à ${heure}`;
+  return `le ${deux(date.getDate())}/${deux(date.getMonth() + 1)} à ${heure}`;
+}
+
+// Barre d'actions du panneau, sous le titre et hors de la zone qui défile : le nombre de notifications non lues et
+// « Tout effacer », toujours visibles. Avant (jusqu'au 2026-12-04), le bouton était sous la liste, elle-même sous
+// l'explication et les réglages : il fallait défiler pour l'atteindre. Désactivé quand il n'y a rien à effacer
+// (ni notification non lue, ni mise à jour affichée). Appelée par la liste et par l'affichage de la mise à jour.
+function majBarreNotifs() {
+  const compte = document.getElementById('notif-compte');
+  const bouton = document.getElementById('notif-tout-effacer');
+  if (!compte || !bouton) return;
+  const nombre = lireNotifs().filter(notif => !notif.lue).length;
+  compte.textContent = nombre ? `${nombre} non lue${nombre > 1 ? 's' : ''}` : 'Rien de nouveau';
+  const majVisible = document.getElementById('notif-maj')?.hidden === false;
+  bouton.disabled = nombre === 0 && !majVisible;
+}
+
+// Annonce aux lecteurs d'écran (zone aria-live du panneau)
+function annoncerNotifs(texte) {
+  const zone = document.getElementById('notif-annonce');
+  if (zone) zone.textContent = texte;
 }
 
 // La cloche est toujours visible ; le point rouge (classe a-notif) signale une notification non lue.
@@ -499,20 +549,35 @@ function createNotificationsPanel() {
   etat.className = 'notif-etat';
   etat.setAttribute('aria-live', 'polite');   // lu par les lecteurs d'écran quand il change
 
-  // Liste des notifications, avec « Tout effacer » (efface seulement cette liste)
-  const notifs = document.createElement('section');
-  notifs.className = 'notif-liste';
-  const titreNotifs = document.createElement('h3');
-  titreNotifs.textContent = 'Mes notifications';
-  const liste = document.createElement('div');
-  liste.id = 'notif-liste';
+  // Barre d'actions, fixe sous le titre (majBarreNotifs) : compte des non lues et « Tout effacer » (liste et mise à
+  // jour affichée ; ni flux, ni réglages)
+  const actions = document.createElement('div');
+  actions.className = 'notif-actions';
+  const compte = document.createElement('p');
+  compte.id = 'notif-compte';
+  compte.className = 'notif-compte';
   const toutEffacer = document.createElement('button');
   toutEffacer.type = 'button';
   toutEffacer.id = 'notif-tout-effacer';
   toutEffacer.className = 'panneau-bouton';
   toutEffacer.textContent = 'Tout effacer';
   toutEffacer.addEventListener('click', toutEffacerNotifs);
-  notifs.append(titreNotifs, liste, toutEffacer);
+  const annonce = document.createElement('p');
+  annonce.id = 'notif-annonce';
+  annonce.className = 'sr-only';
+  annonce.setAttribute('aria-live', 'polite');
+  actions.append(compte, toutEffacer, annonce);
+
+  // Liste des notifications non lues, la plus récente en haut
+  const notifs = document.createElement('section');
+  notifs.className = 'notif-liste';
+  notifs.setAttribute('aria-labelledby', 'notif-liste-titre');
+  const titreNotifs = document.createElement('h3');
+  titreNotifs.id = 'notif-liste-titre';
+  titreNotifs.textContent = 'Mes notifications';
+  const liste = document.createElement('div');
+  liste.id = 'notif-liste';
+  notifs.append(titreNotifs, liste);
 
   // Mise à jour du site, affichée ici (chargée par le script depuis la page Mise à jour)
   const maj = document.createElement('section');
@@ -526,8 +591,17 @@ function createNotificationsPanel() {
   contenuMaj.textContent = 'Chargement…';
   maj.append(titreMaj, contenuMaj);
 
-  corps.append(explication, ligneSite, ligneVie, ligneFlux, etat, notifs, maj);
-  panneau.append(header, corps);
+  // Réglages : repliés en bas, une fois les notifications activées (on vient voir ce qui est nouveau, pas les
+  // réglages) ; ouverts tant que rien n'est activé (majPanneauNotifications), pour qu'on trouve comment faire.
+  const reglages = document.createElement('details');
+  reglages.className = 'notif-reglages';
+  reglages.id = 'notif-reglages';
+  const resume = document.createElement('summary');
+  resume.textContent = 'Réglages des notifications';
+  reglages.append(resume, explication, ligneSite, ligneVie, ligneFlux, etat);
+
+  corps.append(notifs, maj, reglages);
+  panneau.append(header, actions, corps);
   container.append(backdrop, panneau);
   document.body.appendChild(container);
 }
@@ -544,11 +618,12 @@ function majPanneauNotifications() {
   caseFlux.checked = notificationsActivees() && permission === 'granted';
   caseSite.checked = siteNotifActive() && permission === 'granted';
   caseVie.checked = vieNotifActive() && permission === 'granted';
+  const unTypeActif = caseFlux.checked || caseSite.checked || caseVie.checked;
   if (permission === 'indisponible') {
     etat.textContent = 'Ce navigateur ne permet pas les notifications.';
   } else if (permission === 'denied') {
     etat.textContent = 'Les notifications sont refusées pour ce site : à autoriser dans les réglages du navigateur.';
-  } else if (caseFlux.checked || caseSite.checked || caseVie.checked) {
+  } else if (unTypeActif) {
     etat.textContent = 'Notifications activées.';
   } else {
     etat.textContent = 'Notifications désactivées.';
@@ -560,6 +635,10 @@ function ouvrirPanneauNotifications() {
   createNotificationsPanel();
   majPanneauNotifications();
   majListeNotifs();           // les non lues s'affichent ; elles deviennent lues à la fermeture du panneau
+  // Réglages ouverts seulement tant que rien n'est activé. Décidé ici, à l'ouverture, et pas à chaque case cochée :
+  // sinon le bloc se replierait sous les doigts dès la première case.
+  const reglages = document.getElementById('notif-reglages');
+  if (reglages) reglages.open = !['notif-activer', 'notif-site', 'notif-vie'].some(id => document.getElementById(id)?.checked);
   showPopover('notifications');
   afficherMisesAJour();
 }

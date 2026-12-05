@@ -28,7 +28,7 @@ Ces réglages sont gardés dans ton navigateur : rien n'est envoyé.
 <button type="button" class="menu-button" id="btn-grande-galerie" aria-pressed="true">🖼️ Grande galerie : affichée</button>
 <button type="button" class="menu-button" id="btn-galeries-blocs" aria-pressed="false">🖼️ Galeries des catégories : masquées</button></p>
 
-<p>« Depuis ta visite » montre les articles arrivés depuis ton dernier passage (plus de 30 minutes d'absence), et un point sur les sources qui ont du nouveau. « Reprendre où tu en étais » montre tes derniers favoris pas encore lus. « L'article du jour » (l'étoile en haut à droite de l'accueil) montre l'article le plus lu du jour, à récupérer pour ta collection (Mes favoris, onglet « Collection »). La date de ta visite reste dans ton navigateur : rien n'est envoyé au site.</p>
+<p>« Depuis ta visite » montre les articles arrivés depuis ton dernier passage (plus de 30 minutes d'absence), et un point sur les sources qui ont du nouveau. « Reprendre où tu en étais » montre tes derniers favoris pas encore lus. « L'article du jour » (la pastille « ★ Article du jour » en haut à droite de l'accueil) montre l'article le plus lu du jour, à récupérer pour ta collection (Mes favoris, onglet « Collection »). La date de ta visite reste dans ton navigateur : rien n'est envoyé au site.</p>
 
 <p><button type="button" class="menu-button" id="btn-nouveautes" aria-pressed="true">🖼️ Depuis ta visite : affichée</button>
 <button type="button" class="menu-button" id="btn-reprendre" aria-pressed="true">🖼️ Reprendre où tu en étais : affiché</button>

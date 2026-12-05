@@ -3,10 +3,10 @@
 document.addEventListener('DOMContentLoaded', () => {
   if (document.body.dataset.page !== 'article') return;   // page d'article seulement (bundle commun)
   const params = new URLSearchParams(window.location.search);
-  let fromParam = params.get('from');
-  // Retour vers une adresse du site seulement (ni autre site, ni javascript:)
-  const debutFrom = fromParam ? fromParam.charCodeAt(1) : 0;  // 47 = « / », 92 = barre oblique inversée
-  if (fromParam && (!fromParam.startsWith('/') || debutFrom === 47 || debutFrom === 92)) fromParam = null;
+  // Retour vers une adresse du site seulement (ni autre site, ni javascript:) : cheminInterne (accueil_favoris.js)
+  // compare l'origine de l'adresse résolue. L'ancien test sur le deuxième caractère laissait passer
+  // « ?from=/%09/exemple.org » : le bouton Retour menait à un autre site (audit du 2026-12-04).
+  const fromParam = cheminInterne(params.get('from'));
 
   // Bouton retour
   const btnRetour = document.getElementById('btn-retour');

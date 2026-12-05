@@ -20,14 +20,22 @@ const PAGES = {
   'article': path.join(FIXTURES, 'article.html'),
 };
 
-// Thèmes : le défaut est dans la page ; chaque autre est une surcouche chargée après (comme theme.js)
+// Thèmes : le défaut est dans la feuille commune ; chaque autre est une surcouche chargée après (comme theme.js)
 const themes = ['default', ...fs.readdirSync(FIXTURES)
   .filter(f => /^style_.+\.css$/.test(f) && f !== 'style_sobre.css')
   .map(f => f.replace(/^style_|\.css$/g, ''))
   .filter(t => t !== 'default' && t !== 'favoris' && t !== 'menu')];
 
+// Feuille commune : depuis le 2026-11-30, les pages l'appellent (/css/kioske.<empreinte>.css) au lieu de l'avoir
+// dans un <style>. Sa copie figée est tests/fixtures/kioske.css ; jsdom ne charge pas les feuilles externes, elle
+// est donc remise dans la page. Une fixture plus ancienne, au CSS en ligne, n'a pas de <link> : rien à remplacer.
+function feuilleCommune(texte) {
+  return texte.replace(/<link rel="stylesheet" href="\/css\/[^"]+">/g,
+    () => '<style>' + fs.readFileSync(path.join(FIXTURES, 'kioske.css'), 'utf8') + '</style>');
+}
+
 function html(page, theme) {
-  let texte = fs.readFileSync(PAGES[page], 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
+  let texte = feuilleCommune(fs.readFileSync(PAGES[page], 'utf8')).replace(/<script[\s\S]*?<\/script>/g, '');
   if (theme !== 'default') {
     const surcouche = fs.readFileSync(path.join(FIXTURES, `style_${theme}.css`), 'utf8');
     texte = texte.replace('</head>', `<style>${surcouche}</style></head>`);

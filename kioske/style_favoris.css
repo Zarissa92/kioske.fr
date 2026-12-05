@@ -212,13 +212,12 @@ html[data-sobre="oui"] .carte-fav .etiquettes .etiquette::before { display: none
 }
 .carte-fav .etiquettes .etiquette.choisie { background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000); }
 /* « + » et son champ de saisie : en bas au centre de la carte */
-.carte-fav > .etiquette-ajout, .carte-fav > .etiquette-saisie {
+.carte-fav > .etiquette-ajout {
   position: absolute; bottom: .4rem; left: 50%; transform: translateX(-50%); z-index: 3;
 }
 .carte-fav > .etiquette-ajout { opacity: .9; }
 /* Le texte de la carte s'arrête au-dessus du « + » (margin : un padding ne réserverait rien, le texte défile) */
 .carte-fav .carte-corps { margin-bottom: 1.9rem; }
-.carte-fav > .etiquette-saisie { width: 7rem; max-width: calc(100% - .8rem); }
 .etiquettes > * { flex: 0 0 auto; }
 /* Tuile : le nom (filtre) et son × (retrait), collés. Taille des tuiles des cartes : --taille-etiquette. */
 .etiquettes { --taille-etiquette: .75rem; }
@@ -369,9 +368,8 @@ html[data-sobre="oui"] .carte-fav .etiquettes .etiquette::before { display: none
   .bandeau-tri select { max-width: 11rem; }
 }
 
-/* Menu des étiquettes existantes, ouvert avec le champ de saisie (saisirEtiquette, etiquettes.js).
-   Carte de « Mes favoris » : juste au-dessus du champ (en bas au centre de la carte).
-   Carte d'article : au-dessus de la barre Précédent / ♡ / 📤 / 🏷 / Suivant. */
+/* Menu des étiquettes existantes du bandeau (Appliquer / Retirer une étiquette : saisirEtiquette, etiquettes.js),
+   dans le flux sous le bandeau. Le 🏷 d'un article et le « + » d'une carte ont leur sélecteur (plus bas). */
 .etiquette-propositions {
   --couleur-etiquette: var(--color-fav-heart, var(--neon-coeur, #b57bff)); --taille-etiquette: .83rem;
   position: absolute; z-index: 20; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .3rem;
@@ -380,13 +378,7 @@ html[data-sobre="oui"] .carte-fav .etiquettes .etiquette::before { display: none
   box-shadow: 0 .3rem 1rem rgba(0, 0, 0, .7);
 }
 .etiquette-propositions[hidden] { display: none; }
-.carte-fav > .etiquette-propositions {
-  left: 2px; right: 2px; bottom: 2.5rem; max-height: 55%;
-}
 :where(.panel-article) .article-nav { position: sticky; }
-:where(.panel-article) > .etiquette-propositions {
-  left: auto; right: 1rem; top: 3.6rem; width: min(16rem, 70%); max-height: 50%; --taille-etiquette: .85rem;
-}
 .propositions-titre { text-align: left; flex: 1 0 100%; margin: 0 0 .1rem; font-size: calc(var(--taille-etiquette) * .85); color: var(--color-light); opacity: .8; }
 .etiquette-proposition {
   margin: 0; padding: .1rem .5rem; font: inherit; font-size: var(--taille-etiquette); line-height: 1.4; color: #fff; cursor: pointer;
@@ -396,6 +388,77 @@ html[data-sobre="oui"] .carte-fav .etiquettes .etiquette::before { display: none
 .etiquette-proposition[hidden] { display: none; }
 .etiquette-proposition:hover, .etiquette-proposition:focus-visible {
   background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000); outline: 2px solid var(--couleur-etiquette); outline-offset: 1px;
+}
+
+/* Sélecteur d'étiquettes d'un favori (ouvrirSelecteurEtiquettes, etiquettes.js) : 🏷 d'un article, « + » d'une
+   carte de « Mes favoris ». Placé par le JS contre son bouton (top, left, max-height) ; sur téléphone, toute la
+   largeur. La liste défile, l'en-tête, le champ et « Terminé » restent visibles. */
+.selecteur-etiquettes {
+  --couleur-etiquette: var(--color-fav-heart, var(--neon-coeur, #b57bff)); --taille-etiquette: .88rem;
+  position: absolute; z-index: 30; box-sizing: border-box; width: min(24rem, calc(100% - 1rem));
+  display: flex; flex-direction: column; gap: .45rem; padding: .6rem .7rem;
+  font-size: var(--taille-etiquette); text-align: left; color: var(--color-light);
+  background: var(--fond-sombre); border: 1px solid var(--couleur-etiquette); border-radius: .7rem;
+  box-shadow: 0 .4rem 1.4rem rgba(0, 0, 0, .75);
+}
+.selecteur-entete { display: flex; align-items: center; gap: .5rem; }
+.selecteur-titre { font-weight: 700; }
+.selecteur-compte { margin-right: auto; opacity: .75; font-variant-numeric: tabular-nums; }
+.selecteur-fermer, .selecteur-terminer {
+  font: inherit; color: var(--color-light); cursor: pointer;
+  background: var(--fond-bouton); border: 1px solid var(--couleur-etiquette); border-radius: .5rem;
+  transition: var(--transition-survol);
+}
+.selecteur-fermer { width: 2rem; height: 2rem; padding: 0; font-size: 1.2rem; line-height: 1; }
+.selecteur-terminer { padding: .35rem 1rem; font-weight: 700; }
+.selecteur-fermer:hover, .selecteur-fermer:focus-visible,
+.selecteur-terminer:hover, .selecteur-terminer:focus-visible { background: var(--couleur-etiquette); color: var(--texte-sur-couleur); outline: none; }
+.selecteur-champ {
+  box-sizing: border-box; width: 100%; padding: .45rem .6rem; font: inherit; color: var(--color-light);
+  background: var(--fond-bouton); border: 1px solid var(--couleur-etiquette); border-radius: .5rem;
+}
+.selecteur-champ::placeholder { color: var(--color-light); opacity: .65; }
+.selecteur-champ:focus { outline: 2px solid var(--couleur-etiquette); outline-offset: 1px; }
+.selecteur-message { margin: 0; font-size: .85em; opacity: .85; }
+.selecteur-message[hidden], .selecteur-liste[hidden] { display: none; }
+.selecteur-liste {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .5rem; padding: .15rem;
+}
+.selecteur-groupe { display: flex; flex-wrap: wrap; gap: .35rem; }
+.selecteur-groupe-titre { flex: 1 0 100%; font-size: .78em; text-transform: uppercase; letter-spacing: .05em; opacity: .7; }
+/* Option : tuile de la couleur de l'étiquette ; cochée, fond plein et ✓ (pas seulement la couleur : lisible
+   sans voir les couleurs). Active au clavier : contour, comme un focus. */
+.selecteur-option {
+  display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; padding: .2rem .55rem;
+  line-height: 1.4; color: #fff; cursor: pointer; user-select: none;
+  border: 1px solid var(--couleur-etiquette); border-radius: .45rem;
+  background: color-mix(in srgb, var(--couleur-etiquette) 18%, transparent);
+  transition: var(--transition-survol);
+}
+.selecteur-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.selecteur-coche { font-weight: 700; }
+.selecteur-coche:empty { display: none; }
+.selecteur-option[aria-selected="true"] {
+  font-weight: 700; background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000);
+  box-shadow: inset 0 0 0 1px var(--couleur-etiquette);
+}
+.selecteur-option:hover { background: color-mix(in srgb, var(--couleur-etiquette) 40%, #000); }
+.selecteur-option.active { outline: 2px solid var(--color-light); outline-offset: 1px; }
+.selecteur-option[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+/* « ＋ Créer « … » » : sur toute la largeur, en pointillé, comme le « + » des cartes */
+.selecteur-creer { align-self: stretch; border-style: dashed; background: none; font-weight: 700; }
+.selecteur-pied { display: flex; justify-content: flex-end; }
+/* Téléphone : cibles plus grandes au doigt */
+@media (max-width: 640px) {
+  .selecteur-option { padding: .35rem .65rem; }
+  .selecteur-champ { font-size: 16px; }   /* sous 16 px, Safari iOS zoome la page au focus du champ */
+}
+
+/* Couleur choisie trop sombre sur le fond sombre (posée par appliquerCouleur, etiquettes.js) : la bordure prend
+   la couleur du texte, sinon la tuile se confond avec le fond (étiquette sans contour visible). */
+:is(.etiquette, .etiquette-proposition, .selecteur-option)[data-couleur-sombre] {
+  border-color: color-mix(in srgb, var(--color-light) 60%, var(--couleur-etiquette));
 }
 
 /* Mode Sélectionner : un clic sur une carte la choisit (contour et coche) ; « + » et × ne servent pas ici */
@@ -765,3 +828,97 @@ html[data-sobre="oui"] .etiquettes-carte .etiquette::before { display: none; }
   background: rgba(0, 0, 0, .75); color: #fff; font-size: 1.2rem; line-height: 1; cursor: pointer;
 }
 .carte-lue .historique-retirer:hover, .carte-lue .historique-retirer:focus-visible { background: var(--tag-survol); border-color: var(--tag-survol); }
+
+/* ----- Notes des articles enregistrés (notes.js)
+   Sur les cartes de boiteCarte (.carte-fav[data-notes]) : bouton « ＋ Note » / « 📝 Note » en bas à gauche, sur la
+   ligne du « + » des étiquettes (centré) sans jamais passer dessous (largeur bornée à la moitié de la carte moins le
+   « + ») ; aperçu d'une ligne à la place de « Récupérer », ou au-dessus de lui s'il est là. Le texte de la carte
+   s'arrête au-dessus de ce qui est posé en bas (margin : un padding ne réserverait rien, le texte défile). */
+.carte-fav > .note-bouton {
+  position: absolute; left: .4rem; bottom: .4rem; z-index: 3; max-width: calc(50% - 1.6rem);
+  margin: 0; padding: .1rem .45rem; font: inherit; font-size: .75rem; line-height: 1.4; color: #fff; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border: 1px dashed var(--couleur-etiquette); border-radius: .4rem;
+  background: color-mix(in srgb, var(--couleur-etiquette) 25%, rgba(0, 0, 0, .85));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .6); transition: var(--transition-survol);
+}
+/* Avec une note : bouton plein et en gras, repérable d'un coup d'œil dans la grille (pas seulement par la couleur) */
+.carte-fav.a-note > .note-bouton { border-style: solid; font-weight: 700; background: color-mix(in srgb, var(--couleur-etiquette) 60%, #000); }
+.carte-fav > .note-bouton:hover, .carte-fav > .note-bouton:focus-visible,
+.carte-fav > .note-bouton[aria-expanded="true"] { background: var(--couleur-etiquette); color: var(--texte-sur-couleur); outline: none; }
+.carte-fav > .note-apercu {
+  position: absolute; left: .6rem; right: .6rem; bottom: 2.2rem; z-index: 3; margin: 0;
+  padding: .15rem .45rem; font-size: .68rem; line-height: 1.35; font-style: italic; color: var(--color-light); text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  border-left: 2px solid var(--couleur-etiquette); border-radius: 0 .3rem .3rem 0; background: rgba(0, 0, 0, .7);
+}
+.carte-fav.a-note .carte-corps { margin-bottom: 3.6rem; }
+.carte-fav.a-note:has(> .bouton-recuperer-fav) .carte-corps { margin-bottom: 6.6rem; }
+.carte-fav.a-note:has(> .bouton-recuperer-fav) > .note-apercu { bottom: 4.9rem; }
+/* Mode Sélectionner de Mes favoris : un clic choisit la carte, il n'ouvre pas sa note */
+#fav-grille.selection .carte-fav > .note-bouton { display: none; }
+#fav-grille.selection .carte-fav > .note-apercu { pointer-events: none; }
+
+/* Fenêtre de la note : dans <body>, placée par le JS contre le bouton (left, top, max-height) ; sur téléphone,
+   panneau en bas de l'écran (plus bas). Le contenu défile, l'en-tête et les boutons restent visibles. */
+.note-fenetre {
+  --couleur-etiquette: var(--color-fav-heart, var(--neon-coeur, #b57bff));
+  position: absolute; z-index: 200; box-sizing: border-box; width: min(30rem, calc(100vw - 1rem));
+  display: flex; flex-direction: column; gap: .5rem; padding: .7rem .8rem;
+  font-size: .9rem; line-height: 1.45; text-align: left; color: var(--color-light);
+  background: var(--fond-sombre); border: 1px solid var(--couleur-etiquette); border-radius: .7rem;
+  box-shadow: 0 .4rem 1.4rem rgba(0, 0, 0, .75);
+}
+.note-entete { display: flex; align-items: center; gap: .5rem; }
+.note-fenetre-titre { flex: 1; min-width: 0; margin: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-fenetre-titre:focus { outline: none; }
+.note-corps { display: flex; flex-direction: column; gap: .5rem; min-height: 0; flex: 1 1 auto; }
+.note-fenetre button {
+  margin: 0; padding: .35rem .9rem; font: inherit; color: var(--color-light); cursor: pointer;
+  background: var(--fond-bouton); border: 1px solid var(--couleur-etiquette); border-radius: .5rem;
+  transition: var(--transition-survol);
+}
+.note-fenetre button:hover, .note-fenetre button:focus-visible { background: var(--couleur-etiquette); color: var(--texte-sur-couleur); outline: none; }
+.note-fenetre .note-fermer { flex: none; width: 2rem; height: 2rem; padding: 0; font-size: 1.2rem; line-height: 1; }
+.note-fenetre .note-principal { font-weight: 700; }
+.note-fenetre .note-onglet[aria-pressed="true"] { font-weight: 700; background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000); }
+.note-onglets, .note-pied { display: flex; flex-wrap: wrap; gap: .4rem; }
+.note-pied { justify-content: flex-end; align-items: center; }
+.note-question .note-message { flex: 1 0 100%; }
+/* Texte rendu (lecture et aperçu) : il défile seul quand la note est longue */
+.note-rendu { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.note-rendu[hidden] { display: none; }
+.note-rendu > :is(p, ul, ol, blockquote) { margin: 0 0 .5rem; }
+.note-rendu > :last-child { margin-bottom: 0; }
+.note-rendu :is(ul, ol) { padding-left: 1.3rem; }
+.note-rendu .note-titre { font-weight: 700; font-size: 1.05em; }
+.note-rendu blockquote { padding-left: .6rem; border-left: 3px solid var(--couleur-etiquette); }
+.note-rendu code { font-family: ui-monospace, monospace; font-size: .9em; padding: 0 .25rem; border-radius: .25rem; background: rgba(255, 255, 255, .12); }
+.note-rendu a { color: var(--color-text-main); text-decoration: underline; }
+.note-champ {
+  box-sizing: border-box; width: 100%; min-height: 8rem; max-height: 50vh; resize: vertical;
+  padding: .5rem .6rem; font: inherit; color: var(--color-light);
+  background: var(--fond-bouton); border: 1px solid var(--couleur-etiquette); border-radius: .5rem;
+}
+.note-champ[hidden] { display: none; }
+.note-champ:focus { outline: 2px solid var(--couleur-etiquette); outline-offset: 1px; }
+.note-bas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .6rem; }
+.note-aide, .note-date, .note-compteur { margin: 0; font-size: .8em; opacity: .8; }
+.note-compteur { font-variant-numeric: tabular-nums; }
+.note-compteur.note-compteur-plein { opacity: 1; font-weight: 700; }
+.note-message { margin: 0; font-size: .9em; }
+.note-message[hidden] { display: none; }
+/* Téléphone : panneau en bas de l'écran, au-dessus de la barre d'onglets ; cibles plus grandes au doigt */
+@media (max-width: 640px) {
+  .carte-fav > .note-bouton { font-size: .675rem; }
+  .note-fenetre {
+    position: fixed; left: 0; right: 0; top: auto; width: auto; max-height: 75vh;
+    bottom: calc(var(--hauteur-onglets, 0px) + env(safe-area-inset-bottom, 0px));
+    border-radius: .9rem .9rem 0 0; border-bottom: 0;
+  }
+  .note-fenetre button { padding: .5rem 1rem; }
+  .note-champ { font-size: 16px; }   /* sous 16 px, Safari iOS zoome la page au focus du champ */
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .carte-fav > .note-bouton, .carte-fav > .note-apercu { border-color: CanvasText; }
+}

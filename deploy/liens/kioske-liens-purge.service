@@ -18,3 +18,20 @@ ProtectSystem=strict
 # et kioske-liens-recharger (root) la met en place.
 ProtectHome=yes
 PrivateTmp=yes
+# La purge ne fait que lire et réécrire la table dans le dossier d'état : aucun réseau (audit du 2026-12-04).
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+UMask=0027
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

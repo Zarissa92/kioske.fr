@@ -115,6 +115,29 @@ if (rechercheInput) {
   // Premier clic dans le champ : l'index se charge en avance, la première recherche est immédiate
   rechercheInput.addEventListener('focus', () => { chargerIndexArticles().catch(() => {}); }, { once: true });
 }
+// Clavier : « / » place le curseur dans la recherche, depuis n'importe où dans la page (usage courant des sites,
+// annoncé par aria-keyshortcuts et le title du champ). Pas quand on écrit déjà quelque part (le / doit s'écrire),
+// ni avec une touche de modification (raccourcis du navigateur), ni sous la carte d'article ouverte (le champ est
+// caché par son fond). Échap dans le champ le vide ; l'écouteur général d'accueil_clavier.js ferme en plus les
+// résultats (l'évènement continue sa route : pas de stopPropagation).
+function estUnChampDeSaisie(element) {
+  return !!element && (element.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName));
+}
+if (rechercheInput) {
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || estUnChampDeSaisie(e.target)) return;
+    if (document.querySelector('.carte-ouverte:not([hidden])')) return;
+    e.preventDefault();
+    rechercheInput.focus();
+    rechercheInput.select();
+  });
+  rechercheInput.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !rechercheInput.value) return;
+    rechercheInput.value = '';
+    clearTimeout(minuterieRecherche);
+  });
+}
+
 const formRecherche = document.getElementById('form-recherche');
 if (formRecherche) {
   formRecherche.addEventListener('submit', (e) => {

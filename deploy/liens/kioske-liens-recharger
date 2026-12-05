@@ -19,21 +19,49 @@ SAUVEGARDE="$ETAT/liens.map.bak"
 VERROU="$ETAT/verrou"
 TRAVAIL="$ETAT/liens.map"          # copie de travail écrite par le service des liens
 COMPTE=kioske-liens                # compte du service (deploy/liens/deployer_liens.sh)
+# --- Règles de validation (début) : bloc lu tel quel par tests/test_liens_courts.py (ValidationRoot) ---
+DOMAINE='__DOMAINE__'              # remplacé à l'installation par le domaine de kioske.cfg (deployer_liens.sh)
 
+# Script installé sans passer par deployer_liens.sh : le domaine n'est pas réglé, aucune table ne passerait.
+if [[ ! "$DOMAINE" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]]; then
+    logger -t kioske-liens -p user.err "domaine non réglé dans $0 : réinstaller avec deploy/liens/deployer_liens.sh"
+    exit 1
+fi
+# Points du domaine échappés : dans l'expression, « . » seul accepterait n'importe quel caractère (kioskeXfr).
+DOMAINE_MOTIF="${DOMAINE//./\\.}"
+
+# Deux sortes de liens (audit du 2026-12-04) :
+#   - lien du service, toujours daté : il mène seulement à une liste de favoris de ce site
+#     (https://<domaine>/menu/favoris/#liste=z… ou p…, comme liens_courts.cible). Même compromis, le service ne
+#     peut donc pas faire rediriger /l/<code> vers un autre site ;
+#   - lien écrit à la main par root dans la table en place, sans date : adresse https quelconque. Une copie venue du
+#     service (copie de travail, sauvegarde) ne peut que les recopier, jamais en ajouter (voir valide).
+MOTIF_LIEN_SERVICE='^[[:space:]]*/l/[a-z0-9-]{1,32} "https://'"$DOMAINE_MOTIF"'/menu/favoris/#liste=[zp][A-Za-z0-9_-]+";[[:space:]]*# [0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]*$'
+MOTIF_LIEN_MANUEL='^[[:space:]]*/l/[a-z0-9-]{1,32} "https://[A-Za-z0-9._/#=-]+";[[:space:]]*$'
 # Seules les formes ci-dessous sont acceptées (expressions étendues) : commentaire ou ligne vide, en-tête du bloc,
-# valeur par défaut, lien (/l/<code> entre guillemets, adresse https, date facultative), fermeture du bloc.
-MOTIF_AUTORISE='^[[:space:]]*(#.*)?$|^map \$uri \$kioske_lien \{$|^[[:space:]]*default ""[[:space:]]*;$|^\}$|^[[:space:]]*/l/[a-z0-9-]{1,32} "https://[A-Za-z0-9._/#=-]+";([[:space:]]*# [0-9]{4}-[0-9]{2}-[0-9]{2})?[[:space:]]*$'
+# valeur par défaut, l'une des deux sortes de lien, fermeture du bloc.
+MOTIF_AUTORISE='^[[:space:]]*(#.*)?$|^map \$uri \$kioske_lien \{$|^[[:space:]]*default ""[[:space:]]*;$|^\}$|'"$MOTIF_LIEN_SERVICE|$MOTIF_LIEN_MANUEL"
 
-# Vrai si le fichier a la forme permise : seulement des lignes autorisées, un seul bloc map
+# Vrai si le fichier a la forme permise : seulement des lignes autorisées, un seul bloc map.
+# Avec une référence (la table en place) : le fichier vient du service, chacun de ses liens manuels doit déjà
+# figurer, à l'identique, dans la référence. Sans référence lisible, aucun lien manuel n'est admis.
 valide() {
-    local fichier="$1" hors debuts fins
+    local fichier="$1" reference="${2:-}" hors debuts fins manuels nouveaux
     [[ -f "$fichier" ]] || return 1
     hors="$(grep -Ev -e "$MOTIF_AUTORISE" "$fichier" | wc -l)"
     [[ "$hors" -eq 0 ]] || return 1
     debuts="$(grep -c '^map \$uri \$kioske_lien {$' "$fichier" || true)"
     fins="$(grep -c '^}$' "$fichier" || true)"
-    [[ "$debuts" -eq 1 && "$fins" -eq 1 ]]
+    [[ "$debuts" -eq 1 && "$fins" -eq 1 ]] || return 1
+    [[ -n "$reference" ]] || return 0
+    manuels="$(grep -Ec -e "$MOTIF_LIEN_MANUEL" "$fichier" || true)"
+    [[ "$manuels" -eq 0 ]] && return 0
+    [[ -f "$reference" ]] || return 1
+    # « || true » : grep rend 1 quand il ne trouve rien, ce qui arrêterait le script (set -e, pipefail)
+    nouveaux="$({ grep -E -e "$MOTIF_LIEN_MANUEL" "$fichier" || true; } | { grep -Fxv -f "$reference" || true; } | wc -l)"
+    [[ "$nouveaux" -eq 0 ]]
 }
+# --- Règles de validation (fin) ---
 
 # Remet la copie de travail du service au contenu de la table en place (après un refus), pour que la création
 # suivante reparte d'une table acceptée et non de la ligne refusée.
@@ -58,8 +86,8 @@ if [[ -L "$TRAVAIL" ]]; then
     exit 1
 fi
 if [[ -f "$TRAVAIL" ]]; then
-    if ! valide "$TRAVAIL"; then
-        logger -t kioske-liens -p user.err "copie de travail refusée : une ligne n'a pas la forme permise"
+    if ! valide "$TRAVAIL" "$TABLE"; then
+        logger -t kioske-liens -p user.err "copie de travail refusée : une ligne n'a pas la forme permise (ou lien manuel ajouté)"
         remettre_copie || true
         exit 1
     fi
@@ -94,7 +122,7 @@ else
     logger -t kioske-liens -p user.err "nginx refuse la table : $sortie"
 fi
 
-if valide "$SAUVEGARDE"; then
+if valide "$SAUVEGARDE" "$TABLE"; then   # écrite par le service : mêmes règles que sa copie de travail
     cp -p "$SAUVEGARDE" "$TABLE"
     if valide "$TABLE" && nginx -t >/dev/null 2>&1; then
         systemctl reload nginx

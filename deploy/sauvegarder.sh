@@ -16,8 +16,17 @@
 #                  tests/node_modules/, __pycache__.
 #   racine-web/    la racine servie par nginx (RACINE_WEB, /srv/kioske.fr par défaut) : régénérable, mais
 #                  copié pour une restauration immédiate.
-#   systeme/       certificats Let's Encrypt (/etc/letsencrypt), nginx (/etc/nginx), fail2ban (/etc/fail2ban),
-#                  unités systemd du site et des bots (/etc/systemd/system/kioske-* et mastodon-*).
+#   systeme/       certificats Let's Encrypt (/etc/letsencrypt), nginx (/etc/nginx, dont la table des liens courts
+#                  kioske-liens.map), fail2ban (/etc/fail2ban), toutes les unités systemd du site et des bots
+#                  (/etc/systemd/system/kioske-* et mastodon-*, relevées à chaque passage : une unité ajoutée est
+#                  prise sans retoucher ce script), et le service des liens courts : son état
+#                  (/var/lib/kioske-liens : historique des créations, sauvegarde de la table) et ses copies
+#                  installées (/usr/local/lib/kioske-liens, /usr/local/sbin/kioske-liens-recharger, où
+#                  deployer_liens.sh a posé le domaine).
+#
+# Restauration du service des liens courts : lancer d'abord deploy/liens/deployer_liens.sh, qui crée le compte
+# kioske-liens, puis extraire l'archive système en root (tar garde les propriétaires par leur nom : sans le compte,
+# /var/lib/kioske-liens reviendrait à un numéro inconnu et le service ne pourrait plus y écrire).
 #
 # Les sauvegardes vont dans ~/kioske-sauvegardes (dossier de l'utilisateur propriétaire du projet), en 700 ; les
 # archives sont en 600. Elles contiennent des secrets (clés privées des certificats, jetons Mastodon) : ne jamais
@@ -45,18 +54,14 @@ CHEMINS_SYSTEME=(
     /etc/letsencrypt
     /etc/nginx
     /etc/fail2ban
-    /etc/systemd/system/kioske-veille.service
-    /etc/systemd/system/kioske-veille.timer
-    /etc/systemd/system/kioske-liens.service
-    /etc/systemd/system/kioske-liens-purge.service
-    /etc/systemd/system/kioske-liens-purge.timer
-    /etc/systemd/system/kioske-liens-recharger.service
-    /etc/systemd/system/kioske-liens-recharger.path
-    /etc/systemd/system/mastodon-articles.service
-    /etc/systemd/system/mastodon-articles.timer
-    /etc/systemd/system/mastodon-plus-lus.service
-    /etc/systemd/system/mastodon-plus-lus.timer
+    /var/lib/kioske-liens
+    /usr/local/lib/kioske-liens
+    /usr/local/sbin/kioske-liens-recharger
 )
+# Unités systemd : relevées par motif à chaque sauvegarde (la liste écrite à la main oubliait les unités
+# ajoutées depuis, dont kioske-sauvegarde elle-même). Les dossiers de surcharge (<unité>.d/) suivent le motif.
+UNITES_SYSTEMD="${UNITES_SYSTEMD:-/etc/systemd/system}"
+MOTIFS_UNITES=('kioske-*' 'mastodon-*')
 
 ACTION="${1:-aide}"
 SIMULATION=0
@@ -162,12 +167,20 @@ sauvegarder() {
         fi
     fi
 
-    # 3. Système : certificats, nginx, fail2ban, unités systemd
-    local presents=()
+    # 3. Système : certificats, nginx, fail2ban, service des liens courts, unités systemd
+    local presents=() motif unites=()
     for chemin in "${CHEMINS_SYSTEME[@]}"; do
         [[ -e "$chemin" ]] && presents+=("${chemin#/}")
     done
-    info "3/3 système : ${#presents[@]} élément(s) (certificats, nginx, fail2ban, systemd)"
+    # nullglob : un motif sans correspondance ne donne rien (sinon tar recevrait le motif tel quel et échouerait)
+    shopt -s nullglob
+    for motif in "${MOTIFS_UNITES[@]}"; do
+        for chemin in "$UNITES_SYSTEMD"/$motif; do unites+=("${chemin#/}"); done
+    done
+    shopt -u nullglob
+    (( ${#unites[@]} )) || avert "Aucune unité systemd kioske-* ni mastodon-* dans $UNITES_SYSTEMD"
+    presents+=("${unites[@]}")
+    info "3/3 système : ${#presents[@]} élément(s) (certificats, nginx, fail2ban, liens courts, ${#unites[@]} unité(s) systemd)"
     if (( SIMULATION )); then
         echo "   [simulation] tar … -C / ${presents[*]} -> systeme-$date_jour.tar.gz"
     else

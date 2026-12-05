@@ -14,8 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="KiosKe.fr">
-<style>
-${css}</style>
+${feuille_style}
 ${script_theme}
 <script type="application/json" id="kioske-donnees">${donnees_json}</script>
 
@@ -24,7 +23,7 @@ ${script_theme}
 <body data-page="rss">
 ${barre_haut}
 ${panneaux_communs}
-<main class="panel">
+<main id="contenu" tabindex="-1" class="panel">
   <p class="kicker">// ${domaine} flux RSS</p>
   <h1>${nom_site}</h1>
   <p class="sub">Le flux RSS du ${domaine_echappe}, à suivre dans votre lecteur</p>

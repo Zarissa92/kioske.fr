@@ -10,6 +10,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from .config import BUILD, CACHE_DIR, DELAI_ECHEC, STATIC
+from .droits import photo_autorisee
 from .images import telecharger_en_memoire
 
 ECHECS_PREVIEWS = CACHE_DIR / "previews_echecs.json"
@@ -53,14 +54,17 @@ FONT_TITLE = _police(60, 700)
 FONT_META = _police(40)
 FONT_LETTRE = _police(360, 800)   # lettre de repli, au centre de la zone d'image
 
-# Version des cartes : elle entre dans le nom du fichier (<empreinte>-v4.jpg). Une carte d'une autre version n'est
+# Version des cartes : elle entre dans le nom du fichier (<empreinte>-v5.jpg). Une carte d'une autre version n'est
 # plus lue ni retirée par le build : quand on augmente VERSION_PREVIEW, il faut refaire et retirer les anciennes
 # à la main. Les cartes v1 à v3 ont toutes été refaites et retirées (2026-11-24).
 # v2 (2026-11-19) : police du site, lettre de repli tirée de la source.
 # v3 (2026-11-19) : image de l'aperçu de la page quand le flux n'en donne pas.
 # v4 (2026-11-20) : JPEG au lieu de PNG. Le PNG gardait la photo presque sans compression (1 à 2 Mo par carte,
 # téléchargés par chaque robot qui lit og:image) ; en JPEG, 200 à 300 Ko pour la même carte.
-VERSION_PREVIEW = 4
+# v5 (2026-12-03) : photo seulement pour une source autorisée (kioske/droits.py), lettre de repli sinon. Une carte
+# copie la photo sur le serveur du KiosKe : sans accord, c'est une reproduction (docs/analyse-juridique.md).
+# Les cartes v4 (avec photo) sont à retirer à la main de build/ et de la racine web.
+VERSION_PREVIEW = 5
 EXTENSION_PREVIEW = ".jpg"
 QUALITE_JPEG = 82
 
@@ -187,7 +191,7 @@ def generer_preview(image_path: str | None, titre: str, meta: str, link: str) ->
 
 
 def preview_local(link: str, image_path: str | None, titre: str, meta: str, telecharger: bool = True) -> str:
-    """Chemin relatif à la racine de la carte d'un lien (ex. img/previews/<empreinte>-v4.jpg). La génère si elle
+    """Chemin relatif à la racine de la carte d'un lien (ex. img/previews/<empreinte>-v5.jpg). La génère si elle
     n'existe pas. Chaîne vide si telecharger est faux et qu'elle n'existe pas, ou en cas d'erreur."""
     nom = nom_preview(link)
     preview_path = BUILD / DOSSIER_PREVIEWS / nom
@@ -239,7 +243,8 @@ def generer_previews(articles: list[dict], images: dict[str, str], telecharger: 
         if link in echecs and maintenant - echecs[link] < DELAI_ECHEC:
             continue
 
-        image_path = images.get(link)
+        # Photo de l'article seulement pour une source autorisée : sinon la carte prend la lettre de repli
+        image_path = images.get(link) if photo_autorisee(link) else None
         # Corriger le chemin de l'image (BUILD/ / dossier)
         if image_path and not image_path.startswith("https://"):
             image_path = str(BUILD / image_path)

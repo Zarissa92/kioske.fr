@@ -11,7 +11,7 @@ import hashlib
 import json
 import re
 
-from .config import CFG, CONFIG, PAQUET
+from .config import CFG, CONFIG, PAQUET, STATIC
 from .config import GALERIES_DEFAUT, CHAINES_TWITCH, FLUX_RSS
 from .sources import read_categories, read_panneaux
 from .texte import esc, slug_categorie
@@ -139,6 +139,20 @@ def charger_css_theme() -> str:
     return lire_css_theme(css_fichier)
 
 
+def nom_avec_empreinte(prefixe: str, texte: str, extension: str) -> str:
+    """Nom de fichier qui porte une empreinte du contenu (ex. kioske.1d48c2ef2aeb.css). Un contenu modifié porte un
+    autre nom : nginx peut donc le servir avec un cache d'un an (immutable), sans risque de copie périmée."""
+    return f"{prefixe}.{hashlib.sha256(texte.encode('utf-8')).hexdigest()[:12]}.{extension}"
+
+
+# Script des thèmes (static/theme.js), servi sous un nom à empreinte dans /js/ : chargé sans « defer » dans <head>
+# (il pose le thème avant l'affichage), il bloque la page. Sous le nom fixe /theme.js, le service worker le
+# revérifiait auprès du serveur à chaque page (un aller-retour avant l'affichage) ; avec l'empreinte, il vient du
+# cache. /theme.js reste copié tel quel (static/) pour les pages encore en cache qui l'appellent.
+JS_THEME = (STATIC / "theme.js").read_text(encoding="utf-8")
+NOM_SCRIPT_THEME = nom_avec_empreinte("theme", JS_THEME, "js")
+
+
 def _morceaux_de_page() -> tuple[str, str, str, str]:
     """Les quatre morceaux que chaque page reprend tels quels (voir les constantes ci-dessous)."""
     themes, defaut = charger_themes()
@@ -163,7 +177,7 @@ def _morceaux_de_page() -> tuple[str, str, str, str]:
           for t in themes]},
         ensure_ascii=False).replace("</", "<\\/")
     script = (f'<script type="application/json" id="kioske-themes">{donnees}</script>\n'
-              '<script src="/theme.js"></script>')
+              f'<script src="/js/{NOM_SCRIPT_THEME}"></script>')
     boutons = "".join(
         f'<button type="button" class="theme-bouton" data-theme-id="{esc(t["id"])}"'
         f' aria-pressed="{"true" if t["id"] == defaut else "false"}">{esc(t["nom"])}</button>'
@@ -182,9 +196,18 @@ CSS_FAVORIS = (PAQUET / "style_favoris.css").read_text(encoding="utf-8") + "\n" 
 # CSS_MENU : mise en page de la page Menu et de la barre du haut (kioske/style_menu.css),
 # ajouté à l'accueil et à la page Menu.
 CSS_MENU = (PAQUET / "style_menu.css").read_text(encoding="utf-8")
+# CSS_SITE : la feuille commune à toutes les pages (sauf la page d'entrée, qui a son thème à elle), servie à part
+# sous un nom à empreinte (/css/kioske.<empreinte>.css, écrite par construction.ecrire_fichiers_versionnes).
+# Avant le 2026-11-30, elle était recopiée dans un <style> de chaque page : 135 Ko retéléchargés à chaque page
+# (le navigateur ne peut pas garder un <style> d'une page à l'autre) et environ 600 Mo dans build/articles/.
+CSS_SITE = CSS + "\n" + CSS_FAVORIS + "\n" + CSS_MENU
+NOM_FEUILLE = nom_avec_empreinte("kioske", CSS_SITE, "css")
+# Balise à mettre dans <head>, avant SCRIPT_THEME : theme.js ajoute la feuille du thème choisi après elle (ordre
+# de la cascade : la surcouche du thème l'emporte sur la feuille commune).
+BALISE_FEUILLE = f'<link rel="stylesheet" href="/css/{NOM_FEUILLE}">'
 # ATTRIBUTS_HTML : attributs du thème par défaut, à poser sur <html>.
 # VARIABLES_HTML : sa variable CSS, à mettre dans l'attribut style de <html>.
-# SCRIPT_THEME   : à mettre dans <head> — liste des thèmes, puis static/theme.js.
+# SCRIPT_THEME   : à mettre dans <head> — liste des thèmes, puis static/theme.js (sous son nom à empreinte).
 # CHOIX_THEME    : boutons de choix du thème (sans JavaScript, seul le thème par défaut s'affiche).
 ATTRIBUTS_HTML, VARIABLES_HTML, SCRIPT_THEME, CHOIX_THEME = _morceaux_de_page()
 

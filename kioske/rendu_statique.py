@@ -7,11 +7,12 @@ from urllib.parse import urlparse, quote
 from zoneinfo import ZoneInfo
 
 from .config import NOM_SITE, URL_SITE
+from .droits import mention_autorisation, texte_publiable
 from .images import image_affichable
 from .gabarits import remplir
 from .texte import esc, adresse_sure, article_id, slug_article, slug_categorie
 from .rendu import valeurs_barre
-from .themes import ATTRIBUTS_HTML, CSS, SCRIPT_THEME, VARIABLES_HTML
+from .themes import ATTRIBUTS_HTML, BALISE_FEUILLE, SCRIPT_THEME, VARIABLES_HTML
 
 # Le style de la carte ouverte est dans kioske/style.css (« Carte d'article ouverte »).
 
@@ -30,7 +31,12 @@ def render_article_page(item: dict, preview: dict, prev_article: dict | None = N
     """
     title = preview.get("title") or item["title"]
     summary = item["summary"] or preview.get("description", "")
-    contenu = item.get("content") or summary
+    # Texte complet seulement pour une source autorisée (kioske/droits.py) ; sinon le résumé court, qui reste une
+    # courte citation. Sans résumé dans le flux : la description de l'aperçu, déjà coupée à 220 caractères.
+    contenu = texte_publiable(item) or summary
+    mention = mention_autorisation(item["link"])
+    # Une licence libre (CC BY-SA…) demande d'indiquer la licence à côté du texte repris
+    mention_droits = f'<p class="meta article-licence">Texte repris : {esc(mention)}</p>' if mention else ""
     image = preview.get("image") or item["image"] or ""
     date = item["date"]
     host = urlparse(item["link"]).netloc.removeprefix("www.")
@@ -97,13 +103,14 @@ def render_article_page(item: dict, preview: dict, prev_article: dict | None = N
         meta_og_image=meta_og_image,
         meta_og_dimensions=meta_og_dimensions,
         meta_twitter_image=meta_twitter_image,
-        css=CSS + "\n" + (barre or valeurs_barre())["css_barre"],
+        feuille_style=BALISE_FEUILLE,
         script_theme=SCRIPT_THEME,
         media=media,
         date=date_html,
         site_origine=esc(host),
         source=esc(source),
         contenu=esc(contenu),
+        mention_droits=mention_droits,
         lien_origine=esc(adresse_sure(item["link"], "")),
         boutons_navigation=nav_buttons,
     )
@@ -162,7 +169,7 @@ def render_category_page(category_name: str, articles: list[dict],
         nom_site_echappe=esc(NOM_SITE),
         nom_site=NOM_SITE,
         adresse_canonique=canonical,
-        css=CSS + "\n" + barre["css_barre"],
+        feuille_style=BALISE_FEUILLE,
         script_theme=SCRIPT_THEME,
         grille="".join(sources_html),
     )

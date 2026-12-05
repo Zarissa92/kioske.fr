@@ -30,6 +30,7 @@ def json_pour_page(donnees) -> str:
 
 # Toutes les pages
 JS_SERVICE_WORKER = lire("service_worker.js")      # enregistrement de /sw.js
+JS_BARRE = lire("barre.js")                        # barre du haut : bouton de la page courante (aria-current)
 # Accueil
 JS_DONNEES_ACCUEIL = lire("donnees_accueil.js")    # lit le JSON « kioske-donnees » de la page
 JS_IMAGES_REPLI = lire("images_repli.js")          # images qui ne chargent pas : repli (data-repli), sans onerror
@@ -55,6 +56,8 @@ JS_FAVORIS = lire("favoris.js")                    # ♡ des articles, favoris e
 JS_HISTORIQUE = lire("historique.js")                # historique des lectures (« Lire sur … »), onglet « Lus » de Mes favoris
 JS_MYTHIQUES = lire("mythiques.js")                      # « Récupérer » des articles du top du jour, cartes mythiques
 JS_ETIQUETTES = lire("etiquettes.js")              # étiquettes des favoris : stockage, saisie, « + » des cartes d'article
+JS_NOTES = lire("notes.js")                        # notes en Markdown des articles enregistrés : stockage, rendu, fenêtre. Avant favoris.js
+# dans le bundle : ses constantes (let, const) doivent exister avant tout appel de boiteCarte.
 JS_FAVORIS_PARTAGE = lire("favoris_partage.js")  # partager ses favoris par un lien (#liste=…) et ajouter ceux d'une liste reçue
 JS_PARTAGE = lire("partage.js")                    # bouton 📤 des articles
 JS_INSTALLATION_PWA = lire("installation_pwa.js")  # invite d'installation, bouton « Installer l'app »
@@ -66,7 +69,7 @@ JS_PAGE_RSS = lire("page_rss.js")
 # Bundle unique : tout le JavaScript des pages, dans un ordre fixe. Son nom porte une empreinte du contenu
 # (cache longue durée sans risque). Écrit dans build/js/ par construction.py.
 import hashlib as _hashlib
-ORDRE_BUNDLE = [JS_DONNEES_ACCUEIL, JS_SERVICE_WORKER, JS_IMAGES_REPLI, JS_GALERIE, JS_FAVORIS, JS_HISTORIQUE, JS_MYTHIQUES, JS_ETIQUETTES, JS_FAVORIS_PARTAGE, JS_PARTAGE,
+ORDRE_BUNDLE = [JS_DONNEES_ACCUEIL, JS_SERVICE_WORKER, JS_BARRE, JS_IMAGES_REPLI, JS_GALERIE, JS_NOTES, JS_FAVORIS, JS_HISTORIQUE, JS_MYTHIQUES, JS_ETIQUETTES, JS_FAVORIS_PARTAGE, JS_PARTAGE,
                 JS_ACCUEIL, JS_ACCUEIL_PERSONNALISATION, JS_FLUX_PERSONNALISE, JS_NOUVEAUTES, JS_COLLECTION, JS_NOTIFICATIONS, JS_RAFRAICHISSEMENT, JS_CARTE_OUVERTE,
                 JS_RETOUR_APP, JS_INSTALLATION_PWA, JS_PAGE_ARTICLE, JS_PAGE_CATEGORIE, JS_PAGE_RSS]
 JS_BUNDLE = "\n".join(ORDRE_BUNDLE)

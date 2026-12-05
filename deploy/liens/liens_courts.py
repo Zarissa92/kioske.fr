@@ -9,7 +9,8 @@
 #
 # Sécurité :
 #   - l'adresse de la liste est construite ici, à partir du domaine réglé par le déploiement : le client ne fournit
-#     que le fragment « z… » ou « p… » en base64url, contrôlé par une expression stricte (aucun guillemet, aucun « ; ») ;
+#     que le fragment « z… » ou « p… » en base64url, contrôlé par une expression stricte (aucun guillemet, aucun « ; »,
+#     aucun retour à la ligne : fullmatch) ;
 #   - jamais de redirection vers une adresse venue du client ;
 #   - corps limité à 16 Ko, JSON seulement, GET/HEAD/autres verbes refusés ;
 #   - nombre de créations par heure et de liens dans la table bornés ; les liens de plus de 30 jours sont retirés ;
@@ -41,6 +42,9 @@ CHEMIN_PAGE = "/menu/favoris/"
 PREFIXE = "#liste="
 ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"   # sans i, l, o, 0, 1 : pas de confusion à la lecture
 CODE_LONG = 8
+# Ces expressions s'emploient avec fullmatch, jamais match : en Python, « $ » accepte aussi un « \n » final. Une liste
+# « z…\n » passait, coupait sa ligne en deux dans la table, et le service root refusait toute la copie de travail :
+# les liens créés juste avant par d'autres visiteurs étaient perdus (audit du 2026-12-04).
 REGEX_DOMAINE = re.compile(r"^[a-z0-9.-]{3,253}$")
 REGEX_LISTE = re.compile(r"^[zp][A-Za-z0-9_-]{8,12000}$")
 REGEX_LIGNE = re.compile(
@@ -125,7 +129,7 @@ def purger(lignes, aujourdhui):
     limite = aujourdhui - datetime.timedelta(days=DUREE_JOURS)
     gardees, retires = [], 0
     for ligne in lignes:
-        m = REGEX_LIGNE.match(ligne.strip())
+        m = REGEX_LIGNE.fullmatch(ligne.strip())
         if m and m.group(3) and datetime.date.fromisoformat(m.group(3)) < limite:
             retires += 1
             continue
@@ -167,7 +171,7 @@ def creer(table, etat, domaine, liste, maintenant=None):
         fin = structure(lignes)
         existants = {}
         for ligne in lignes:
-            m = REGEX_LIGNE.match(ligne.strip())
+            m = REGEX_LIGNE.fullmatch(ligne.strip())
             if m:
                 existants[m.group(1)] = m.group(2)
         for code, url in existants.items():
@@ -238,7 +242,7 @@ class Gestion(http.server.BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             return self.envoyer(400, {"erreur": "JSON invalide"})
         liste = donnees.get("liste") if isinstance(donnees, dict) else None
-        if not isinstance(liste, str) or not REGEX_LISTE.match(liste):
+        if not isinstance(liste, str) or not REGEX_LISTE.fullmatch(liste):
             return self.envoyer(400, {"erreur": "liste invalide"})
         try:
             code = creer(self.table, self.etat, self.domaine, liste)
@@ -262,7 +266,7 @@ def main(argv):
     domaine = os.environ.get("KIOSKE_DOMAINE", "kioske.fr")
     table = os.environ.get("KIOSKE_LIENS_TABLE", "/etc/nginx/kioske-liens.map")
     etat = os.environ.get("KIOSKE_LIENS_ETAT", "/var/lib/kioske-liens")
-    if not REGEX_DOMAINE.match(domaine):
+    if not REGEX_DOMAINE.fullmatch(domaine):
         sys.exit("domaine invalide")
     if "--purger" in argv:
         print(f"{purger_table(table, etat)} lien(s) expiré(s) retiré(s)")

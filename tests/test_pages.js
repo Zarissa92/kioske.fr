@@ -78,6 +78,26 @@ const { attendre, charger, clic, touche, panneauOuvert, nbFavoris, premierArticl
   clic(w, d.querySelector('.share-btn')); await attendre();
   t.verif('📤 partage l\'adresse sans « from »', partages.length === 1 && partages[0].url === 'https://kioske.test/articles/' + art + '/');
   t.verif('aucun onclick, aucun script à part', !d.querySelector('[onclick]') && !d.querySelector('script[src="/app.js"]'));
+  // cheminInterne (accueil_favoris.js) : seul un chemin du site passe. « /<tab>/exemple.org » devient « //exemple.org »
+  // pour le navigateur (redirection vers un autre site par le bouton Retour, audit du 2026-12-04).
+  t.verif('cheminInterne : chemin du site gardé', w.cheminInterne('/categories/x/?p=2#a') === '/categories/x/?p=2#a');
+  const sorties = ['/\t/exemple.org', '/\n/exemple.org', '//exemple.org', '/\\exemple.org', '/\\\\exemple.org',
+    'https://exemple.org/', 'javascript:alert(1)', ' /x', '', null];
+  const passees = sorties.filter(a => w.cheminInterne(a) !== null);
+  t.verif('cheminInterne : adresses hors du site refusées', passees.length === 0, JSON.stringify(passees));
+  t.verif('adresseSure : « /<tab>/exemple.org » refusé, https gardé',
+    w.adresseSure('/\t/exemple.org') === '#' && w.adresseSure('https://exemple.org/a') === 'https://exemple.org/a');
+  t.verif('aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '));
+  t.fin();
+
+  // ---------- page d'article : paramètre « from » vers un autre site
+  t = suite('Page d\'article : retour hors du site refusé');
+  ({ w, d, erreurs } = charger('articles/' + art + '/index.html', '/articles/' + art + '/?from=%2F%09%2Fexemple.org'));
+  await attendre(300);
+  const liensNav = [...d.querySelectorAll('.nav-prev, .nav-next')].map(a => a.getAttribute('href') || '');
+  // Au moins un lien : sans lui, la vérification suivante passerait sans rien vérifier
+  t.verif('la page a un lien Précédent ou Suivant', liensNav.length > 0);
+  t.verif('Précédent/Suivant ne recopient pas un « from » hors du site', liensNav.every(h => !h.includes('from=')), liensNav.join(' '));
   t.verif('aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '));
   t.fin();
 

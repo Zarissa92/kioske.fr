@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import filecmp
+import gzip
 import hashlib
 import json
 import re
@@ -39,7 +40,7 @@ from .javascript import JS_BUNDLE, NOM_BUNDLE
 from .menu import ecrire_fichier, ecrire_menu
 from .mythiques import libelles_types, types_des_articles
 from .previews import generer_previews
-from .rendu import FICHIER_DONNEES_PANNEAUX, FICHIER_NOUVEAUTES, donnees_nouveautes, render_page, render_rss_page
+from .rendu import FICHIER_DONNEES_PANNEAUX, FICHIER_GALERIES, FICHIER_NOUVEAUTES, donnees_nouveautes, render_page, render_rss_page
 from .rendu_statique import render_article_page, render_category_page
 from .rss import render_rss
 from .semaine import noter_top_du_jour
@@ -122,15 +123,26 @@ def limiter_par_source(items: list[dict], maximum: int) -> list[dict]:
 
 # ----- JavaScript, thèmes, fichiers statiques -------------------------------------------------------------
 
-def ecrire_bundle_js() -> None:
-    """Écrit build/js/kioske.<empreinte>.js (tout le JavaScript des pages) et retire les anciens bundles.
-    L'empreinte dans le nom permet un cache de longue durée : un JS modifié porte un autre nom (javascript.py)."""
-    dossier = BUILD / "js"
-    dossier.mkdir(parents=True, exist_ok=True)
-    for ancien in dossier.glob("kioske.*.js"):
-        if ancien.name != NOM_BUNDLE:
+def ecrire_versionne(dossier: str, nom: str, texte: str) -> None:
+    """Écrit build/<dossier>/<nom>, un fichier dont le nom porte une empreinte du contenu (<préfixe>.<empreinte>.<ext>),
+    et retire de build/ ses versions précédentes (même préfixe, même extension). Le cache d'un an (nginx, immutable)
+    est sans risque : un contenu modifié porte un autre nom. publication.py garde les dernières versions en ligne."""
+    prefixe, _, extension = nom.split(".")
+    cible = BUILD / dossier
+    cible.mkdir(parents=True, exist_ok=True)
+    for ancien in cible.glob(f"{prefixe}.*.{extension}"):
+        if ancien.name != nom:
             ancien.unlink()
-    ecrire_si_change(dossier / NOM_BUNDLE, JS_BUNDLE)
+    ecrire_si_change(cible / nom, texte)
+
+
+def ecrire_fichiers_versionnes() -> None:
+    """Les trois fichiers à empreinte que chaque page appelle : le bundle JavaScript (javascript.py), le script des
+    thèmes et la feuille de style commune (themes.py)."""
+    from .themes import CSS_SITE, JS_THEME, NOM_FEUILLE, NOM_SCRIPT_THEME
+    ecrire_versionne("js", NOM_BUNDLE, JS_BUNDLE)
+    ecrire_versionne("js", NOM_SCRIPT_THEME, JS_THEME)
+    ecrire_versionne("css", NOM_FEUILLE, CSS_SITE)
 
 
 def copier_css_themes() -> None:
@@ -240,6 +252,9 @@ def ecrire_sitemap() -> int:
 # Version du cache du service worker : empreinte des fichiers qu'il met en cache (static/ et les feuilles
 # de thème). Elle change seulement si l'un d'eux change, donc un build sans changement ne vide pas le cache.
 MOTIF_VERSION_SW = re.compile(r"const CACHE_VERSION = '[^']*';")
+# Ligne de static/sw.js remplacée par les fichiers à empreinte à mettre en cache dès l'installation : sans eux, une
+# page gardée pour le hors-ligne s'afficherait sans style tant que le visiteur n'a pas rechargé une page en ligne.
+MARQUE_FICHIERS_SW = "  // FICHIERS_VERSIONNES :"
 
 
 def version_service_worker() -> str:
@@ -250,7 +265,12 @@ def version_service_worker() -> str:
     sources += sorted(PAQUET.glob("style_*.css"))
     sources += sorted((PAQUET / "js").glob("*.js"))   # bundle : un changement de JS renouvelle le cache du SW
     sources.append(STATIC / "sw.js")  # le texte du service worker compte aussi (liste des fichiers en cache)
+    from .themes import NOM_FEUILLE, NOM_SCRIPT_THEME
+    versionnes = [f"/css/{NOM_FEUILLE}", f"/js/{NOM_SCRIPT_THEME}", f"/js/{NOM_BUNDLE}"]
     empreinte = hashlib.sha256()
+    # Les noms à empreinte entrent dans le calcul : la feuille commune dépend aussi de kioske.cfg (couleurs des
+    # mythiques), hors des fichiers lus ci-dessous. Un nouveau nom donne une nouvelle version, donc un nouveau cache.
+    empreinte.update("\0".join(versionnes).encode("utf-8") + b"\0")
     for fichier in sources:
         # Le nom entre dans le calcul (un fichier renommé change la version) ; « \0 » sépare nom et contenu
         # pour que deux découpages différents ne donnent pas la même suite d'octets.
@@ -263,8 +283,59 @@ def version_service_worker() -> str:
     # Arrêt net si la ligne a disparu de static/sw.js : sinon le cache ne serait plus jamais renouvelé
     if remplacements != 1:
         raise SystemExit("build/sw.js : ligne CACHE_VERSION introuvable")
+    lignes = nouveau.split("\n")
+    places = [i for i, ligne in enumerate(lignes) if ligne.startswith(MARQUE_FICHIERS_SW)]
+    if len(places) != 1:
+        raise SystemExit("build/sw.js : ligne FICHIERS_VERSIONNES introuvable")
+    lignes[places[0]] = "  " + " ".join(f"'{adresse}'," for adresse in versionnes) + "   // noms à empreinte (build)"
+    nouveau = "\n".join(lignes)
     ecrire_si_change(cible, nouveau)
     return version
+
+
+# ----- Compression préalable (nginx : gzip_static) ----------------------------------------------------------
+
+# nginx compressait chaque fichier texte à chaque requête (niveau 5) : articles-index.json (5 Mo) à chaque recherche.
+# Avec « gzip_static on; », il sert directement <fichier>.gz quand le navigateur accepte gzip : plus de calcul au
+# moment de la requête, et un niveau 9 (un peu plus petit) payé une seule fois, au build.
+EXTENSIONS_COMPRESSEES = {".html", ".css", ".js", ".json", ".xml", ".svg", ".txt"}
+TAILLE_MIN_COMPRESSION = 1024   # comme gzip_min_length : en dessous, l'en-tête gzip coûte plus qu'il ne rapporte
+DOSSIERS_SANS_COMPRESSION = {"img"}   # images : déjà compressées, et des milliers de fichiers à parcourir pour rien
+
+
+def compresser_fichiers() -> tuple[int, int]:
+    """Écrit <fichier>.gz à côté de chaque fichier texte de build/ dont la copie compressée manque ou est plus ancienne
+    que lui, et retire les .gz orphelins ou devenus inutiles. Renvoie (compressés, retirés).
+
+    En dernier dans le build : un fichier modifié après ce passage garderait un .gz périmé, que nginx servirait à la
+    place du fichier. La date suffit à repérer un fichier modifié : ecrire_si_change et copier_si_change ne touchent
+    pas un fichier identique, donc un build sans changement ne recompresse rien."""
+    compresses = retires = 0
+    for fichier in BUILD.rglob("*"):
+        relatif = fichier.relative_to(BUILD)
+        if relatif.parts[0] in DOSSIERS_SANS_COMPRESSION or not fichier.is_file() or fichier.suffix == ".tmp":
+            continue
+        if fichier.suffix == ".gz":
+            # Orphelin : le fichier d'origine a disparu (ancien bundle, page retirée)
+            if not fichier.with_suffix("").is_file():
+                fichier.unlink()
+                retires += 1
+            continue
+        copie = fichier.with_name(fichier.name + ".gz")
+        if fichier.suffix not in EXTENSIONS_COMPRESSEES or fichier.stat().st_size < TAILLE_MIN_COMPRESSION:
+            if copie.exists():   # fichier devenu trop petit : nginx compressera à la volée, ou servira tel quel
+                copie.unlink()
+                retires += 1
+            continue
+        if copie.exists() and copie.stat().st_mtime_ns >= fichier.stat().st_mtime_ns:
+            continue
+        # mtime=0 : même contenu, mêmes octets (pas de date dans l'en-tête gzip) ; copier_si_change ne recopie
+        # donc pas dans la racine web un .gz identique. Écriture atomique : nginx ne lit jamais un .gz à moitié écrit.
+        temporaire = copie.with_name(copie.name + ".tmp")
+        temporaire.write_bytes(gzip.compress(fichier.read_bytes(), compresslevel=9, mtime=0))
+        temporaire.replace(copie)
+        compresses += 1
+    return compresses, retires
 
 
 # ----- Les plus lus et le top du jour ---------------------------------------------------------------------
@@ -416,9 +487,11 @@ def ecrire_page(items: list[dict], previews: dict[str, dict], categories: dict[s
     ecrire_fichier(BUILD / FICHIER_NOUVEAUTES, json.dumps(nouveautes, ensure_ascii=False, separators=(",", ":")))
     print(f"   • Nouveautés : {len(nouveautes['articles'])} arrivée(s) sur {len(nouveautes['sources'])} source(s) cette semaine")
 
-    page, donnees_panneaux = render_page(items, previews, categories, panneaux, classement, PLUS_LUS_JOURS, top_jour=top)
-    # Données des panneaux d'abord : la nouvelle page ne doit pas précéder ses données
+    page, donnees_panneaux, donnees_galeries = render_page(items, previews, categories, panneaux, classement,
+                                                           PLUS_LUS_JOURS, top_jour=top)
+    # Données des panneaux et des galeries d'abord : la nouvelle page ne doit pas précéder ses données
     ecrire_fichier(BUILD / FICHIER_DONNEES_PANNEAUX, donnees_panneaux)
+    ecrire_fichier(BUILD / FICHIER_GALERIES, donnees_galeries)
     sortie = BUILD / DOSSIER_KIOSQUE / NOM_PAGE
     ecrire_fichier(sortie, page)
     print(f"OK : {len(items)} article(s) écrits dans {sortie.relative_to(ROOT)}")
@@ -788,11 +861,14 @@ def construire(args: argparse.Namespace) -> None:
 
         # === 9. Fichiers statiques : en dernier, le service worker prend l'empreinte de tout le reste ===
         print("9. COPIE DES FICHIERS STATIQUES")
-        ecrire_bundle_js()
+        ecrire_fichiers_versionnes()
         copier_css_themes()
         copier_statiques()
         print(f"   → Sitemap : {ecrire_sitemap()} adresse(s)")
         print(f"   → Service worker : {version_service_worker()}")
+        # Toujours en tout dernier : voir compresser_fichiers
+        compresses, retires = compresser_fichiers()
+        print(f"   → Copies gzip : {compresses} écrite(s), {retires} retirée(s)")
         print("   → Fichiers statiques copiés\n")
 
         print("=" * 60)

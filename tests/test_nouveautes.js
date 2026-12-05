@@ -53,7 +53,8 @@ const favori = (i, ajoute) => [`https://exemple.test/f${i}`,
   const galerie = r.d.querySelector('.galerie-nouveautes .galerie');
   galerie.dispatchEvent(new r.w.Event('pointerdown'));
   await attendre(100);
-  t.verif('premier geste : toutes les arrivées chargées', cartes().length === Math.min(300, attendues.length), String(cartes().length));
+  // Par paquets (galerie.js, PAQUET_CARTES) : le premier geste en ajoute un, les suivants viennent près du bout
+  t.verif('premier geste : un paquet de 24 arrivées de plus', cartes().length === Math.min(12 + 24, attendues.length), String(cartes().length));
 
   // Points sur les étiquettes
   const points = [...r.d.querySelectorAll('.nuage .tag .point-nouveau')];
@@ -160,12 +161,18 @@ const favori = (i, ajoute) => [`https://exemple.test/f${i}`,
   };
   r = accueil(w => avecTop(w));
   await attendre(200);
-  const etoile = r.d.querySelector('main.panel > .etoile-du-jour');
+  const coin = r.d.querySelector('main.panel > .article-du-jour-coin');
+  const etoile = coin && coin.querySelector(':scope > .etoile-du-jour');
   const fenetre = r.d.getElementById('article-du-jour');
-  t.verif('article du jour : une étoile dans le grand panneau, fenêtre fermée',
-    !!etoile && !!fenetre && fenetre.hidden && etoile.getAttribute('aria-expanded') === 'false');
-  t.verif('article du jour : l\'étoile brille tant qu\'il n\'est pas récupéré', etoile.classList.contains('etoile-a-recuperer'));
-  t.verif('article du jour : l\'étoile a un nom', /article du jour/.test(etoile.getAttribute('aria-label') || ''));
+  t.verif('article du jour : une pastille sur sa ligne, en tête du grand panneau, fenêtre fermée',
+    !!etoile && !!fenetre && fenetre.parentElement === coin && fenetre.hidden && etoile.getAttribute('aria-expanded') === 'false'
+    && coin.previousElementSibling?.tagName === 'H1');
+  t.verif('article du jour : la pastille brille tant qu\'il n\'est pas récupéré', etoile.classList.contains('etoile-a-recuperer'));
+  t.verif('article du jour : libellé visible, étoile et point décoratifs',
+    etoile.querySelector('.etoile-du-jour-libelle')?.textContent === 'Article du jour'
+    && etoile.querySelector('.etoile-du-jour-icone')?.getAttribute('aria-hidden') === 'true'
+    && etoile.querySelector('.etoile-du-jour-point')?.getAttribute('aria-hidden') === 'true');
+  t.verif('article du jour : le nom commence par le libellé visible', /^Article du jour/.test(etoile.getAttribute('aria-label') || ''));
   clic(r.w, etoile);
   t.verif('clic sur l\'étoile : la fenêtre s\'ouvre', !fenetre.hidden && etoile.getAttribute('aria-expanded') === 'true');
   t.verif('fenêtre : la carte du n° 1 et son bouton « Récupérer »',
@@ -183,7 +190,7 @@ const favori = (i, ajoute) => [`https://exemple.test/f${i}`,
   t.verif('déjà récupéré : l\'étoile ne brille plus', !!r.d.querySelector('.etoile-du-jour') && !r.d.querySelector('.etoile-du-jour').classList.contains('etoile-a-recuperer'));
   r = accueil(w => avecTop(w, x => x.localStorage.setItem('kioske-article-jour', '0')));
   await attendre(200);
-  t.verif('article du jour désactivé : pas d\'étoile', !r.d.querySelector('.etoile-du-jour') && !r.d.getElementById('article-du-jour'));
+  t.verif('article du jour désactivé : pas de pastille', !r.d.querySelector('.article-du-jour-coin, .etoile-du-jour') && !r.d.getElementById('article-du-jour'));
 
   // ----- Page Paramètres : les interrupteurs
   r = charger('menu/parametres/index.html', '/menu/parametres/');

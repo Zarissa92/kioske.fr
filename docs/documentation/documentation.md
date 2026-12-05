@@ -1,6 +1,6 @@
 # KiosKe.fr
 
-Documentation technique : architecture, dépendances, logigrammes, exploitation
+Documentation technique de la version 2.0 : architecture, dépendances, logigrammes, exploitation
 
 État du dépôt au {{date}} (copie de travail). Dépôt : `~/kioske.fr` sur le PC, envoyé sur le serveur (Debian 13) par `kioske_update`.
 
@@ -25,7 +25,7 @@ Ces principes viennent des consignes de la mainteneuse (CLAUDE.md, README). Ils 
 | --- | --- |
 | Logiciel libre, auto-hébergement | Le site tourne sur un serveur virtuel (VPS) loué chez un hébergeur (Ionos) et administré par la mainteneuse. |
 | Pas de dépendance aux géants | Polices (Russo One, Inter), scripts et CSS servis par le site. Aucun CDN, aucune police Google. |
-| Sobriété | Site statique, JavaScript limité, page d'accueil compressée, cartes de partage en JPEG, mode sobre (sans pluie, halo ni animation). |
+| Sobriété | Site statique, JavaScript limité, page d'accueil compressée, images d'aperçu en JPEG, mode sobre (sans pluie, halo ni animation). |
 | Lisibilité et accessibilité | Titres h1 à h3 sans niveau sauté, lecteurs d'écran (copies des galeries masquées), réduction des animations et contraste renforcé respectés. |
 | Pas de mesure d'audience | « Les plus vus » et le top du jour sont calculés à partir du journal nginx, sans rien ajouter côté visiteur. |
 | Uniformité | Un même élément a la même allure partout : un favori a la même bordure dans les galeries, les panneaux et « Mes favoris » ; toutes les mythiques tournent sur leur drapeau. |
@@ -45,42 +45,98 @@ La figure 1 montre les composants et leurs échanges. Le PC sert à écrire et t
 
 ## 4. Dépendances
 
+Ce chapitre reprend `docs/dependances.md` (même contenu, schémas en Mermaid), à mettre à jour en même temps.
+
+> En bref : 5 bibliothèques Python pour le site, plus `apprise` pour le robot Mastodon (toutes dans `requirements.txt`) ; aucune bibliothèque JavaScript dans le site ; sur le serveur, seulement python3, nginx, certbot et fail2ban à installer. Aucun CDN, aucun service tiers.
+
 ### 4.1 Dépendances internes (modules Python)
 
 La figure 2 montre quel module importe quel autre. Elle est tirée du code à chaque fabrication de ce document. `construction.py` est le chef d'orchestre du build ; `config.py` est importé presque partout : toute valeur y est lue une seule fois depuis `kioske.cfg`. Le paquet compte {{nb_modules}} modules.
 
 ![Figure 2. Imports entre les modules du paquet kioske/ (tirés du code). En jaune : bibliothèques externes.](figures/imports.dot)
 
-### 4.2 Dépendances externes
+`semaine` et `construction` s'importent l'un l'autre : `construction` importe `semaine` en tête de fichier, mais `semaine` n'importe `construction`, `menu`, `rendu` et `sources` qu'à l'intérieur de ses fonctions, ce qui évite la boucle au chargement. `historique`, `plus_lus`, `reseau`, `sources` et `texte` n'importent aucun autre module du paquet.
+
+### 4.2 Dépendances externes (Python)
+
+`requirements.txt` est écrit pour le serveur : `deploy/installer_serveur.sh` l'installe dans `venv/`. Le PC installe le même fichier dans `venv_blog/` (`apprise` y est inutile, mais sans effet). Les versions sont figées.
 
 | Bibliothèque | Version | Rôle | Utilisée par |
 | --- | --- | --- | --- |
 | feedparser | 6.0.10 | Lecture des flux RSS et Atom | `flux.py` |
+| sgmllib3k | 1.0.0 | Installée avec feedparser | indirecte |
+| legacy-cgi | 2.6.4 | Module `cgi` absent de Python 3.13 (celui de Debian 13), nécessaire à feedparser | indirecte |
 | yt-dlp | 2026.10.26 | Liste des vidéos des chaînes Twitch | `twitch.py` |
-| Pillow | 11.0.0 | Composition des cartes de partage (JPEG) | `previews.py` |
-| markdown | 3.7 | Rendu des documents du Menu | `menu.py` |
-| legacy-cgi | (sans version fixée) | Module `cgi` absent de Python 3.13, nécessaire à feedparser | indirecte |
+| Pillow | 11.0.0 | Composition des images d'aperçu (JPEG) | `previews.py` |
+| markdown | 3.7 | Rendu des documents du Menu, des éditos et de ce document | `menu.py`, `outils/edito_apercu.py`, `outils/documentation_pdf.py` |
+| apprise | 2.3.0 | Envoi des messages du robot Mastodon (la simulation et les tests du robot s'en passent) | `bot_mastodon/publier_mastodon.py` |
 
-Tout le reste du paquet Python n'utilise que la bibliothèque standard. Les versions sont fixées dans `requirements.txt`, installées dans un venv par environnement : `venv_blog/` sur le PC, `venv/` sur le serveur. Le Python système n'est pas utilisé, sauf par le service des liens courts (bibliothèque standard seule, voir les chantiers).
+Tout le reste n'utilise que la bibliothèque standard. Modules à connaître : `tkinter` (outils graphiques du PC, paquet `tk` sous Arch), `zoneinfo` (fuseau `Europe/Paris`, données `tzdata` du système), `sqlite3` (historique des articles, articles déjà publiés par le robot), `fcntl` (verrous, Linux seulement), `http.server` (service des liens courts). Le Python système n'est utilisé que par le service des liens courts (bibliothèque standard seule).
 
-### 4.3 Dépendances système (serveur)
+### 4.3 Outils locaux et robot Mastodon
 
-| Logiciel | Rôle | Installé par |
+La figure 3 montre les imports des outils du PC (`outils/`) et du robot Mastodon (`bot_mastodon/`). Les outils graphiques n'utilisent que tkinter ; `documentation_pdf.py` lance deux commandes du système.
+
+![Figure 3. Outils du PC et robot Mastodon. En jaune : bibliothèques externes ; cadres à onglets : commandes du système.](figures/outils_robot.dot)
+
+### 4.4 Dépendances système (serveur)
+
+| Paquet Debian | Rôle | Installé par |
 | --- | --- | --- |
-| Debian 13, bash | Système et scripts (`deploy/*.sh`) | — |
-| nginx | Serveur web HTTPS, liste blanche, débit, redirections | `deploy/deployer_nginx.sh` |
+| python3, python3-venv | Build de la veille (dans `venv/`), service des liens courts (Python du système) | `deploy/installer_serveur.sh` |
+| nginx | Serveur web HTTPS, liste blanche, débit, redirections, relais de `/api/lien` | `deploy/deployer_nginx.sh` |
 | certbot (Let's Encrypt) | Certificat HTTPS | `deploy/deployer_nginx.sh` |
-| fail2ban | Bannissement des sondes et des abus (5 jails) | `deploy/kioske.sh fail2ban` |
-| systemd | Timer de publication (30 min), sauvegarde (minuit), service et purge des liens courts | `deploy/installer_serveur.sh`, `deploy/liens/deployer_liens.sh` |
-| rsync, fish (PC) | Envoi du projet (`kioske_update`, liste blanche) | sur le PC |
+| fail2ban | Bannissement des sondes et des abus (5 jails) | paquet à la main (`apt-get install fail2ban`), jails par `deploy/kioske.sh fail2ban` |
+| systemd | Minuteurs et services (figure 4) | présent ; unités posées par `installer_serveur.sh`, `deploy/liens/deployer_liens.sh`, `bot_mastodon/deploy_bot.sh` |
 
-Sur le PC seulement : Node.js et jsdom (`tests/node_modules/`) pour les tests, Playwright et Chromium pour les captures visuelles (`tests/visuel.spec.js`), Graphviz et WeasyPrint pour ce document.
+Commandes du système utilisées par les scripts (toutes dans une Debian 13 de base, sauf parfois `curl`) : `bash` (jamais `sh`, qui est `dash`), `systemctl` et `journalctl`, `curl` (vérifications, `abonnes_rss.sh`), `openssl` (dates des certificats), `tar` (sauvegarde), `gzip` et `zcat` (journaux), `dpkg`, `awk`, `sed`, `find`.
 
-### 4.4 Dépendances du navigateur
+![Figure 4. Minuteurs et services systemd du serveur, et ce qu'ils lancent.](figures/services.dot)
+
+La figure 5 donne l'ordre d'installation : chaque étape a besoin de celle qui la précède.
+
+![Figure 5. Ordre d'installation sur le serveur.](figures/installation.dot)
+
+### 4.5 Dépendances du navigateur
 
 CSS : une base (`style_default.css`, dans chaque page) et une surcouche par thème. Pas de `transition: all` (`--transition-survol` pour les boutons et liens) ; `!important` réservé à quelques cas commentés (`[hidden]`, porte sans JavaScript, curseur d'attente, réduction des animations, mode sobre) ; les fonds et textes fixes répétés sont des variables (`--fond-sombre`, `--fond-bouton`, `--texte-sur-couleur`…).
 
-Aucune bibliothèque JavaScript externe. Le JavaScript est un bundle unique (`build/js/kioske.<empreinte>.js`) fait de {{nb_js}} fichiers de `kioske/js/`, assemblés dans l'ordre fixé par `ORDRE_BUNDLE` (`kioske/javascript.py`). Son nom change avec son contenu, ce qui permet un cache de longue durée sans risque. La politique de contenu nginx (CSP) n'autorise que `'self'` ; les images restent la seule exception, car elles viennent des sites d'origine.
+Aucune bibliothèque JavaScript externe. Le JavaScript est un bundle unique (`build/js/kioske.<empreinte>.js`) fait de {{nb_js}} fichiers de `kioske/js/`, assemblés dans l'ordre fixé par `ORDRE_BUNDLE` (`kioske/javascript.py`). Son nom change avec son contenu, ce qui permet un cache de longue durée sans risque. La politique de contenu nginx (CSP) n'autorise que `'self'` ; les images restent la seule exception, car elles viennent des sites d'origine. À part du bundle : `theme.js` (nom à empreinte), `sw.js` (service worker), `entree.js` (page d'entrée) et `pluie.js`.
+
+Tous les fichiers du bundle partagent la même portée : un fichier dépend d'un autre quand il utilise un nom (fonction, variable) que l'autre déclare au premier niveau. Un fichier peut appeler un fichier placé après lui dans le bundle : les appels se font après le chargement complet. La figure 6 regroupe les fichiers par rôle ; le tableau qui suit donne le détail.
+
+![Figure 6. Appels entre les fichiers du bundle. En jaune : le cœur (favoris et données) ; flèches en pointillé : le cœur qui rappelle l'accueil.](figures/js_appels.dot)
+
+| Fichier | Utilise des noms de |
+| --- | --- |
+| `favoris` | `mythiques` |
+| `mythiques` | `favoris`, `etiquettes`, `favoris_partage`, `accueil_recherche` |
+| `etiquettes` | `favoris`, `favoris_partage`, `galerie` |
+| `favoris_partage` | `favoris`, `etiquettes`, `accueil_favoris`, `accueil_cartes` |
+| `historique` | `favoris`, `mythiques`, `collection`, `accueil_favoris`, `accueil_historique` |
+| `notes` | `accueil_favoris` (`cheminInterne`) |
+| `accueil_favoris` | `etiquettes` (≈30 noms), `favoris_partage` (≈16), `favoris`, `historique`, `mythiques`, `notes`, `accueil_cartes` |
+| `accueil_panneaux` | `etiquettes`, `galerie`, `favoris`, `accueil_cartes`, `accueil_favoris`, `accueil_historique`, `mythiques`, `donnees_accueil`, `accueil_recherche` |
+| `accueil_historique` | `accueil_adresse`, `accueil_favoris`, `favoris`, `galerie` |
+| `accueil_recherche` | `accueil_cartes`, `accueil_historique`, `accueil_panneaux` |
+| `accueil_adresse` | `accueil_panneaux`, `accueil_recherche`, `accueil_cartes`, `accueil_historique`, `donnees_accueil` |
+| `accueil_clavier` | `carte_ouverte`, `accueil_historique` |
+| `accueil_personnalisation` | `flux_personnalise`, `galerie` |
+| `galerie` | `donnees_accueil`, `favoris`, `flux_personnalise`, `mythiques` |
+| `flux_personnalise` | `notifications`, `accueil_personnalisation`, `accueil_favoris`, `accueil_historique`, `accueil_panneaux`, `donnees_accueil`, `galerie` |
+| `notifications` | `flux_personnalise`, `accueil_historique` |
+| `nouveautes` | `galerie`, `accueil_favoris`, `favoris`, `historique`, `flux_personnalise`, `mythiques` |
+| `collection` | `accueil_favoris` (`boiteCarte`), `mythiques`, `favoris`, `galerie`, `nouveautes`, `accueil_recherche` |
+| `carte_ouverte` | `favoris`, `mythiques`, `etiquettes` |
+| `rafraichissement` | `galerie` |
+| `page_categorie` | `carte_ouverte` (`fermerCarte`) |
+| `partage` | `favoris_partage` (`adresseDePartage`) |
+
+Aucun nom emprunté : `accueil_cartes`, `donnees_accueil`, `barre`, `images_repli`, `service_worker`, `installation_pwa`, `retour_app`, `page_article`, `page_rss`. Renommer une fonction de premier niveau demande donc de chercher ses usages dans tout `kioske/js/`, `static/` et `tests/`.
+
+### 4.6 Poste de travail
+
+Rien de ceci ne va sur le serveur. Paquets Arch (Garuda) : `python` (avec `venv_blog/`), `nodejs` et `npm` (tests du JavaScript : jsdom 26 et Playwright 1.49 dans `tests/node_modules/`, figés par `tests/package-lock.json`), `chromium` (captures Playwright), `graphviz` et `python-weasyprint` (ce document), `tk` (`outils/kioske_gui.py`). L'envoi du projet passe par rsync et la fonction fish `kioske_update`.
 
 ## 5. Organisation du dépôt
 
@@ -109,37 +165,37 @@ Aucune bibliothèque JavaScript externe. Le JavaScript est un bundle unique (`bu
 
 Lancée par `bin/build_site.py`, puis par le timer sur le serveur. Un seul build à la fois : le verrou `data/build.lock` l'empêche (`verrou.py`).
 
-![Figure 3. Logigramme du build. Options : --simple (sans réseau), --no-twitch, --no-previews, --no-cache.](figures/build.dot)
+![Figure 7. Logigramme du build. Options : --simple (sans réseau), --no-twitch, --no-previews, --no-cache.](figures/build.dot)
 
 | Étape | Ce qu'elle produit | Module principal |
 | --- | --- | --- |
 | 1. Sources | Liste des flux, des chaînes, des panneaux et des catégories | `sources.py`, `themes.py` |
 | 2. Articles | Articles des flux RSS, vidéos Twitch, enregistrement dans `historique.db` ; un site qui répond 429 est mis en pause | `flux.py`, `twitch.py`, `historique.py`, `reseau.py` |
-| 3. Aperçus | Cartes de partage JPEG (`build/img/previews/`), version `VERSION_PREVIEW` dans le nom | `apercus.py`, `previews.py` |
+| 3. Aperçus | Images d'aperçu JPEG (`build/img/previews/`), version `VERSION_PREVIEW` dans le nom | `apercus.py`, `previews.py` |
 | 4. Images | Seules les adresses https sont gardées, telles quelles | `images.py` |
 | 5. Classements | Catégories, galeries, « Les plus vus » et top du jour (journal nginx) | `construction.py`, `plus_lus.py` |
 | 6. Pages d'articles et de catégories | `build/articles/<id>-<titre>/index.html`, `build/categories/<nom>/index.html` | `rendu_statique.py`, `gabarits/` |
-| 7. Données | `articles-index.json` (recherche et favoris), `donnees-accueil.json` (panneaux, galeries), `top-jour.json` (top du jour et type de mythique de chaque article) | `rendu.py`, `construction.py`, `mythiques.py` |
+| 7. Données | `articles-index.json` (recherche et favoris), `donnees-accueil.json` (panneaux), `galeries.json` (listes des galeries), `top-jour.json` (top du jour et type de mythique de chaque article) | `rendu.py`, `construction.py`, `mythiques.py` |
 | 8. Pages principales | Entrée (`/`), KiosKe (`/site/`), Menu et « Mes favoris » (`menu.py`), éditos, `rss.xml`, `plus-lus.xml`, `rss-menu.xml`, `rss-mises-a-jour.xml`, code de conduite, `sitemap.xml`, `robots.txt` | `rendu.py`, `menu.py`, `rss.py` |
-| 9. Fichiers statiques | Copie de `static/`, CSS des thèmes (partie commune des thèmes néon, `style_neon_commun.css`, insérée à la place de leur `@import`) et des mythiques, bundle JavaScript (`build/js/kioske.<empreinte>.js`), service worker | `javascript.py`, `themes.py`, `construction.py` |
+| 9. Fichiers statiques | Copie de `static/`, CSS des thèmes (partie commune des thèmes néon, `style_neon_commun.css`, insérée à la place de leur `@import`) et des mythiques, fichiers à empreinte (`build/js/kioske.<empreinte>.js`, `build/js/theme.<empreinte>.js`, `build/css/kioske.<empreinte>.css`), service worker, puis copies `.gz` de tous les fichiers texte | `javascript.py`, `themes.py`, `construction.py` |
 
 > Toutes les écritures du build passent par `ecrire_fichier` (`menu.py`) : fichier temporaire, puis renommage. nginx sert `build/` pendant le build ; un visiteur reçoit l'ancien fichier ou le nouveau, jamais un fichier à moitié écrit.
 
-> Le build `--simple` ne touche ni au réseau ni aux cartes de partage, et ne produit pas les images. Il sert aux tests et à la mise en page (`bin/kioske publier --simple` pour un changement de thème) ; il ne remplace pas un build complet.
+> Le build `--simple` ne touche ni au réseau ni aux images d'aperçu, et ne produit pas les images. Il sert aux tests et à la mise en page (`bin/kioske publier --simple` pour un changement de thème) ; il ne remplace pas un build complet.
 
 ## 7. Publication sur le serveur
 
 `bin/publier_public.py` copie `build/` dans la racine web. Le timer lance ensuite un `chown` pour que les fichiers appartiennent à `www-data`.
 
-![Figure 4. Logigramme de la publication. Options : --simple, --sans-build.](figures/publication.dot)
+![Figure 8. Logigramme de la publication. Options : --simple, --sans-build.](figures/publication.dot)
 
-> Seuls les fichiers modifiés sont copiés. Le bundle JavaScript porte une empreinte de son contenu dans son nom ; les deux bundles précédents restent servis (`BUNDLES_GARDES`), pour qu'une page encore en cache garde son JavaScript. Le service worker reçoit une version calculée à partir du contenu du build.
+> Seuls les fichiers modifiés sont copiés. Le bundle JavaScript, le script des thèmes et la feuille de style commune portent une empreinte de leur contenu dans leur nom ; pour chacun, les deux versions précédentes restent servies (`BUNDLES_GARDES`), pour qu'une page encore en cache garde son JavaScript et son style. Le service worker reçoit une version calculée à partir du contenu du build.
 
 ## 8. Serveur : nginx, liste blanche, débit, fail2ban
 
 ### 8.1 Parcours d'une requête
 
-![Figure 5. Décisions de nginx pour une requête. Les mentions « compté » indiquent la jail fail2ban qui lit la réponse.](figures/nginx.dot)
+![Figure 9. Décisions de nginx pour une requête. Les mentions « compté » indiquent la jail fail2ban qui lit la réponse.](figures/nginx.dot)
 
 ### 8.2 Liste blanche
 
@@ -153,18 +209,18 @@ Le site est statique : nginx ne sert que les adresses que le build produit. Chaq
 - Méthodes : GET et HEAD ; POST seulement vers `/api/lien` (liens courts). Tout autre verbe répond 405 (compté).
 - Politique de contenu (CSP) : `default-src 'none'`, puis `'self'` pour les scripts, styles, polices, images, `fetch`, manifest et service worker. Aucun script ni style venu d'un autre site.
 - Cache : une table `map` choisit la durée selon le fichier. Pas de `add_header` dans un `location` (il annulerait les en-têtes du niveau `server`).
-- Débit par adresse IP : 10 pages par seconde (marge 40), 100 fichiers par seconde (marge 300), 40 requêtes en cours pour les pages et 200 pour les fichiers, sur deux compteurs séparés (des images en cours ne bloquent jamais une page), 6 créations de lien court par minute (marge 5). Robots déclarés : 30 par minute. Robots d'IA : 6 par minute (`Crawl-delay: 10` dans `robots.txt`).
-- Compression gzip pour le texte (HTML, CSS, JS, JSON, flux, SVG).
+- Débit par adresse IP : 10 pages par seconde (marge 40), 100 fichiers par seconde (marge 300), 40 requêtes en cours pour les pages et 200 pour les fichiers, sur deux compteurs séparés (des images en cours ne bloquent jamais une page), 2 créations de lien court par minute (marge 3). Robots déclarés : 30 par minute. Robots d'IA : 6 par minute (`Crawl-delay: 10` dans `robots.txt`).
+- Compression gzip pour le texte (HTML, CSS, JS, JSON, flux, SVG) : copies `.gz` préparées par le build (niveau 9, `gzip_static`), compression à la volée pour le reste.
+- Fichiers à empreinte (feuille commune, script des thèmes, bundle) : cache d'un an, `immutable`.
 
 ### 8.4 Adresses particulières
 
 | Adresse | Réponse |
 | --- | --- |
-| `/` (page d'entrée), `/site/` (le KiosKe), `/rss.xml`, `/sitemap.xml`, `/robots.txt`, `/articles-index.json`, `/donnees-accueil.json`, `/top-jour.json` | Servie |
+| `/` (page d'entrée), `/site/` (le KiosKe), `/rss.xml`, `/sitemap.xml`, `/robots.txt`, `/articles-index.json`, `/donnees-accueil.json`, `/galeries.json`, `/top-jour.json` | Servie |
 | `/articles/…`, `/categories/…`, `/menu/…` (dont `/menu/favoris/`) | Servie, ou 404 si la page a disparu |
 | `/l/<code>` | 302 vers la liste partagée ; code inconnu : 404 |
 | `/api/lien` | POST seulement, vers le service `kioske-liens` (127.0.0.1:8790) |
-| `/ressources/…`, `/dispositions-legales.html` | 301 vers `/menu/…` (anciennes adresses, à retirer plus tard) |
 | `/contact`, `/aboutme`, `/mentions-legales` … | 301 vers les dispositions légales |
 | `/favicon.ico`, `/.well-known/…`, `/ads.txt` … | 404 ordinaire (demandés par les navigateurs, sans être comptés) |
 | `/.env`, `/.git/…`, `/wp-admin/…`, `*.php` | 404 et ban immédiat (jail `kioske-scan`) |
@@ -185,28 +241,34 @@ Filtres dans `deploy/fail2ban/`, jails dans `kioske.jail.conf`, installés par `
 
 ## 9. Navigateur : visite, favoris, mythiques, partage
 
-![Figure 6. Ce que fait le navigateur pendant une visite.](figures/navigateur.dot)
+![Figure 10. Ce que fait le navigateur pendant une visite.](figures/navigateur.dot)
 
 ### 9.1 Pages et scripts
 
-- `theme.js` (chargé sur toutes les pages) : thème choisi, pluie matricielle, mode sobre, réglages dans `localStorage`.
+- Feuille de style commune (`/css/kioske.<empreinte>.css`) : la même pour toutes les pages, gardée par le navigateur d'une page à l'autre (avant le 2026-11-30, 135 Ko recopiés dans chaque page).
+- `theme.js` (chargé sur toutes les pages, sous le nom `/js/theme.<empreinte>.js`) : thème choisi, pluie matricielle, mode sobre, réglages dans `localStorage`.
 - Le bundle ({{nb_js}} fichiers JavaScript, un par rôle, dans `kioske/js/`) est chargé en `defer`. Il n'y a pas de script en ligne.
-- `donnees-accueil.json` n'est chargé qu'au premier geste sur une galerie ou au premier panneau ouvert. Les galeries ne gardent dans la page que leurs douze premières cartes.
-- Galeries (`galerie.js`) : défilement au survol des flèches et à la molette par déplacements instantanés, aimantage coupé pendant le geste (classe `galerie-anime`) : Chromium bloquait une galerie qui avançait par petits pas en `smooth` avec l'aimantage actif.
+- `donnees-accueil.json` (articles des panneaux, 3 Mo) n'est chargé qu'au premier panneau ouvert ; `galeries.json` (listes des galeries, environ 300 Ko) au premier geste sur une galerie. Les galeries ne gardent dans la page que leurs douze premières cartes ; le reste arrive par paquets de 24, quand on approche du bout.
+- Galeries (`galerie.js`) : défilement au survol des flèches par déplacements instantanés (la molette de la souris fait défiler la page, pas les galeries), aimantage coupé pendant le geste (classe `galerie-anime`) : Chromium bloquait une galerie qui avançait par petits pas en `smooth` avec l'aimantage actif.
+- Blocs des catégories : une seule colonne à toutes les largeurs, avec ou sans galerie de catégorie. En deux colonnes, le navigateur équilibrait les hauteurs, et une galerie faisait passer les panneaux suivants dans l'autre colonne (ordre changé à l'écran).
 - Flux personnalisé (`flux_personnalise.js`) : les sources cochées restent dans le navigateur (`kioske_flux_personnalise`) ; une source ajoutée au site après le choix reste visible et est cochée une fois. « Voir mon flux » montre leurs articles du plus récent au plus ancien : la date « jj/mm/aaaa » est lue par `horodatageArticle`, jamais par `new Date()`, qui la lit à l'américaine.
-- Service worker (`sw.js`) : PWA installable, page hors ligne (`hors-ligne.html`), cache versionné par une empreinte du contenu du build.
+- Service worker (`sw.js`) : PWA installable, page hors ligne (`hors-ligne.html`), cache versionné par une empreinte du contenu du build. Préchargement des navigations ; pages gardées pour le hors-ligne limitées à 150 ; images laissées au cache du navigateur.
+- Barre du haut, en deux éléments : l'en-tête (marque, phrase, icônes RSS, Mastodon, Discord), qui défile avec la page, et la navigation (maison, recherche, ♡, cloche, Menu), seule partie collée en haut. Sur téléphone (600 px et moins), seul le champ de recherche reste en haut ; Accueil, Favoris, Notifs et Menu forment une barre d'onglets en bas de l'écran, à portée de pouce (sauf sur une page d'article, qui a déjà sa barre en bas).
+- Le bouton de la page où l'on se trouve s'allume (`aria-current`, `barre.js`). Un lien « Aller au contenu » apparaît au premier Tab. La recherche annonce le nombre d'articles ; la touche `/` y place le curseur, Échap la vide.
 
 ### 9.2 Favoris et étiquettes
 
 Les favoris (`kioske_favoris`) et les étiquettes sont dans le `localStorage` de chaque navigateur. Ils ne sont jamais envoyés au site. Un favori conserve le lien, le titre, la source, la date d'ajout et ses étiquettes. Une sauvegarde se fait par fichier JSON (`kioske: "favoris"`, format 2).
 
-- La page « Mes favoris » (`/menu/favoris/`) trie, filtre (étiquette, média, recherche) et montre 20, 50 ou 100 cartes par page. Depuis une carte ouverte, Précédent et Suivant parcourent les favoris affichés.
+- La page « Mes favoris » (`/menu/favoris/`) trie, filtre (étiquette, média, notes, recherche) et montre 20, 50 ou 100 cartes par page. Depuis une carte ouverte, Précédent et Suivant parcourent les favoris affichés.
+- Le 🏷 d'un article et le « + » d'une carte ouvrent le sélecteur d'étiquettes, contre le bouton (toute la largeur sur téléphone) : « Fréquentes » puis toutes les étiquettes de A à Z. Un clic coche ou décoche, le sélecteur reste ouvert pour en poser plusieurs, chaque changement est enregistré tout de suite. Une étiquette ne se crée que par la ligne « ＋ Créer « … » » : fermer le sélecteur ne crée jamais rien.
 - Un favori ordinaire a la même bordure partout : 4 px en dégradé fixe, couleur du thème et blanc.
+- Notes (`notes.js`) : un texte en Markdown attaché à un article enregistré, dans `kioske_notes` (5 000 caractères au plus), à part des favoris : retirer le ♡ ne perd pas la note. Bouton « ＋ Note » ou « 📝 Note » et aperçu d'une ligne sur chaque carte faite par `boiteCarte` ; la fenêtre (lecture, Modifier, Supprimer confirmé dans la page, brouillon gardé) est posée dans `<body>`. Le Markdown est rendu élément par élément, jamais par `innerHTML` (une note peut venir d'un fichier importé) ; liens http(s) et chemins du site seulement. Les notes suivent la sauvegarde (la plus récente gagne à l'import), jamais un lien partagé.
 - Historique des lectures (`historique.js`, désactivé par défaut, interrupteur dans Paramètres) : chaque « Lire sur … » ouvert est noté dans `kioske_historique` (200 au plus, un article relu remonte en tête). Onglet « Lus » de Mes favoris (`/menu/favoris/#lus`) ; cartes faites par `boiteCarte`, comme les favoris (« Récupérer » et mythiques compris). Il suit la sauvegarde des favoris, jamais un lien partagé.
 
 ### 9.3 Top du jour et mythiques
 
-![Figure 7. Du top du jour à la carte mythique.](figures/mythiques.dot)
+![Figure 11. Du top du jour à la carte mythique.](figures/mythiques.dot)
 
 - **Top du jour** : les 10 articles les plus lus depuis minuit (heure de Paris), d'après le journal nginx (`top_jour_nombre`). Ils ont un bouton « Récupérer » partout où on les lit : galeries, panneaux, catégories, recherche, page d'article, carte ouverte, « Mes favoris », et depuis un lien partagé.
 - **Récupérer** ajoute l'article aux favoris en version mythique (`kioske_mythiques`), une seule fois par article. Une carte mythique a une bordure de 6 px qui tourne, un halo et un reflet.
@@ -214,7 +276,7 @@ Les favoris (`kioske_favoris`) et les étiquettes sont dans le `localStorage` de
 - **Uniformité** : chaque type tourne sur son drapeau ; le build répète chaque drapeau en entier pour approcher le nombre de couleurs du plus long (`egaliser`), l'effet est donc le même pour tous.
 - Le type est recalculé à chaque build (`top-jour.json`) : il n'entre jamais dans les favoris, la sauvegarde ni un lien partagé. Le statut mythique suit la sauvegarde, jamais un lien partagé.
 
-- **L'article du jour** : une étoile dans le coin de l'accueil ouvre le n° 1 du top avec son bouton (`collection.js`, clé `premier` de `top-jour.json`).
+- **L'article du jour** : une pastille « ★ Article du jour » en haut à droite de l'accueil (l'étoile seule une fois l'article récupéré) ouvre le n° 1 du top avec son bouton (`collection.js`, clé `premier` de `top-jour.json`).
 - **Mon KiosKe** : onglet « ✦ Mon KiosKe » de Mes favoris (`/menu/favoris/#collection`), les mythiques rangées par type ; nom affiché du type : clé `libelle` de `[mythique.<nom>]` (`libelles` dans `top-jour.json`).
 
 ### 9.4 Revenir sur le site
@@ -224,6 +286,8 @@ Les favoris (`kioske_favoris`) et les étiquettes sont dans le `localStorage` de
 - **La semaine du KiosKe** (`kioske/semaine.py`) : chaque vendredi 8 h, la semaine finie est figée (`data/semaines/`) : plus vus par catégorie, éditos, mythique de chaque jour, nouvelles sources. Pages `/menu/semaine/`, flux `rss-semaine.xml` (repris par le bot Mastodon) et `rss-editos.xml`.
 - **Abonné·es RSS** : `outils/abonnes_rss.sh`, sur le serveur, compte les abonné·es d'après le journal nginx (nombre annoncé par les services de lecture, sinon une adresse ≈ une personne), sans rien écrire.
 - Trois interrupteurs dans Paramètres (galeries de l'accueil), actifs par défaut.
+- **Notifications** (`notifications.js`, la cloche) : désactivées par défaut, elles n'arrivent que pendant que le site est ouvert (aucun serveur ne pousse rien). Trois types : mises à jour du site (points de la page Mise à jour), vie du site (nouveaux documents du Menu), nouveaux flux du flux personnalisé. La liste (`kioske_notifs`, 100 au plus) garde tout jusqu'à « Tout effacer » ; fermer le panneau marque les notifications affichées comme lues.
+- Panneau de la cloche (refait le 2026-12-04) : sous le titre, une barre qui ne défile pas, avec le nombre de non lues et « Tout effacer » (avant, le bouton était sous la liste et les réglages : il fallait défiler pour l'atteindre) ; puis les notifications (type, sujet en lien, moment : « aujourd'hui à 14 h 10 »), les mises à jour du site, et les réglages, repliés dès qu'un type est activé.
 
 ### 9.5 Partage d'une liste
 
@@ -257,13 +321,17 @@ La racine web n'est pas dans ce fichier : elle est demandée au terminal par les
 | Articles récupérés | `data/historique.db` (PC et serveur, jamais servie) | Pas effacée automatiquement | La page n'affiche que les sources encore listées |
 | Caches (aperçus, Twitch, échecs d'images, pauses) | `data/cache/` | Réessai après 24 h en cas d'échec | Jamais publiés |
 | Journal d'accès nginx | `/var/log/nginx/kioske.fr.access.log` | Rotation par logrotate (standard Debian) | Adresses IP : utilisées pour fail2ban, « Les plus vus » et le top du jour (une adresse ne compte qu'une fois par article, robots exclus) |
-| Favoris, étiquettes, mythiques, préférences, date de la dernière visite | `localStorage` du navigateur | Jusqu'à effacement | Jamais envoyés au site |
+| Favoris, étiquettes, notes, mythiques, notifications, préférences, date de la dernière visite | `localStorage` du navigateur | Jusqu'à effacement | Jamais envoyés au site |
 | La semaine du KiosKe | `data/semaines/`, `data/tops-du-jour.json`, `data/sources-connues.json` (serveur) | Semaines gardées ; n° 1 du jour : 21 jours | Titres et liens d'articles, aucune donnée de visiteur·ice |
 | Listes partagées, lien long | Dans le lien (fragment d'adresse) | 30 jours (vérifié par le navigateur) | Le serveur ne les voit pas |
 | Listes partagées, lien court | Service `kioske-liens` sur le serveur | 30 jours, purge chaque nuit | Envoyées au clic sur « Créer le lien » ; ni corps ni adresse journalisés ; décrit dans les Dispositions légales |
 | Images des articles | Chez les sites d'origine | — | Chaque image chargée envoie l'adresse du visiteur à son site d'origine ; décrit dans les Dispositions légales |
 
 > Aucun outil d'analyse, aucun cookie, aucune police ni script tiers. Les images restent la seule exception : le navigateur les charge depuis les sites qui les publient.
+
+### Droits sur les contenus repris
+
+Depuis le 3 décembre 2026 (`kioske/droits.py`), la page d'article et les flux RSS du KiosKe ne montrent que le résumé court d'un article (280 caractères au plus), et les images d'aperçu (`og:image`) portent la lettre de la source au lieu de la photo. Exception : les sources de la section `[sources_autorisees]` de `kioske.cfg` (licence libre ou accord écrit), qui gardent le texte complet, avec la mention de leur licence sous le texte, et leur photo. Raison : republier un article ou recopier une photo demande l'accord de l'auteur·ice (droit d'auteur, L.122-4) et, pour la presse, de l'éditeur (droit voisin, L.218-2) ; seuls les liens et les très courts extraits sont libres. Les images des pages restent des liens vers le site d'origine. Analyse complète (licence GPL, nom, contenus) : `docs/analyse-juridique.md`.
 
 ## 12. Déploiement et exploitation
 
@@ -295,10 +363,10 @@ Un seul script pour toutes les étapes, dans cet ordre : `serveur`, `veille`, `n
 | Unité | Déclencheur | Rôle |
 | --- | --- | --- |
 | `kioske-veille.timer` / `.service` | Toutes les 30 minutes (`intervalle_timer`) | `deploy/kioske.sh veille` sous le compte du projet, avec `www-data` comme groupe supplémentaire, umask 0002 ; unité durcie |
-| `kioske-sauvegarde.timer` / `.service` | Chaque jour à minuit | `deploy/sauvegarder.sh` : projet sans `build/`, venvs ni `node_modules`, racine web, certificats, configuration |
+| `kioske-sauvegarde.timer` / `.service` | Chaque jour à minuit | `deploy/sauvegarder.sh` : projet sans `build/`, venvs ni `node_modules`, racine web, certificats, configuration (nginx, fail2ban), service des liens courts (`/var/lib/kioske-liens` et fichiers installés), toutes les unités `kioske-*` et `mastodon-*` ; quatre sauvegardes gardées. Restauration des liens courts : `deployer_liens.sh` d'abord (compte `kioske-liens`) |
 | `kioske-liens.service` | Permanent | Service des liens courts (127.0.0.1:8790), compte `kioske-liens` |
 | `kioske-liens-purge.timer` | Chaque nuit à 3 h 30 | Retire les listes de plus de 30 jours |
-| `kioske-liens-recharger.path` | Demande du service (`/var/lib/kioske-liens/demande`) | Recharge nginx avec la nouvelle table, après un `nginx -t` réussi (sinon, restaure la sauvegarde) |
+| `kioske-liens-recharger.path` | Demande du service (`/var/lib/kioske-liens/demande`) | Recharge nginx avec la nouvelle table, après un `nginx -t` réussi (sinon, restaure la sauvegarde). N'accepte du service que des liens vers les favoris du site |
 
 ```
 systemctl list-timers kioske-veille.timer
@@ -358,10 +426,11 @@ bash deploy/verifier_serveur.sh             # sur le serveur : DNS, nginx, timer
 ### 15.1 Chantiers (TODO.md)
 
 - **Liens courts** : contrôles à faire sur le serveur (création depuis « Mes favoris », code inconnu en 404, `GET /api/lien` refusé, restauration de la table si `nginx -t` échoue). Décisions à confirmer : le service tourne sous le Python système (sans accès au dossier personnel, bibliothèque standard seule) ; une même liste reçoit le même code, donc garde la date de sa première création.
-- **Redirections anciennes** (`/ressources/`, `/dispositions-legales.html`) : à retirer plus tard.
 - **fail2ban** : relais privé d'iCloud (plages Akamai et Fastly non ajoutées) ; plages Google et Bing à revérifier de temps en temps.
 - **Flux par catégorie** : retirés le 17 novembre 2026, car leur adresse dépendait du nom de la catégorie ; à reprendre avec un identifiant stable.
 - **Compte dédié au timer** (sans shell ni sudo) : le plus solide, à décider plus tard.
+- **Lecture du journal nginx par le timer** : groupe `adm` aujourd'hui, ou une ACL sur `/var/log/nginx`, qui donne moins de droits ; à choisir.
+- **Idées** : remettre les notifications des nouveaux articles (code en pause, `NOTIF_ARTICLES`) ; un réglage pour activer le mode sobre par défaut.
 
 ### 15.2 Points d'attention
 
@@ -389,4 +458,4 @@ Extrait des consignes du projet (CLAUDE.md), utiles à qui intervient dans le co
 - Git : les commits sont faits par la mainteneuse, jamais par un outil.
 - Toutes les couleurs des mythiques viennent de `kioske.cfg` ; la page « Mise à jour » est rédigée à la main par la mainteneuse.
 
-Ce document ne remplace pas le README, ni CLAUDE.md : en cas d'écart, ce sont eux qui font foi.
+Ce document ne remplace pas le README, ni CLAUDE.md, ni les spécifications techniques (`docs/specifications-techniques.md`, le détail de chaque comportement) : en cas d'écart, ce sont eux qui font foi.

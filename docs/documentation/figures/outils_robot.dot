@@ -1,0 +1,46 @@
+// Figure : outils locaux et robot Mastodon (chapitre Dépendances, 4.2)
+// Source commune avec docs/dependances.md (parties 2.4 et 2.5) : mettre les deux à jour ensemble.
+digraph outils_robot {
+  graph [rankdir=LR, fontname="Inter", fontsize=11, nodesep=0.25, ranksep=0.45];
+  node [shape=box, style="rounded,filled", fillcolor="#f3f0f7", color="#5b4b73", fontname="Inter", fontsize=9.5];
+  edge [color="#7a6a92", fontname="Inter", fontsize=8.5, arrowsize=0.6];
+
+  subgraph cluster_outils { label="outils/ (PC seulement)"; style=rounded; color="#999999";
+    gui [label="kioske_gui.py\n(tkinter)", fillcolor="#e3eefc"];
+    editos_gui; parametres_gui; cfg_editeur; edito_apercu; edito_editeur;
+    conditions [label="conditions_test.py", fillcolor="#e3eefc"];
+    docpdf [label="documentation_pdf.py", fillcolor="#e3eefc"];
+  }
+  subgraph cluster_paquet { label="Paquet kioske/"; style=rounded; color="#999999";
+    k_menu [label="menu"]; k_themes [label="themes"]; k_construction [label="construction"];
+    k_semaine [label="semaine"]; k_config [label="config"];
+  }
+  subgraph cluster_robot { label="bot_mastodon/ (serveur)"; style=rounded; color="#999999";
+    t_art [label="timer mastodon-articles\n:05 et :35", fillcolor="#e8f4e8"];
+    t_plus [label="timer mastodon-plus-lus\n16 h 30", fillcolor="#e8f4e8"];
+    publier_mastodon; publier_plus_lus; messages; module_rss;
+    sqlite [label="sqlite3", shape=cylinder];
+  }
+  markdown [fillcolor="#fff3b0", color="#b38f00"];
+  apprise [fillcolor="#fff3b0", color="#b38f00"];
+  dot [label="dot (Graphviz)", shape=component, fillcolor="#ffffff"];
+  weasyprint [shape=component, fillcolor="#ffffff"];
+
+  gui -> editos_gui; gui -> parametres_gui;
+  parametres_gui -> cfg_editeur;
+  parametres_gui -> gui [style=dotted, label="constantes"];
+  editos_gui -> edito_apercu; editos_gui -> edito_editeur;
+  edito_apercu -> edito_editeur;
+  edito_apercu -> k_menu; edito_apercu -> k_themes;
+  edito_apercu -> markdown [style=dashed, color="#b38f00"];
+  conditions -> k_construction; conditions -> k_semaine; conditions -> k_config;
+  docpdf -> markdown [style=dashed, color="#b38f00"];
+  docpdf -> dot; docpdf -> weasyprint;
+
+  t_art -> publier_mastodon; t_plus -> publier_plus_lus;
+  publier_plus_lus -> publier_mastodon;
+  publier_mastodon -> messages; publier_mastodon -> module_rss;
+  publier_plus_lus -> messages; publier_plus_lus -> module_rss;
+  publier_mastodon -> apprise [style=dashed, color="#b38f00"];
+  module_rss -> sqlite;
+}

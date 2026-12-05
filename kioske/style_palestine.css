@@ -13,4 +13,6 @@
 /* Bande aux couleurs du drapeau palestinien (triangle rouge, puis noir, blanc, vert) : sous la barre du haut et au-dessus du pied de page. */
 :root { --drapeau: linear-gradient(90deg, #EE2A35 0 15%, #000000 15% 43%, #FFFFFF 43% 71%, #149954 71% 100%); }
 .kioske-navbar { border-bottom-width: 3px; border-image: var(--drapeau) 1; }
+/* Barre d'onglets du téléphone : le même filet au drapeau, en haut */
+@media (max-width: 600px) { .kioske-navbar .navbar-controls { border-top-width: 3px; border-image: var(--drapeau) 1; } }
 .pied-page { border-top-width: 3px; border-image: var(--drapeau) 1; }

@@ -27,7 +27,7 @@ ${meta_twitter_image}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="KiosKe.fr">
-<style>${css}</style>
+${feuille_style}
 ${script_theme}
 <script type="application/json" id="kioske-donnees">${donnees_json}</script>
 
@@ -36,13 +36,14 @@ ${script_theme}
 <body class="page-article" data-page="article">
 ${barre_haut}
 ${panneaux_communs}
-<main class="panel panel-article" data-summary="${description}">
+<main id="contenu" tabindex="-1" class="panel panel-article" data-summary="${description}">
   <button id="btn-retour" class="btn-retour" aria-label="Retour">← Retour</button>
   <article>
     ${media}
     <p class="meta">${date}${site_origine} · ${source}</p>
     <h1>${titre}</h1>
     <p class="article-texte">${contenu}</p>
+    ${mention_droits}
     <p><a class="article-lien" href="${lien_origine}" target="_blank" rel="noopener noreferrer">Lire sur ${site_origine} →</a></p>
     ${boutons_navigation}
   </article>

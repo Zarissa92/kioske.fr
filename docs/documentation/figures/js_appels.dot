@@ -1,0 +1,44 @@
+// Figure : appels entre les fichiers du bundle JavaScript (chapitre Dépendances, 4.4)
+// Relevé par les noms de premier niveau de chaque fichier cherchés dans les autres (méthode : docs/dependances.md,
+// partie 6). Le cœur est détaillé fichier par fichier ; les autres fichiers sont regroupés par rôle (le graphe
+// fichier par fichier, plus de 80 flèches, est illisible sur une page A4 : il est dans docs/dependances.md, 3.3,
+// et le tableau qui suit la figure dans documentation.md donne le détail). Mettre les trois à jour ensemble.
+digraph js_appels {
+  graph [rankdir=TB, fontname="Inter", fontsize=11, nodesep=0.35, ranksep=0.6, compound=true];
+  node [shape=box, style="rounded,filled", fillcolor="#f3f0f7", color="#5b4b73", fontname="Inter", fontsize=9];
+  edge [color="#7a6a92", fontname="Inter", fontsize=8, arrowsize=0.6];
+
+  pages [label="Autres pages\npage_categorie, partage", fillcolor="#e3eefc"];
+  accueil [label="Accueil (8 fichiers)\naccueil_cartes, accueil_historique, accueil_panneaux,\naccueil_recherche, accueil_adresse, accueil_favoris,\naccueil_clavier, accueil_personnalisation", fillcolor="#e3eefc"];
+  fonctions [label="Fonctions de l'accueil (7 fichiers)\ngalerie, flux_personnalise, notifications, nouveautes,\ncollection, rafraichissement, carte_ouverte", fillcolor="#e3eefc"];
+
+  subgraph cluster_coeur { label="Cœur : favoris et données"; style=rounded; color="#999999";
+    node [fillcolor="#fff3b0", color="#b38f00"];
+    favoris; notes; mythiques; etiquettes; favoris_partage; historique; donnees_accueil;
+  }
+  seuls [label="Autonomes (aucun nom emprunté)\nbarre, images_repli, service_worker, installation_pwa,\nretour_app, page_article, page_rss", fillcolor="#e8f4e8"];
+
+  // Dans le cœur
+  favoris -> mythiques [label="estMythique"];
+  mythiques -> favoris [label="getFavorites"];
+  etiquettes -> favoris [label="saveFavorites"];
+  favoris_partage -> favoris [label="saveFavorites"];
+  mythiques -> etiquettes; mythiques -> favoris_partage;
+  favoris_partage -> etiquettes;
+  historique -> favoris; historique -> mythiques;
+
+  // Entre les groupes
+  pages -> fonctions [label="fermerCarte"];
+  pages -> favoris_partage [label="adresseDePartage"];
+  accueil -> fonctions [label="galerie, carte ouverte,\nflux personnalisé"];
+  fonctions -> accueil [label="boiteCarte, horodatage,\npopovers, panneaux"];
+  accueil -> favoris; accueil -> mythiques; accueil -> historique; accueil -> donnees_accueil;
+  accueil -> notes [label="poserNote, lireNotes"];
+  accueil -> etiquettes [label="≈40 noms", penwidth=2];
+  accueil -> favoris_partage [label="≈16 noms", penwidth=1.6];
+  fonctions -> favoris; fonctions -> mythiques; fonctions -> etiquettes;
+  fonctions -> historique; fonctions -> donnees_accueil;
+  favoris_partage -> accueil [style=dashed]; mythiques -> accueil [style=dashed]; historique -> accueil [style=dashed];
+  notes -> accueil [style=dashed, label="cheminInterne"];
+  etiquettes -> fonctions [style=dashed]; historique -> fonctions [style=dashed];
+}

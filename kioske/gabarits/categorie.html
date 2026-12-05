@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="KiosKe.fr">
-<style>${css}</style>
+${feuille_style}
 ${script_theme}
 <script type="application/json" id="kioske-donnees">${donnees_json}</script>
 
@@ -26,7 +26,7 @@ ${script_theme}
 <body data-page="categorie">
 ${barre_haut}
 ${panneaux_communs}
-<main class="panel panel-category">
+<main id="contenu" tabindex="-1" class="panel panel-category">
   <button id="btn-retour" class="btn-retour" aria-label="Retour à l'accueil">← Accueil</button>
   <h1>${categorie}</h1>
   ${grille}

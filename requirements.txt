@@ -1,10 +1,17 @@
-# Dépendances de la veille (bin/build_site.py)
-# Le reste du dossier n'utilise que la bibliothèque standard.
+# Dépendances Python du serveur, installées dans venv/ par deploy/installer_serveur.sh
+# (venv/bin/pip install -r requirements.txt). Le reste du code n'utilise que la bibliothèque standard.
+# Le PC installe le même fichier dans venv_blog/ : apprise y est inutile mais sans effet.
+# Liste complète et graphes : docs/dependances.md
+
+# Veille (bin/build_site.py) : lecture des flux RSS et Atom (kioske/flux.py)
 feedparser==6.0.10
+# feedparser importe le module cgi, supprimé en Python 3.13 (celui de Debian 13) : ce paquet le fournit
+legacy-cgi==2.6.4
+# Veille : chaînes Twitch (kioske/twitch.py)
 yt-dlp==2026.10.26
-# feedparser importe le module cgi, supprimé en Python 3.13 : ce paquet le fournit
-legacy-cgi
-# Génération des previews au format "carte Pokémon" pour les réseaux sociaux
+# Images d'aperçu au format « carte » pour les réseaux sociaux (kioske/previews.py)
 Pillow==11.0.0
-# Rendu du Markdown des ressources (kioske/menu.py)
+# Rendu du Markdown des pages du Menu et des éditos (kioske/menu.py)
 markdown==3.7
+# Robot Mastodon (bot_mastodon/publier_mastodon.py, lancé par les timers mastodon-*) : envoi des messages
+apprise==2.3.0

@@ -1,0 +1,2607 @@
+/* Thème par défaut (kioske.cfg, [theme.default]). Son CSS est inséré dans chaque page au build ;
+   les autres thèmes ont leur fichier, chargé par static/theme.js. */
+/* Police uniforme du site : fichier local, servi depuis fonts/ (une copie à la racine publiée) */
+@font-face {
+  font-family: "Russo One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/russo-one.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter.woff2") format("woff2");
+}
+/* Texte courant en Inter (lisible) ; Russo One reste pour les titres, la marque et la navigation. */
+html, body { font-family: "Inter", system-ui, sans-serif; }
+button, input, select, textarea { font-family: inherit; }
+h1, h2, h3, .navbar-brand, .btn-favs, .btn-settings, .menu-button, .titre-panneau {
+  font-family: "Russo One", "Courier New", monospace;
+}
+
+:root {
+  --color-text-main: #f0f4f6;
+  --tag-survol: #FF0054;   /* survol des tuiles et tags : rouge du thème par défaut */
+  --color-text-accent: #080002;
+  --color-light: #FFFFFF;
+  /* Thème : --bg dépend de data-fond, --panneau-opacite est posée sur <html> (voir « Thèmes », en fin de fichier) */
+  --bg: #000;
+  --panneau-opacite: .7;
+  --panneau-fond: rgba(10, 0, 0, var(--panneau-opacite));
+  /* Fonds et texte fixes, communs à tous les thèmes (aucun thème ne les change) : nommés ici pour ne pas
+     recopier la même valeur à chaque règle. */
+  --fond-sombre: #0a0000;          /* noir légèrement rouge : blocs, cartes, champs, boutons des panneaux */
+  --fond-sombre-relief: #1a0000;   /* un ton plus clair : boutons ♡ ⚙ et champ de recherche de la barre, flèches des galeries */
+  --fond-bouton: #000;             /* boutons et champs sur fond noir (croix, Précédent/Suivant, ♡ des cartes…) */
+  --texte-sur-couleur: #000;       /* texte posé sur un fond de couleur (survol, bouton actif, étiquette claire) */
+  --violet-favoris: #c084fc;       /* bouton ♡ de la barre du thème par défaut (les thèmes néon le recolorent) */
+  --violet-favoris-rgb: 192, 132, 252;
+  --rayon-carte: 20px; /* rayon des coins, proportions de carte à jouer */
+
+  --rayon-panneau: 24px;  /* coins arrondis des panneaux, blocs et menus */
+  --rayon-bouton: 12px;    /* coins arrondis des boutons et champs */
+
+  /* Néons réduits pour thème défaut */
+  --neon-coeur: #7FE5FF;   /* bleu trans */
+  --neon-halo: #FFD0DD;    /* rose trans */
+  /* Variables des thèmes : chaque style_<thème>.css les redéfinit. Le nom vient de la première règle qui les utilise. */
+  --border-article-lien: 1px solid var(--color-text-accent);
+  --border-color-btn-retour-hover-btn-retour: var(--color-text-main);
+  --border-carte: 3px solid var(--color-text-accent);
+  --transition-carte: border-color 2s, box-shadow 2s, transform 2s;
+  /* Survol et focus des boutons et liens : seulement ce qui change à l'état actif (couleurs, contour, lueur,
+     mouvement). Pas de transition sur « all » : elle animait aussi tout changement de taille, de marge ou de
+     z-index (passage d'un seuil de largeur, panneau qui s'ouvre), et faisait suivre chaque propriété au navigateur. */
+  --transition-survol: background-color .2s, color .2s, border-color .2s, outline-color .2s, outline-offset .2s,
+    box-shadow .2s, filter .2s, opacity .2s, transform .2s;
+  --border-carte-lien: 2px solid var(--color-text-main);
+  --border-carte-plus: 1px solid var(--color-text-main);
+  --align-items-categorie-container: stretch;
+  --z-index-categorie-container: 500;
+  --border-bottom-categorie-panneau: var(--bordure-panneau-epaisseur, 8px) solid var(--color-text-main);
+  --border-radius-categorie-panneau: var(--rayon-panneau);
+  --color-categorie-panneau-h2: #fff;
+  --border-fav-heart: 2px solid #ffffff;
+  --border-radius-fav-heart: 0.8rem;
+  --color-fav-heart: var(--neon-coeur);
+  --border-color-fav-heart-active: #ffffff;
+  --overflow-y-galerie: visible;
+  --scrollbar-color-galerie: var(--color-text-accent) transparent;
+  --border-radius-galerie-bloc-galerie-carte: var(--rayon-panneau);
+  --border-galerie-carte: 3px solid var(--color-text-accent);
+  --border-radius-galerie-carte-wrapper: var(--rayon-panneau);
+  --margin-bottom-galerie-panneau: 0.6rem;
+  --border-color-groupe-h2-titre-panneau: #FF0054;
+  --color-groupe-h2-titre-panneau: #FFF;
+  --text-shadow-groupe-h2-titre-panneau: 0 0 8px #FF0054, 0 0 16px #ff6666;
+  --text-shadow-groupe-h2-titre-panneau-hover: 0 0 12px #FF0054, 0 0 24px #ff6666, 0 0 36px rgba(255, 0, 84, 0.5);
+  --border-color-groupe-h3-titre-panneau: #FFF;
+  --color-groupe-h3-titre-panneau: #FFF;
+  --text-shadow-groupe-h3-titre-panneau: 0 0 8px #7FE5FF, 0 0 16px #FFD0DD;
+  --text-shadow-groupe-h3-titre-panneau-hover: 0 0 12px #7FE5FF, 0 0 24px #FFD0DD, 0 0 36px rgba(127, 229, 255, 0.5);
+  --border-nuage-tag: 1px solid rgba(255, 255, 255, 0.6);
+  --width-panel: 100%;
+  --border-panel-article: 2px solid var(--color-text-main);
+  --outline-theme-bouton-focus-visible: 2px solid #fff;
+  --outline-offset-theme-bouton-focus-visible: 2px;
+  --border-radius-titre-panneau: 1rem;
+  --background-html-body: linear-gradient(135deg, #000 0%, #342424 50%, #000 100%);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+/* !important voulu : un élément caché (attribut hidden) le reste, quel que soit le display de sa classe. */
+[hidden] { display: none !important; }
+html, body {
+  background: var(--background-html-body);
+  background-attachment: fixed;
+  color: var(--color-text-main);
+  font-family: "Inter", system-ui, sans-serif;
+}
+/* Débordement horizontal coupé, sans faire de <body> un conteneur de défilement. Avant le 2026-12-01 :
+   « html, body { overflow-x: hidden; overflow-y: auto } » : <body> devenait un conteneur de défilement qui ne défile
+   jamais (c'est <html> qui défile), et position: sticky se calait sur lui : la barre du haut ne restait pas collée.
+   Ici, l'overflow de <html> passe à la fenêtre ; « clip » sur <body> coupe sans créer de conteneur (les navigateurs
+   qui ne le connaissent pas ignorent la ligne : <html> coupe déjà). */
+html { overflow-x: hidden; }
+body { overflow-x: clip; }
+/* Barre du haut : deux lignes, à toutes les largeurs (choix de l'utilisatrice, 2026-11-28), en deux éléments depuis
+   le 2026-12-01 (barre_haut.html) :
+   - l'en-tête (.kioske-entete) : la marque, la phrase d'accroche et les icônes RSS, Mastodon, Discord (à droite
+     depuis le 2026-11-30). Il défile avec la page ;
+   - la navigation (.kioske-navbar) : la maison, la recherche et les boutons, dans l'ordre du HTML. Seule elle reste
+     collée en haut : sur téléphone, la partie collante passe de 176 px (un quart de l'écran) à environ 95 px.
+   Les deux ont le même fond et les mêmes bords : à l'écran, c'est toujours une seule barre. La recherche prend toute
+   la place libre : un bouton ajouté la raccourcit sans déformer le reste. */
+.kioske-entete, .kioske-navbar {
+  --icone-barre: 1.5rem;   /* taille de toutes les icônes de la barre (réduite sur petit écran) */
+  background: #1a1a1a;
+  padding-inline: 1.5rem;
+}
+.kioske-entete {
+  /* Positionné, au même niveau que la navigation : sinon la pluie des thèmes (#pluie, fixe, z-index 0) passe
+     par-dessus l'en-tête, qui n'est plus dans l'élément collant (vu le 2026-12-01, thème trans). */
+  position: relative;
+  z-index: 100;
+  padding-top: 0.8rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "marque accroche reseaux";
+  align-items: center;
+  gap: 0.6rem 1.5rem;
+}
+.kioske-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  padding-block: 0.6rem 0.8rem;
+  border-bottom: 2px solid var(--color-text-accent);
+  display: flex;
+  align-items: center;
+}
+/* Ancre visée (lien d'évitement, titres du Menu) : arrivée sous la navigation collante, pas cachée derrière.
+   Hauteur de la navigation : une ligne de boutons (environ 4,2 rem) ; deux sous 480 px (voir plus bas). */
+html { scroll-padding-top: 4.5rem; }
+/* Lien d'évitement « Aller au contenu » : hors de l'écran, il descend au focus (Tab au chargement de la page) */
+.lien-evitement {
+  position: absolute; left: 0.5rem; top: 0.5rem; z-index: 1000; padding: 0.6rem 1rem;
+  font-weight: 700; color: var(--color-text-main); background: var(--fond-sombre);
+  border: 2px solid var(--color-text-main); border-radius: var(--rayon-bouton);
+  transform: translateY(-300%);
+}
+.lien-evitement:focus { transform: none; outline: none; }
+/* Le <main> reçoit le focus du lien d'évitement (tabindex="-1") : pas de cadre autour de tout le contenu */
+#contenu:focus { outline: none; }
+.navbar-marque { grid-area: marque; display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.navbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 1.1rem;
+  font-weight: bold;
+  text-decoration: none;
+  color: var(--color-text-main);
+  min-width: fit-content;
+  justify-content: flex-end;
+}
+.navbar-brand .flag { font-size: 1.3rem; }
+.navbar-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* Icônes RSS, Mastodon, Discord : au bout de la première ligne, collées à droite. Liens secondaires (2026-12-01) :
+   sans cadre ni fond, icône un peu plus petite et atténuée, pour ne pas peser autant que les vraies actions de la
+   navigation (♡, Menu). La case garde la taille des boutons : la cible reste aussi grande au doigt. */
+.navbar-reseaux { grid-area: reseaux; justify-self: end; display: flex; align-items: center; gap: 4px; }
+.navbar-rss, .navbar-mastodon, .navbar-discord {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 0;
+  border-radius: var(--rayon-bouton);
+  color: var(--color-text-main);
+  background: transparent;
+  opacity: 0.8;
+  transition: var(--transition-survol);
+}
+.navbar-rss svg, .navbar-mastodon svg, .navbar-discord svg { width: calc(var(--icone-barre) * 0.85); height: calc(var(--icone-barre) * 0.85); fill: currentColor; }
+.navbar-rss:hover, .navbar-rss:focus-visible, .navbar-mastodon:hover, .navbar-discord:hover, .navbar-mastodon:focus-visible, .navbar-discord:focus-visible {
+  opacity: 1; background: var(--fond-sombre-relief); outline: 2px solid var(--color-text-main); outline-offset: -2px;
+}
+/* Champ de recherche, sans bouton (la recherche part en direct et avec Entrée, accueil_recherche.js) : la loupe est
+   un dessin dans le champ, à gauche, qui ne reçoit pas les clics. */
+.champ-recherche {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.champ-recherche .loupe {
+  position: absolute;
+  left: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--color-text-main);   /* était --color-text-accent : presque noir dans le thème par défaut, loupe invisible */
+  opacity: 0.75;
+}
+.champ-recherche:focus-within .loupe { opacity: 1; }
+.navbar-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.75rem 0.5rem 2rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: inherit;
+  /* Contraste (2026-12-01) : fond plus sombre que la barre, bordure claire à mi-teinte. Avant, fond rouge sombre et
+     bordure --color-text-accent (presque noire dans le thème par défaut) : le champ se fondait dans la barre. */
+  background: var(--fond-sombre);
+  border: 1px solid color-mix(in srgb, var(--color-text-main) 45%, transparent);
+  border-radius: 2px;
+  outline: none;
+  -webkit-appearance: none;   /* type="search" : pas de coins arrondis ni de style du système (Safari) */
+  appearance: none;
+}
+.navbar-search input::placeholder { color: var(--color-light); opacity: 0.72; }
+.navbar-search input:focus {
+  border-color: var(--color-text-main);
+  box-shadow: 0 0 0 1px var(--color-text-main);   /* l'outline est retiré : le focus doit rester bien visible */
+}
+/* Loupe dessinée en CSS */
+.loupe {
+  position: relative;
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+/* Cercle de la loupe */
+.loupe::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+/* Manche de la loupe */
+.loupe::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  width: 2px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 1px;
+  transform: rotate(-45deg);
+}
+.navbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  position: relative;
+  justify-content: flex-start;
+}
+.btn-favs, .btn-settings {
+  padding: 0.5rem 0.8rem;
+  background: var(--fond-sombre-relief);
+  border: 1px solid var(--color-text-accent);
+  color: var(--color-light);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  transition: var(--transition-survol);
+  border-radius: 2px;
+  white-space: nowrap;
+}
+/* Galeries masquées par les boutons de la page Paramètres : une par type.
+   Par défaut : « Les plus lus » affichée, grande galerie masquée (static/theme.js, GALERIES). */
+html[data-grande-galerie="non"] .galerie-derniers { display: none; }   /* titre et galerie ensemble */
+html[data-galerie-plus-lus="non"] .galerie-plus-lus { display: none; }
+/* Espace entre les galeries de l'accueil : la galerie « Les + vus » ne touche plus la précédente */
+.galerie-plus-lus { margin-top: 1.4rem; }
+/* Titres visibles des galeries de l'accueil : « Les + vus de la semaine », « Les derniers articles » */
+.galerie-titre {
+  font-family: "Russo One", "Courier New", monospace;
+  font-size: 0.95rem;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-main);
+  margin: 0 0 0.4rem;
+  text-align: center;
+}
+.galerie-plus-lus .galerie-carte.galerie-carte-sans-image { padding: 0.6rem; }
+.galerie-plus-lus .galerie-carte-texte { font-size: 0.8rem; -webkit-line-clamp: 5; }
+
+/* « Depuis ta visite » et « Reprendre où tu en étais » (kioske/js/nouveautes.js), en tête de l'accueil.
+   Interrupteurs de la page Paramètres (GALERIES, static/theme.js) : data-nouveautes et data-reprendre sur <html>. */
+html[data-nouveautes="non"] :is(.galerie-nouveautes, .point-nouveau, .point-nouveau-texte) { display: none; }
+html[data-reprendre="non"] .reprendre { display: none; }
+.galerie-nouveautes { margin-bottom: 1.4rem; }
+.galerie-nouveautes .galerie-carte.galerie-carte-sans-image { padding: 0.6rem; }
+.galerie-nouveautes .galerie-carte-texte { font-size: 0.8rem; -webkit-line-clamp: 5; }
+.nouveautes-resume { text-align: center; font-size: .85rem; margin: 0 0 .4rem; color: var(--color-text-main); }
+.nouveautes-vu {
+  background: none; border: 1px solid currentColor; border-radius: var(--rayon-bouton); color: inherit;
+  font: inherit; font-size: .8rem; padding: .1rem .55rem; margin-left: .3rem; cursor: pointer;
+}
+.nouveautes-vu:hover, .nouveautes-vu:focus-visible { background: var(--color-text-main); color: var(--color-text-accent); }
+/* Point d'une source qui a du nouveau : sur l'étiquette, après le nombre d'articles */
+.nuage .tag .point-nouveau {
+  display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; flex: none;
+  background: var(--neon-coeur); box-shadow: 0 0 4px var(--neon-coeur);
+}
+@media (forced-colors: active) { .nuage .tag .point-nouveau { background: CanvasText; box-shadow: none; } }
+.reprendre { margin: 1.4rem 0; }   /* même espace que « Les plus vus » (.galerie-plus-lus) */
+/* Une seule rangée qui défile de côté, comme une galerie de l'accueil : mêmes flèches, même largeur de carte
+   (161 px × réglage des galeries ; demi-galerie sur téléphone), mêmes marges. Les cartes tombent ainsi dans les
+   colonnes des autres galeries. */
+.reprendre .galerie {
+  display: grid; grid-auto-flow: column; grid-template-rows: auto;
+  grid-auto-columns: calc(161px * var(--echelle-galeries, 1)); gap: 0.5rem;
+  /* Pas de marge à gauche : dans les autres galeries, l'aimantage colle la première carte au bord (leur marge
+     de gauche sort de la vue). Sans elle, « Reprendre » s'aligne même quand ses cartes ne défilent pas. */
+  padding: 1rem .75rem 1rem 0; overflow-y: visible; scroll-snap-type: x mandatory;
+}
+.reprendre .galerie > .carte-fav { scroll-snap-align: start; }
+@media (max-width: 600px) {
+  /* Même largeur que la demi-galerie des autres : elles ont .75 rem de marge de plus (à gauche) */
+  .reprendre .galerie { grid-auto-columns: calc((100% - 0.75rem - 0.5rem) / 2 * var(--echelle-galeries, 1)); }
+}
+.reprendre-liens { text-align: center; font-size: .85rem; margin: 0; }
+.reprendre-liens a, .article-du-jour-texte a { color: var(--neon-coeur, var(--color-text-main)); }
+/* « La semaine du KiosKe » (/menu/semaine/, kioske/semaine.py) */
+.semaine-liste { padding-left: 1.4rem; text-align: left; max-width: 46rem; margin: .4rem auto; }
+.semaine-liste li { margin: .25rem 0; }
+.semaine-source { opacity: .75; font-size: .88em; }
+.semaine-jour { font-weight: 600; }
+.semaine-titre { margin-top: 0; }
+/* « L'article du jour » (kioske/js/collection.js) : une pastille « ★ Article du jour » sur sa propre ligne, en tête du
+   grand panneau, et la petite fenêtre qu'elle ouvre (la carte du n° 1 du top du jour, centrée, et sa phrase).
+   Ligne à part et non plus étoile en position absolue dans le coin (2026-12-01) : posée sur « Depuis ta visite »,
+   l'étoile semblait appartenir à ce bloc. */
+html[data-article-jour="non"] .article-du-jour-coin { display: none; }
+/* Repère de la fenêtre (juste sous la pastille) ; z-index : la fenêtre ouverte passe au-dessus des galeries qui
+   suivent dans le panneau. */
+.article-du-jour-coin {
+  position: relative; z-index: 20; display: flex; justify-content: flex-end; margin: -.4rem -.6rem .5rem 0;
+}
+.etoile-du-jour {
+  position: relative; display: inline-flex; align-items: center; gap: .4rem;
+  min-height: 2.25rem; min-width: 2.25rem; justify-content: center; padding: .25rem .8rem;
+  font-family: "Russo One", "Courier New", monospace; font-size: .8rem; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--color-text-main); cursor: pointer;
+  background: color-mix(in srgb, var(--neon-coeur, var(--color-text-main)) 12%, transparent);
+  border: 1px solid var(--neon-coeur, var(--color-text-main)); border-radius: 999px;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--neon-coeur, transparent) 60%, transparent);
+  transition: background-color .18s ease, box-shadow .18s ease;
+}
+/* Cible de 44 px au doigt sans grossir la pastille : la zone cliquable déborde de 4 px tout autour. */
+.etoile-du-jour::after { content: ""; position: absolute; inset: -.25rem; }
+.etoile-du-jour-icone {
+  font-size: 1.15rem; line-height: 1; color: var(--neon-coeur, var(--color-text-main));
+  text-shadow: 0 0 6px var(--neon-coeur, transparent); transition: transform .18s ease;
+}
+/* Point « à récupérer » : le signal qui reste quand la brillance est coupée (mode sobre, réduire les animations) */
+.etoile-du-jour-point {
+  display: none; width: .5rem; height: .5rem; border-radius: 50%; flex: none;
+  background: var(--neon-coeur, var(--color-text-main)); box-shadow: 0 0 4px var(--neon-coeur, transparent);
+}
+.etoile-a-recuperer .etoile-du-jour-point { display: inline-block; }
+.etoile-a-recuperer .etoile-du-jour-icone { animation: etoile-du-jour 2.4s ease-in-out infinite; }
+/* Récupéré : l'étoile seule, plus discrète (le nom reste dans aria-label) */
+.etoile-du-jour:not(.etoile-a-recuperer) { padding: .25rem; background: none; box-shadow: none; opacity: .8; }
+.etoile-du-jour:not(.etoile-a-recuperer) .etoile-du-jour-libelle { display: none; }
+.etoile-du-jour:hover, .etoile-du-jour:focus-visible, .etoile-du-jour[aria-expanded="true"] {
+  opacity: 1; background: color-mix(in srgb, var(--neon-coeur, var(--color-text-main)) 24%, transparent);
+  box-shadow: 0 0 10px var(--neon-coeur, transparent);
+}
+/* Survol et clavier : l'étoile grandit, pour montrer que c'est un bouton (sa brillance s'arrête pendant ce temps,
+   sinon l'animation reprendrait la main sur transform) */
+.etoile-du-jour:hover .etoile-du-jour-icone, .etoile-du-jour:focus-visible .etoile-du-jour-icone {
+  animation: none; transform: scale(1.25); text-shadow: 0 0 12px var(--neon-coeur, transparent);
+}
+.etoile-du-jour:focus-visible { outline: 2px solid var(--color-text-main); outline-offset: 3px; }
+@keyframes etoile-du-jour { 50% { transform: scale(1.18); text-shadow: 0 0 14px var(--neon-coeur, transparent); } }
+@media (prefers-reduced-motion: reduce) {
+  .etoile-du-jour, .etoile-du-jour-icone { transition: none; }
+  .etoile-a-recuperer .etoile-du-jour-icone { animation: none; }
+}
+html[data-sobre="oui"] .etoile-du-jour { box-shadow: none; }
+html[data-sobre="oui"] .etoile-du-jour-icone { animation: none; text-shadow: none; }
+html[data-sobre="oui"] .etoile-du-jour-point { box-shadow: none; }
+@media (forced-colors: active) {
+  .etoile-du-jour { border-color: ButtonText; }
+  .etoile-du-jour-icone { color: ButtonText; text-shadow: none; }
+  .etoile-du-jour-point { background: ButtonText; box-shadow: none; }
+}
+/* Fenêtre : juste sous la pastille, alignée sur sa droite */
+.article-du-jour {
+  position: absolute; top: calc(100% + .4rem); right: 0; width: min(19rem, calc(100vw - 2rem));
+  padding: .8rem .8rem 1rem; background: var(--bg, #000); border: var(--border-article-lien);
+  border-radius: var(--rayon-panneau); box-shadow: 0 8px 28px rgba(0, 0, 0, .7);
+}
+.article-du-jour[hidden] { display: none; }
+.article-du-jour .galerie-titre { margin-right: 1.6rem; }
+.article-du-jour-fermer {
+  position: absolute; top: .4rem; right: .5rem; background: none; border: none; cursor: pointer;
+  color: var(--color-text-main); font-size: 1.4rem; line-height: 1; padding: .1rem .35rem;
+}
+/* Une seule carte : une colonne, une rangée, même sur téléphone (plus précis que les règles des galeries) */
+main .article-du-jour > .galerie {
+  justify-content: center; grid-template-rows: auto; grid-auto-columns: calc(161px * var(--echelle-galeries, 1));
+  overflow: visible; padding: .6rem 0;
+}
+.article-du-jour-texte { text-align: center; font-size: .85rem; margin: .2rem 0 0; }
+/* « Mon KiosKe » (onglet de Mes favoris) : un groupe par type de mythique */
+.collection-resume { margin: .6rem 0; }
+.collection-titre { font-size: 1rem; margin: 1rem 0 0; color: var(--neon-coeur, var(--color-text-main)); }
+.collection-groupe > .grille {
+  grid-template-columns: repeat(auto-fill, minmax(calc(10.9rem * var(--echelle-cartes, 1)), 1fr)); gap: 1rem; padding: 1rem .4rem; overflow: visible;
+}
+@media (max-width: 640px) {
+  .collection-groupe > .grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; padding: .6rem .2rem; }
+}
+/* Cartes de galerie : ce sont des liens, mais sans le bleu souligné du navigateur (le titre sans image le montrait). */
+.galerie-carte, .galerie-carte:hover, .galerie-carte:focus-visible { text-decoration: none; color: var(--color-text-main); }
+/* Galeries des catégories masquées par défaut (seule la grande galerie est affichée) : affichées seulement si oui */
+html:not([data-galeries-blocs="oui"]) .galerie-slider-bloc { display: none; }
+
+/* Barre : page courante (aria-current, posé par barre.js). Le bouton de la page où l'on est s'allume : fond teinté,
+   bordure et halo violets. Avant le 2026-12-01, ce halo était posé en permanence sur ♡ : il avait l'air sélectionné
+   même sur l'accueil. Placé avant la règle de survol, qui l'emporte (même spécificité, plus loin). */
+.kioske-navbar [aria-current] {
+  color: var(--violet-favoris); border-color: var(--violet-favoris);
+  background: color-mix(in srgb, var(--violet-favoris) 22%, var(--fond-sombre-relief));
+  box-shadow: 0 0 2px var(--violet-favoris), 0 0 6px rgba(var(--violet-favoris-rgb), 0.35), inset 0 0 3px rgba(var(--violet-favoris-rgb), 0.25);
+}
+.btn-favs:hover, .btn-favs:focus-visible, .btn-settings:hover, .btn-settings:focus-visible {
+  background: var(--color-text-main);
+  color: var(--texte-sur-couleur);
+  outline: none;
+}
+.btn-settings {
+  font-size: 0.9rem;
+  padding: 0.5rem 1rem;
+}
+/* Les boutons de la barre (♡ favoris, 🔔 notifications, Menu) ont la même taille */
+.btn-favs, .btn-settings, .btn-plus {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  width: 2.6rem; height: 2.6rem; padding: 0; font-size: 1.1rem; line-height: 1; text-decoration: none;
+}
+.btn-notifications { font-size: 1.1rem; position: relative; }
+/* Panneau des notifications (notifications.js) : un choix par ligne, texte lisible dans chaque thème */
+.notif-activation { display: flex; align-items: center; gap: .6rem; margin: .5rem 0; padding: .3rem 0; cursor: pointer; color: var(--color-text-main); }
+.notif-activation input[type="checkbox"] { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--color-text-main); }
+.notif-explication ul { margin: .4rem 0 .8rem; padding-left: 1.2rem; }
+.notif-explication li { margin-bottom: .3rem; }
+.notif-etat { margin: .4rem 0; }
+/* Liste des notifications (notifications.js) : seulement les non lues */
+.notif-liste-items { list-style: none; padding: 0; margin: 0; }
+/* Liens dans la liste : couleur et soulignement du thème (pas le bleu par défaut du navigateur) */
+.notif-liste-items a { color: var(--color-text-main); text-decoration: underline; text-underline-offset: 0.2em; overflow-wrap: anywhere; }
+.notif-liste-items a:hover, .notif-liste-items a:focus-visible { color: var(--color-text-accent); }
+/* Point rouge en haut à droite de la cloche : une notification non lue (notifications.js, majCloche) */
+.btn-notifications.a-notif::after { content: ""; position: absolute; top: 0; right: 0; width: .6rem; height: .6rem; border-radius: 50%; background: #e00000; border: 1px solid var(--color-light); }
+/* Bandeau « nouveau flux ajouté » (flux_personnalise.js) : en bas de l'écran, au-dessus du contenu */
+.flux-nouveau { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 1000; padding: 12px 16px; border: 1px solid var(--color-text-main); border-radius: var(--rayon-bouton); background: var(--panneau-fond); color: var(--color-text-main); max-width: 40rem; margin: 0 auto; }
+/* Blocs du panneau des notifications : liste (ce qui n'est pas encore lu) et mise à jour (toujours affichée), séparés */
+.notif-liste, .notif-maj { border: 1px solid var(--color-text-main); border-radius: var(--rayon-bouton); background: var(--panneau-fond); color: var(--color-text-main); padding: .6rem .8rem; margin: .8rem 0; }
+.notif-liste h3, .notif-maj h3 { margin: 0 0 .4rem; color: var(--color-text-main); }
+/* Barre d'actions (majBarreNotifs) : entre l'en-tête et la zone qui défile, donc toujours visible. « Tout effacer »
+   était sous la liste et les réglages : sur un petit écran, il fallait défiler pour le trouver (2026-12-04). */
+.notif-actions { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin: 0 0 .6rem; padding-bottom: .6rem; border-bottom: 1px solid var(--color-text-main); }
+.notif-compte { margin: 0; font-weight: bold; color: var(--color-text-main); }
+.notif-actions .panneau-bouton:disabled { opacity: .45; cursor: default; background: var(--fond-sombre); color: var(--color-text-main); }
+/* Une notification = un bloc : type en petit, sujet, moment ; trait à gauche pour séparer sans encadrer chaque ligne */
+.notif-liste-items li { margin: 0 0 .6rem; padding: .1rem 0 .1rem .7rem; border-left: 3px solid var(--color-text-main); }
+.notif-type { display: block; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; opacity: .85; }
+.notif-texte { display: block; }
+.notif-date { display: block; font-size: .8rem; opacity: .8; }
+.notif-vide { margin: .2rem 0; opacity: .85; }
+/* Réglages repliés en bas du panneau (ouverts tant qu'aucun type n'est activé : ouvrirPanneauNotifications) */
+.notif-reglages { margin: .8rem 0; padding: .4rem .8rem; border: 1px dashed var(--color-text-main); border-radius: var(--rayon-bouton); color: var(--color-text-main); }
+.notif-reglages > summary { cursor: pointer; font-weight: bold; padding: .2rem 0; }
+.flux-nouveau p { margin: 0 0 8px; }
+.flux-nouveau-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+/* Icônes ♡, cloche et menu sandwich de la barre : SVG au dégradé du drapeau trans (barre_haut.html), comme RSS et
+   Mastodon. Au survol, le fond du bouton devient clair : un liseré sombre garde le blanc et le rose lisibles. */
+.btn-favs svg, .btn-notifications svg, .btn-accueil svg { display: block; width: var(--icone-barre); height: var(--icone-barre); }
+.icone-sandwich { display: block; flex: none; width: var(--icone-barre); height: var(--icone-barre); }
+.btn-favs:hover svg, .btn-favs:focus-visible svg, .btn-settings:hover svg, .btn-settings:focus-visible svg { filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+/* Libellés des boutons de la barre (.btn-libelle, aria-hidden : le nom lu reste l'aria-label). Cachés par défaut ;
+   à côté de l'icône du bouton Menu sur grand écran (la barre y a la place) ; sous chaque icône dans la barre
+   d'onglets du téléphone (plus bas, bloc 600 px). */
+.btn-libelle { display: none; }
+@media (min-width: 1100px) {
+  .btn-plus.avec-libelle { width: auto; padding: 0 0.7rem; gap: 0.4rem; }
+  .avec-libelle .btn-libelle { display: inline; font-size: 0.85rem; white-space: nowrap; }
+}
+/* Texte masqué à l'écran mais lu par les lecteurs d'écran (titre h1 de l'accueil, point « nouveau » des sources) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* Bouton du thème en cours (choix du thème, page Paramètres : themes.py, static/theme.js) : plein */
+.theme-bouton[aria-pressed="true"] {
+  background: var(--color-text-main);
+  color: var(--texte-sur-couleur);
+  border-color: var(--color-text-main);
+}
+/* Bouton large des panneaux (Charger des favoris, onglet Lus…) */
+.menu-button {
+  display: block;
+  box-sizing: border-box;
+  text-decoration: none;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--color-light);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  border-radius: 2px;
+  transition: var(--transition-survol);
+}
+/* Option active (aria-pressed="true") : même couleur que le survol, comme le thème choisi */
+.menu-button:hover, .menu-button[aria-pressed="true"] {
+  background: var(--color-text-main);
+  color: var(--texte-sur-couleur);
+  border-color: var(--color-text-main);
+}
+.panel {
+  position: relative;
+  z-index: 1;
+  max-width: 560px;
+  width: var(--width-panel);
+  margin: 1rem auto 1rem;
+  padding: 1.2rem 1.5rem;
+  background: var(--panneau-fond);  /* grand panneau : défini par le thème coché */
+  border: var(--border-article-lien);
+  border-radius: var(--border-radius-categorie-panneau);
+  text-align: center;
+}
+.kicker { font-size: 0.85rem; color: var(--color-light); opacity: 0.8; margin-bottom: 0.5rem; letter-spacing: 0.1em; }
+.choix-theme { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; margin-top: -3rem; }
+.choix-theme .theme-bouton { padding: .3rem .7rem; border: var(--border-article-lien); color: var(--color-light); background: transparent; font: inherit; font-size: .8rem; cursor: pointer; }
+.choix-theme .theme-bouton:hover { background: var(--color-text-main); color: var(--texte-sur-couleur); }
+.choix-theme .theme-bouton[aria-pressed="true"] { background: var(--color-text-main); color: var(--texte-sur-couleur); }
+.theme-bouton:focus-visible { outline: var(--outline-theme-bouton-focus-visible); outline-offset: var(--outline-offset-theme-bouton-focus-visible); }
+.recherche { display: block; width: 100%; max-width: 400px; margin: 0 auto 0.8rem; padding: .6rem .8rem; font-family: inherit; font-size: .9rem; color: #fff; background: var(--fond-sombre); border: var(--border-article-lien); box-sizing: border-box; transition: var(--transition-survol); }
+.recherche:focus { outline: none; border-color: var(--border-color-btn-retour-hover-btn-retour); }
+.recherche::placeholder { color: var(--color-light); opacity: .6; }
+h1 { font-size: clamp(1.8rem, 6vw, 2.8rem); line-height: 1.2; margin-bottom: 0.6rem; text-transform: uppercase; }
+.cursor { font-size: 1.8rem; line-height: 1; animation: blink 1s steps(1) infinite; }
+.drapeau { font-size: .5em; line-height: 1; }
+.sub { color: var(--color-light); margin-bottom: 0.3rem; }
+@keyframes blink { 50% { opacity: 0; } }
+/* Phrase d'accroche de la barre (entre la marque et les icônes) : petite, sur deux lignes au plus. Du texte seul
+   depuis le 2026-12-01 (la marque et la maison mènent déjà à l'accueil). */
+.navbar-accroche {
+  margin: 0; min-width: 0; max-height: 2.6rem; overflow: hidden;
+  font-size: 0.8rem; line-height: 1.3; color: var(--color-light); opacity: 0.85; text-align: center;
+}
+/* Seconde ligne (la navigation) : la maison (retour à l'accueil), la recherche (flexible), puis ♡, cloche et Menu.
+   Dans le HTML, la maison est dans .navbar-controls, après la recherche : à 600 px et moins, ce bloc devient la barre
+   d'onglets du bas. Au-dessus, il s'efface (display: contents) : ses boutons rejoignent la ligne, et la maison passe
+   devant la recherche (order). Écart entre boutons 0,5 rem, et 0,8 rem de part et d'autre du champ (marge). */
+.navbar-accroche { grid-area: accroche; }
+.navbar-droite { flex: 1 1 auto; display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+/* ♡, cloche et Menu : groupés (.navbar-actions), pour tenir ensemble une colonne au-dessus de 1100 px */
+.navbar-actions { display: flex; align-items: center; gap: 0.5rem; flex: none; }
+@media (min-width: 601px) {
+  .navbar-controls { display: contents; }
+  .navbar-droite > .navbar-search { margin-inline: 0.3rem; }
+  .btn-accueil { order: -1; }
+}
+/* Grand écran : recherche centrée sur la barre, sous la phrase d'accroche, 40 rem au plus (2026-12-01 : à 1600 px,
+   le champ s'étirait sur 1 028 px). Trois colonnes, comme l'en-tête au-dessus : la maison à gauche, la recherche au
+   centre, ♡ / cloche / Menu à droite. Les deux côtés ont la même largeur minimale (--cote-navigation, un peu plus que
+   ♡ + cloche + Menu avec son libellé) : sans elle, la colonne de droite, plus garnie, s'élargissait et décentrait
+   le champ. */
+@media (min-width: 1100px) {
+  .navbar-droite {
+    --cote-navigation: 13rem;
+    display: grid;
+    grid-template-columns: minmax(var(--cote-navigation), 1fr) minmax(0, 40rem) minmax(var(--cote-navigation), 1fr);
+    column-gap: 0.8rem;
+  }
+  .navbar-droite > .navbar-search { grid-column: 2; grid-row: 1; margin-inline: 0; }
+  .navbar-droite .btn-accueil { grid-column: 1; grid-row: 1; justify-self: start; }
+  .navbar-droite .navbar-actions { grid-column: 3; grid-row: 1; justify-self: end; }
+  /* Phrase d'accroche un peu plus grande : la place y est, et elle pesait peu à côté de la marque */
+  .navbar-accroche { font-size: 0.9rem; max-height: 2.4rem; }
+}
+.navbar-droite .navbar-search { flex: 1 1 auto; min-width: 0; }
+.navbar-droite .navbar-search .champ-recherche { min-width: 5rem; }
+.navbar-droite .navbar-search input { min-width: 0; width: 100%; }
+.navbar-controls { flex: none; }
+/* Maison : bouton de la même famille que ♡ et la cloche (.btn-settings), qui ne rétrécit pas */
+.btn-accueil { flex: none; }
+@media (min-width: 1100px) {
+  /* PC : la barre suit la largeur du panneau (mêmes bords) */
+  .kioske-entete, .kioske-navbar { padding-inline: calc((100vw - min(1800px, calc((100vw - 2rem) * 0.82))) / 2); }
+}
+/* Phrase d'accroche centrée sur la barre entière, pas seulement dans la place laissée par la marque : une colonne
+   à droite, de la même largeur que celle de la marque (deux 1fr égaux, jamais plus étroits que la marque), où se
+   rangent les icônes RSS, Mastodon et Discord. Mesuré de 901 à 1920 px : centrée à 1 px près, sur une ligne, sans
+   chevaucher la marque. De 601 à 900 px : trois colonnes à leur taille, la phrase entre les deux ; en dessous, voir le bloc 600 px. */
+@media (min-width: 901px) {
+  .kioske-entete { grid-template-columns: 1fr minmax(0, auto) 1fr; }
+  /* La marque n'est jamais plus étroite que son contenu : avec min-width: 0, sa colonne rétrécissait sous la
+     largeur du nom (et de l'ancien compteur), qui passait par-dessus la phrase (de 901 à 1440 px, vu le 2026-11-30). */
+  .navbar-marque { min-width: max-content; }
+}
+@media (max-width: 900px) {
+  /* Téléphone : même découpage, en plus serré ; la phrase reste à droite de la marque, en petit */
+  .kioske-entete, .kioske-navbar { padding-inline: 1rem; }
+  .kioske-entete { padding-top: 0.6rem; column-gap: 0.8rem; }
+  .kioske-navbar { padding-block: 0.6rem; }
+  .navbar-accroche { max-height: none; font-size: 0.66rem; line-height: 1.25; }
+  .navbar-droite { gap: 0.5rem; }
+  .navbar-droite .navbar-search { gap: 0.5rem; }
+  .navbar-brand {
+    font-size: 1rem;
+    gap: 0.4rem;
+  }
+  .navbar-brand .flag { font-size: 1.2rem; }
+}
+/* 600 px et moins : la marque, la phrase et les trois icônes ne tiennent plus sur une ligne (la phrase, serrée entre
+   les deux, montait à quatre lignes et plus, mesuré le 2026-11-30). Les icônes restent en haut à droite, à côté du nom ;
+   la phrase passe dessous, sur toute la largeur. */
+@media (max-width: 600px) {
+  .kioske-entete { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "marque reseaux" "accroche accroche"; }
+}
+@media (max-width: 480px) {
+  .kioske-entete, .kioske-navbar { padding-inline: 0.5rem; }
+  .kioske-entete { padding-top: 0.5rem; gap: 0.5rem; }
+  .kioske-navbar { padding-block: 0.5rem; }
+  .navbar-brand {
+    font-size: 0.95rem;
+    gap: 0.3rem;
+  }
+  .navbar-brand .flag { font-size: 1rem; }
+  .navbar-search input {
+    font-size: 0.85rem;
+    padding: 0.4rem 0.6rem 0.4rem 1.9rem;
+  }
+  .btn-favs, .btn-settings, .btn-plus, .navbar-rss, .navbar-mastodon, .navbar-discord {
+    width: 2.4rem; height: 2.4rem; font-size: 1rem;
+  }
+  .kioske-entete, .kioske-navbar { --icone-barre: 1.3rem; }
+  .panel { padding: 2rem 1.2rem; }
+}
+/* sources : une case par source ; le clic ouvre ses articles dans un panneau (popover, sans JavaScript) */
+.cartes { position: relative; z-index: 1; max-width: 1200px; width: calc(100% - 32px); margin: 0 auto 1rem; }
+/* Les cartes remplissent leur colonne : leur taille se règle par le nombre de colonnes. */
+.grille { --colonnes: 8; display: grid; grid-template-columns: repeat(var(--colonnes), minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 960px) { .grille { --colonnes: 4; } }
+@media (max-width: 640px) { .grille { --colonnes: 2; gap: .6rem; } }
+.categorie-panneau h2 { font-size: clamp(1.1rem, 2.6vw, 1.5rem); text-transform: uppercase; color: var(--color-categorie-panneau-h2); margin: 0 2.4rem 1rem 0; }
+/* × centré dans sa case (grille), sans marge intérieure : le glyphe ne se décale pas quand la taille change */
+.categorie-fermer { position: absolute; z-index: 300; top: .5rem; right: .5rem; width: 2rem; height: 2rem; display: grid; place-items: center; padding: 0; border: var(--border-article-lien); background: var(--fond-bouton); color: var(--color-text-main); font: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.categorie-fermer:hover, .categorie-fermer:focus-visible { background: var(--color-text-main); color: var(--texte-sur-couleur); }
+.compte { font-weight: 400; opacity: .7; font-size: .8rem; }
+/* panneau d'un article : s'ouvre au clic sur la carte, dans la page, sans aller sur le site */
+button.carte { font: inherit; padding: 0; cursor: pointer; }
+/* conteneur pour le backdrop et le panneau */
+.categorie-container { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 100; }
+.categorie-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .7); cursor: pointer; }
+/* Résultats de recherche : le panneau s'ouvre sous la barre du haut (top posé par accueil_recherche.js),
+   le champ reste visible pendant la recherche en direct. Le panneau tient dans la place restante. */
+#container-search-results .categorie-panneau { max-height: min(85vh, calc(100% - 1rem)); }
+.recherche-message { color: var(--color-light); margin: 0.5rem 0; }
+.categorie-panneau {
+    position: relative;
+    z-index: 1;
+    width: min(1000px, 90vw);
+    height: auto;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    padding: var(--espacement-panneau-vertical, 2.4rem) var(--espacement-panneau-horizontal, .5rem);
+    box-sizing: border-box;
+    background: var(--fond-sombre);
+    color: var(--color-light);
+    border: var(--border-carte-lien);
+    border-left: var(--border-bottom-categorie-panneau);
+    border-radius: var(--border-radius-categorie-panneau);
+    border-right: var(--border-bottom-categorie-panneau);
+    border-top: var(--border-bottom-categorie-panneau);
+    border-bottom: var(--border-bottom-categorie-panneau);
+    font-size: .95rem;
+    line-height: 1.5;
+    text-align: left;
+    pointer-events: auto;
+}
+/* Petits écrans, panneaux et barre : du plus large au plus étroit (640, 429, 359, puis 300 px) */
+@media (max-width: 640px) {
+  .categorie-panneau { width: 98vw; max-height: 85vh; padding: 1.2rem var(--espacement-panneau-horizontal, .5rem); }
+  .categorie-panneau h2 { font-size: 1.3rem; margin-bottom: 0.8rem; }
+  /* Tailles réduites : seulement la croix carrée ; celle de l'en-tête reste une barre pleine largeur, × au centre */
+  /* Pas de !important : « .categorie-fermer:not(.fermer-entete) » (deux classes) l'emporte déjà sur .categorie-fermer. */
+  .categorie-fermer:not(.fermer-entete) { width: 2.2rem; height: 2.2rem; font-size: 1.4rem; }
+}
+@media (max-width: 429px) {
+  .categorie-panneau { width: 96vw; max-height: 80vh; padding: 1rem var(--espacement-panneau-horizontal, .5rem); }
+  .categorie-panneau h2 { font-size: 1.2rem; margin-bottom: 0.6rem; }
+  .categorie-fermer:not(.fermer-entete) { width: 1.8rem; height: 1.8rem; font-size: 1.1rem; }
+  .grille { --colonnes: 1; gap: 0.4rem; }
+}
+/* Moins de 360 px : icônes et cases plus petites (les onglets du bas, eux, gardent leur règle : bloc 600 px) */
+@media (max-width: 359px) {
+  .btn-favs, .btn-settings, .btn-plus, .navbar-rss, .navbar-mastodon, .navbar-discord { width: 2rem; height: 2rem; font-size: 0.9rem; }
+  .kioske-entete, .kioske-navbar { --icone-barre: 1.1rem; }
+}
+/* Téléphone (600 px et moins) : barre d'onglets fixée en bas de l'écran (choix de l'utilisatrice, 2026-12-01) :
+   Accueil, Favoris, Notifs (si activées), Menu, à portée de pouce, une icône et un libellé chacun. En haut, seul le
+   champ de recherche reste collé (une ligne). Les onglets sont .navbar-controls, sorti du flux (position: fixed) :
+   le même HTML que sur grand écran, aucun bouton en double (la cloche garde son id pour notifications.js).
+   Sélecteurs à deux classes : ils passent devant les règles des boutons (.btn-settings, .btn-favs) et des thèmes. */
+@media (max-width: 600px) {
+  :root { --hauteur-onglets: 3.6rem; }
+  .kioske-navbar .navbar-controls {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+    display: flex; align-items: stretch; justify-content: space-around; gap: 0.2rem;
+    padding: 0.25rem 0.3rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+    background: #1a1a1a; border-top: 2px solid var(--color-text-accent);
+  }
+  /* Le groupe ♡ / cloche / Menu s'efface : ses boutons sont des onglets comme la maison */
+  .kioske-navbar .navbar-actions { display: contents; }
+  /* Onglet : sans cadre ni halo, toute la largeur de sa part, icône au-dessus du libellé */
+  .kioske-navbar .navbar-controls :is(a, button) {
+    flex: 1 1 0; flex-direction: column; gap: 0.2rem; width: auto; max-width: 6rem;
+    height: auto; min-height: calc(var(--hauteur-onglets) - 0.5rem); padding: 0.2rem 0;
+    background: transparent; border: 1px solid transparent; border-radius: var(--rayon-bouton); box-shadow: none;
+  }
+  .kioske-navbar .navbar-controls :is(a, button):is(:hover, :focus-visible) {
+    background: var(--fond-sombre-relief); color: var(--color-light); outline: 2px solid var(--color-text-main); outline-offset: -2px;
+  }
+  .kioske-navbar .navbar-controls :is(a, button):is(:hover, :focus-visible) svg { filter: none; }
+  .kioske-navbar .navbar-controls .btn-libelle { display: block; font-size: 0.68rem; line-height: 1; color: var(--color-light); text-shadow: none; }
+  /* Onglet de la page courante (aria-current, barre.js) : fond teinté et bordure violette (thèmes néon : leur règle) */
+  .kioske-navbar .navbar-controls [aria-current] {
+    background: color-mix(in srgb, var(--violet-favoris) 22%, transparent); border-color: var(--violet-favoris);
+  }
+  /* Le bas de la page reste lisible au-dessus des onglets ; une ancre visée arrive sous le champ collé */
+  body { padding-bottom: calc(var(--hauteur-onglets) + env(safe-area-inset-bottom, 0px)); }
+  html { scroll-padding-top: 4rem; scroll-padding-bottom: calc(var(--hauteur-onglets) + 0.5rem); }
+  .flux-nouveau { bottom: calc(var(--hauteur-onglets) + 16px + env(safe-area-inset-bottom, 0px)); }
+  /* Page d'article : sa barre Précédent / ♡ / 📤 / 🏷 / Suivant tient déjà le bas de l'écran, pas d'onglets
+     (choix de l'utilisatrice) ; « ← Retour » ramène à la page d'avant. La carte ouverte, elle, couvre les onglets. */
+  body.page-article .kioske-navbar .navbar-controls { display: none; }
+  body.page-article { padding-bottom: 0; }
+}
+@media (max-width: 300px) {
+  .categorie-panneau { width: 95vw; max-height: 75vh; padding: 0.8rem var(--espacement-panneau-horizontal, .5rem); }
+  .categorie-panneau h2 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+  .categorie-fermer:not(.fermer-entete) { width: 1.6rem; height: 1.6rem; font-size: 1rem; }
+}
+.article-texte { flex: 1; margin: 0 0.99rem; overflow-wrap: anywhere; color: var(--color-light); overflow-y: auto; }
+.article-lien { display: block; padding: 0.4rem 0.8rem; color: var(--color-light); border: var(--border-article-lien); text-decoration: none; overflow-wrap: anywhere; text-align: center; font-size: 0.8rem; }
+.article-lien:hover, .article-lien:focus-visible { background: var(--color-text-main); color: var(--texte-sur-couleur); outline: none; }
+.article-nav { flex: 0 0 auto; display: flex; gap: 0.4rem; justify-content: center; padding: 0.8rem; border-top: 1px solid var(--color-text-accent); }
+/* textes, marges et bouton des cartes : même format que les cartes ouvertes, miniaturisé.
+   Aspect ratio 3/4, image 35%, contenu scrollable. */
+.carte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  text-align: left;
+  color: inherit;
+  text-decoration: none;
+  background: rgba(8, 0, 0, .92);
+  border: var(--border-carte);
+  border-radius: var(--rayon-carte);
+  transition: var(--transition-carte);
+}
+.carte:hover, .carte:focus-visible { border-color: var(--border-color-btn-retour-hover-btn-retour); transform: translateY(-2px); outline: none; }
+/* Image en haut : 35% de la hauteur, comme les cartes ouvertes */
+.carte-image {
+  flex: 0 0 35%; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border-bottom: var(--border-article-lien); background: #140000;
+}
+.carte-image img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; }
+.carte-image .lettre {
+  font: 700 1.5rem "Courier New", monospace; color: #fff;
+}
+/* Texte de la carte : la place restante, sans défilement (le texte trop long est coupé, jamais défilé) */
+.carte-corps { flex: 1; min-height: 0; overflow: hidden; padding: .5rem .45rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.carte .meta { font-size: .5rem; color: var(--color-light); opacity: .8; margin-bottom: .15rem; }
+.carte .carte-titre { font-size: .7rem; font-weight: 700; line-height: 1.2; text-transform: uppercase; margin-bottom: .15rem; color: #fff; overflow-wrap: anywhere; }
+.carte .carte-extrait { font-size: .55rem; line-height: 1.35; color: var(--color-light); overflow-wrap: anywhere; }
+/* la carte est un bouton : son contenu est fait de <span>, affichés en blocs */
+.carte .meta, .carte .carte-titre, .carte .carte-extrait { display: block; }
+.carte-plus {
+  position: absolute; right: .3rem; bottom: .3rem; width: 1rem; height: 1rem;
+  display: flex; align-items: center; justify-content: center;
+  border: var(--border-carte-plus); background: var(--fond-bouton); color: var(--color-text-main); font-size: .6rem; transition: var(--transition-survol);
+}
+.carte:hover .carte-plus, .carte:focus-visible .carte-plus { background: var(--color-text-main); color: var(--texte-sur-couleur); }
+.mentions { position: relative; z-index: 0; max-width: 1200px; width: calc(100% - 32px); margin: 0 auto; font-size: .8rem; opacity: .85; text-align: center; pointer-events: auto; }
+.mentions a { color: var(--color-light); text-decoration: none; transition: var(--transition-survol); }
+.mentions a:hover, .mentions a:focus-visible { color: var(--color-text-main); text-decoration: underline; opacity: 1; outline: none; }
+/* Pied de page de l'accueil : mentions, liens (GitHub, dispositions légales) et date, dans une bande séparée
+   par un filet de la couleur du thème. Le bouton « Réafficher » des catégories masquées reste dans <main>. */
+.pied-page { position: relative; z-index: 0; box-sizing: border-box; max-width: 560px; width: calc(100% - 32px); margin: 2rem auto 0; padding: 1rem 0 1.4rem; border-top: 1px solid var(--color-text-main); display: flex; flex-direction: column; gap: .4rem; }
+.pied-page .mentions { width: auto; max-width: none; margin: 0; }
+/* Le pied de page a la largeur du panneau de l'accueil et des pages à colonne (mêmes seuils que « .panel ») :
+   le trait du haut se pose sous le bord du panneau. Sur téléphone, le panneau va d'un bord à l'autre : le trait aussi,
+   et seul le texte garde une marge. */
+@media (max-width: 640px) { .pied-page { width: 100%; max-width: none; padding-left: 16px; padding-right: 16px; } }
+@media (min-width: 900px) { .pied-page { max-width: 1000px; } }
+@media (min-width: 1100px) { .pied-page { width: min(1800px, calc((100vw - 2rem) * 0.82)); max-width: none; } }
+.pied-liens { display: flex; flex-wrap: wrap; justify-content: center; row-gap: .2rem; }
+.pied-liens > span[aria-hidden] { padding: 0 .45rem; opacity: .6; }
+/* ----- nuage des sources (même principe que la page principale) ----- */
+.nuage { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin: 0.5rem 0 0; padding: .7rem;
+  background: var(--fond-sombre); border: var(--border-carte-plus); }
+.nuage .tag { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .55rem; border: var(--border-nuage-tag);
+  border-radius: var(--rayon-panneau); background: #faf7f7; color: var(--texte-sur-couleur); font: inherit; font-size: .8rem; font-weight: 700; line-height: 1.4; white-space: normal; max-width: 100%; overflow-wrap: anywhere; cursor: pointer; transition: var(--transition-survol); }
+.nuage button.tag { margin: 0; }
+.nuage .tag .nb { font-size: .72rem; opacity: .75; white-space: nowrap; }
+.nuage .tag:hover, .nuage .tag:focus-visible { color: #fff; background: var(--tag-survol); outline: none; }
+/* catégories : un bloc par catégorie des fichiers de sources/, son nuage à l'intérieur */
+.groupes { margin: 0.6rem 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+.groupe { align-self: start; min-width: 0; padding: .6rem .7rem .7rem; background: var(--fond-sombre); border: var(--border-carte-plus); border-radius: var(--border-radius-categorie-panneau); }
+/* téléphone : les étiquettes passent à la ligne au lieu de dépasser du panneau */
+@media (max-width: 640px) {
+  .nuage { min-width: 0; }
+  /* cartes d'articles : deux par ligne, aspect ratio maintenu */
+  .grille { --colonnes: 2; }
+  .carte { width: 100%; }
+  .carte-corps { padding: .3rem .3rem; }
+  .carte:hover .meta, .carte:hover .carte-extrait { display: block; }
+  .carte .carte-titre { font-size: .4rem; margin: 0; line-height: 1; }
+  .carte-plus { width: 0.6rem; height: 0.6rem; font-size: 0.4rem; right: 0.15rem; bottom: 0.15rem; }
+}
+.titre-panneau { padding: 0.8rem; margin-top: 0.5rem; border-radius: var(--border-radius-titre-panneau); margin-bottom: 0.5rem; transition: var(--transition-survol); border: 2px solid transparent; }
+.groupe :is(h2, h3).titre-du-panneau { font-size: 1.17em; color: var(--color-groupe-h3-titre-panneau); font-weight: 700; display: block; border-color: var(--border-color-groupe-h3-titre-panneau); text-shadow: var(--text-shadow-groupe-h3-titre-panneau); }
+.groupe :is(h2, h3).titre-categorie { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--color-groupe-h2-titre-panneau); font-weight: 700; display: block; border-color: var(--border-color-groupe-h2-titre-panneau); text-shadow: var(--text-shadow-groupe-h2-titre-panneau); }
+.titre-panneau:hover { background: rgba(255, 255, 255, 0.05); transform: translateY(-2px); }
+.groupe :is(h2, h3).titre-du-panneau:hover { text-shadow: var(--text-shadow-groupe-h3-titre-panneau-hover); }
+.groupe :is(h2, h3).titre-categorie:hover { text-shadow: var(--text-shadow-groupe-h2-titre-panneau-hover); }
+.groupe .nuage { margin: 0; padding: 0; border: 0; background: none; justify-content: flex-start; }
+/* deux blocs qui se suivent dans un panneau (sous-catégorie puis source directe) : un espace entre eux */
+.groupe .sous-categorie + .sous-categorie, .groupe .sous-categorie + .nuage, .groupe .nuage + .nuage { margin-top: .6rem; }
+/* marge à droite du titre : ancienne place de l'icône RSS, gardée pour ne pas changer la mise en page */
+.groupe { position: relative; }
+.groupe :is(h2, h3).titre-categorie { padding-right: 2rem; }
+/* ----- Effets néon légers sur les titres de panneaux ----- */
+.groupe :is(h2, h3).titre-du-panneau:hover { }
+.groupe { position: relative; }
+.groupe :is(h2, h3).titre-categorie { padding-right: 2rem; }
+/* Écrans larges (PC) : le panneau n'est plus une colonne de téléphone. Les blocs des catégories restent sur une
+   seule colonne (grille de la règle de base), avec ou sans galerie de catégorie : en deux colonnes CSS, le
+   navigateur équilibrait les hauteurs et une galerie faisait changer les panneaux de colonne, donc d'ordre
+   (2026-11-30) ; la mainteneuse a ensuite voulu la même mise en page partout. Écart de 1rem, celui de l'ancien mode. */
+@media (min-width: 900px) {
+  .panel { max-width: 1000px; padding: 1.5rem 2rem; }
+  .groupes { gap: 1rem; }
+}
+/* Boutons de navigation au sein d'une source */
+.article-nav { display: flex; gap: .8rem; justify-content: center; margin-top: 1.5rem; padding-top: 1.5rem; border-top: var(--border-article-lien); }
+.nav-btn { padding: .5rem .8rem; border: var(--border-article-lien); background: var(--fond-bouton); color: var(--color-light); font: inherit; font-size: .9rem; cursor: pointer; transition: var(--transition-survol); }
+.nav-btn:hover, .nav-btn:focus-visible { background: var(--color-text-main); color: var(--texte-sur-couleur); border-color: var(--border-color-btn-retour-hover-btn-retour); outline: none; }
+.nav-btn:disabled { opacity: .5; cursor: not-allowed; }
+/* Galerie horizontale des 10 derniers articles */
+.galerie { display: flex;  overflow-x: auto; overflow-y: hidden; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: var(--scrollbar-color-galerie); justify-content: flex-start; width: 100%; }
+.galerie::-webkit-scrollbar { height: 6px; }
+.galerie::-webkit-scrollbar-track { background: transparent; }
+.galerie::-webkit-scrollbar-thumb { background: var(--color-text-accent); border-radius: 3px; }
+.galerie-carte { position: relative; padding: 0; border: var(--border-galerie-carte); background: var(--fond-sombre); cursor: pointer; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.galerie-carte img { width: 100%; height: 100%; object-fit: cover; }
+.galerie-carte .lettre { font: 700 2rem "Courier New", monospace; color: #fff; }
+.galerie-carte:hover, .galerie-carte:focus-visible { border-color: var(--border-color-btn-retour-hover-btn-retour); outline: none; }
+@media (min-width: 1100px) {
+  .panel { width: min(1800px, calc((100vw - 2rem) * 0.82)); max-width: none; }
+}
+/* Bouton favori (cœur) dans la barre de navigation */
+.fav-heart { padding: 0.5rem 0.8rem; margin: 0 0.8rem; font-size: 1.4rem; line-height: 1; cursor: pointer; transition: var(--transition-survol); color: var(--color-fav-heart); user-select: none; border: var(--border-fav-heart); background: var(--fond-bouton); font-family: inherit; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--border-radius-fav-heart); }
+.fav-heart:hover { transform: scale(1.15); color: var(--color-fav-heart); border-color: var(--border-color-fav-heart-active); outline: none; }
+.fav-heart:focus-visible { outline: var(--border-carte-lien); outline-offset: 2px; }
+.fav-heart.active { color: var(--color-fav-heart); background: rgba(255, 255, 255, 0.15); border-color: var(--border-color-fav-heart-active); }
+.share-btn, .etiquette-btn { padding: 0.5rem 0.8rem; margin: 0 0.8rem; font-size: 1.4rem; line-height: 1; cursor: pointer; transition: var(--transition-survol); color: var(--color-fav-heart); user-select: none; border: var(--border-fav-heart); background: var(--fond-bouton); font-family: inherit; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--border-radius-fav-heart); }
+.share-btn:hover, .etiquette-btn:hover:not(:disabled) { transform: scale(1.15); color: var(--color-text-main); border-color: var(--border-color-btn-retour-hover-btn-retour); outline: none; }
+.share-btn:focus-visible, .etiquette-btn:focus-visible { outline: var(--border-carte-lien); outline-offset: 2px; }
+.etiquette-btn:disabled { opacity: .4; cursor: default; }   /* 🏷 des cartes d'article (etiquettes.js) : style de 📤 */
+/* Boutons de contrôle des favoris dans le panneau */
+/* Favoris et résultats de recherche : la grille est directement dans le panneau, qui a une hauteur
+   maximale. Elle défile au lieu de déborder ; le titre et les boutons restent en place. */
+/* Panneaux (source, catégorie, recherche, favoris, code de conduite) : plein écran, au-dessus de la
+   barre du haut. Dimensions en % du conteneur (fixe, plein écran) et non en vw/vh : elles restent
+   justes quand la page est agrandie (réglage « taille du site »). Placé après les règles
+   @media ci-dessus, qui ne fixent plus que les marges intérieures. */
+.categorie-container { z-index: var(--z-index-categorie-container); align-items: var(--align-items-categorie-container); }
+.categorie-panneau { flex: 1 1 auto; width: 100%; height: 100%; max-width: none; max-height: none; }
+/* grid-auto-rows: max-content : la grille a ici une hauteur limitée (elle défile). Sans cela, ses lignes
+   « auto » se tassent sous la hauteur des cartes (les cartes ont overflow: hidden, donc une hauteur
+   minimale nulle) et les cartes se superposent. */
+.categorie-panneau > .grille { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; grid-auto-rows: max-content; overscroll-behavior: contain; }
+/* Grand écran : 4 cartes par rangée (cartes plus grandes), soit environ deux rangées visibles au lieu de trois.
+   Les écrans étroits gardent leurs colonnes (règles @media ci-dessus). */
+@media (min-width: 961px) { .categorie-panneau > .grille { --colonnes: 4; } }
+#fav-file-input { display: none; }
+/* Conteneur défilant */
+
+.galerie-slider {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+}
+.galerie {
+    display: flex;
+    flex: 1;
+    gap: 0.5rem;
+    overflow-x: auto;
+    overflow-y: var(--overflow-y-galerie);
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+}
+.galerie::-webkit-scrollbar {
+    display: none;
+}
+/* Cartes (version active) */
+.galerie-carte {
+    position: relative;
+    border-radius: var(--rayon-panneau);
+    overflow: hidden;
+    isolation: isolate;
+    -webkit-mask-image: -webkit-radial-gradient(white, black); /* correctif Safari */
+    background: #222;
+    cursor: pointer;
+    z-index: 1;
+    margin: 0;
+    padding: 0;
+
+    transition:
+        transform .35s cubic-bezier(.2,.8,.2,1),
+        box-shadow .35s ease,
+        filter .35s ease;
+}
+.galerie-carte img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: inherit;
+
+    transition: transform .5s ease;
+}
+/* Galerie : agrandissement au survol */
+.galerie-carte:hover {
+    transform: translateY(-7px) scale(1.07);
+    z-index: 5;
+    overflow: visible;
+}
+.galerie-carte:hover img {
+    transform: scale(1.12);
+}
+.galerie-carte-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    border-radius: var(--border-radius-galerie-carte-wrapper);
+}
+/* Titre complet en bas de la carte, sur 5 lignes au plus (coupé avec « … » au-delà) : le bandeau monte
+   avec la longueur du titre. Le titre entier reste dans l'attribut title de la carte. */
+.galerie-carte-titre {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    padding: 4px 6px;
+    background: rgba(0, 0, 0, 0.85);   /* assez opaque : le texte de l'image de fond ne gêne pas la lecture */
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.3;
+    text-align: center;
+    font-family: inherit;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+    .galerie {
+        scroll-behavior: auto;
+    }
+
+    .galerie-carte,
+    .galerie-carte img {
+        transition: none;
+    }
+}
+/* ==========================================================================
+   Règles qui étaient écrites dans le code Python (kioske/rendu.py, kioske/rendu_statique.py) : elles sont
+   ici avec le reste du CSS du thème.
+   ========================================================================== */
+
+/* --- Éléments des panneaux créés par le script de l'accueil --- */
+.panneau-entete { display: flex; flex-direction: column; margin-bottom: 1rem; }
+.panneau-entete-ligne { flex-direction: row; align-items: center; justify-content: space-between; }
+.categorie-panneau h2.panneau-titre { text-align: center; margin: -1rem 0 0.8rem 0; }
+/* bouton × placé dans l'en-tête (et non en haut à droite du panneau) */
+.categorie-panneau .categorie-fermer.fermer-entete { position: static; width: auto; height: auto; padding: 0.4rem 0.8rem; }
+.panneau-defilant { flex: 1; overflow: auto; min-height: 0; }
+/* Galerie d'un bloc de catégorie de l'accueil : petites vignettes entre le titre et les étiquettes,
+   dans le style du bloc (bordure fine de la couleur du thème, coins des étiquettes). Flèches < et >
+   de part et d'autre, comme la grande galerie ; défilement au doigt ou à la barre aussi, fine et de la
+   couleur du thème. Pas d'agrandissement au survol, il serait rogné par le bloc. */
+.galerie-slider-bloc { gap: .3rem; margin: .5rem 0; }
+/* Flèches < et > de la galerie : mêmes couleurs que les boutons du thème (.btn-favs) */
+.galerie-arrow-left, .galerie-arrow-right {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--fond-sombre-relief);
+  border: 1px solid var(--color-text-accent);
+  border-radius: 2px;
+  color: var(--color-light);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--transition-survol);
+  z-index: 6; /* au-dessus des cartes survolées (z-index 5) */
+}
+.galerie-arrow-left:hover, .galerie-arrow-left:focus-visible,
+.galerie-arrow-right:hover, .galerie-arrow-right:focus-visible {
+  background: var(--color-text-main);
+  color: var(--texte-sur-couleur);
+  outline: none;
+}
+/* Petites galeries des blocs de l'accueil : flèches plus petites */
+.galerie-slider-bloc .galerie-arrow-left, .galerie-slider-bloc .galerie-arrow-right {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.9rem;
+}
+.galerie-bloc { flex: 1 1 auto; min-width: 0; gap: 0.3rem; margin: 0; padding: 0 0 .35rem; scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-color-galerie); }
+.galerie-bloc::-webkit-scrollbar { display: block; height: 6px; }
+.galerie-bloc .galerie-carte { border: var(--border-carte-plus); border-radius: var(--border-radius-galerie-bloc-galerie-carte);
+  background: var(--fond-sombre); -webkit-mask-image: none; }
+.galerie-bloc .galerie-carte:hover, .galerie-bloc .galerie-carte:focus-visible { transform: none; filter: brightness(1.2); }
+.galerie-bloc .galerie-carte:focus-visible { outline: var(--border-carte-lien); outline-offset: -2px; }
+.galerie-bloc .galerie-carte:hover img { transform: none; }
+/* Galerie d'un panneau : au-dessus de la grille, défile avec elle. Taille des cartes : règle commune des
+   galeries, en fin de fichier. */
+.galerie-panneau { margin-bottom: var(--margin-bottom-galerie-panneau); }
+.galerie-panneau .galerie { padding: 1rem; gap: 0.5rem; }
+.galerie-panneau .galerie-carte:hover { transform: translateY(-3px) scale(1.04); }
+.pagination { display: flex; justify-content: center; align-items: center; gap: 1rem; }
+.pagination-btn { background: var(--fond-sombre); border: var(--border-article-lien); color: var(--color-text-main); cursor: pointer; font: inherit; }
+.pagination-btn:disabled { opacity: 0.5; }
+/* Petits écrans : boutons de pagination plus petits. Écrit après la règle de base (son « font: inherit » l'emporterait
+   sinon), et sans !important : le retrait de « .fav-pages .pagination-btn » (style_favoris.css) s'arrête à 430 px. */
+@media (max-width: 429px) { .pagination-btn { font-size: 0.75rem; padding: 0.3rem 0.5rem; } }
+@media (max-width: 300px) { .pagination-btn { font-size: 0.65rem; padding: 0.2rem 0.4rem; } }
+.pagination-info { min-width: 80px; text-align: center; color: var(--color-text-main); }
+.panneau-actions { display: flex; gap: 0.6rem; margin-top: 0.3rem; border-top: var(--border-article-lien); padding-top: 0.3rem; justify-content: center; flex-wrap: wrap; }
+.panneau-bouton { padding: 0.4rem 0.8rem; background: var(--fond-sombre); border: var(--border-article-lien); color: var(--color-text-main); cursor: pointer; font: inherit; transition: var(--transition-survol); font-size: 0.85rem; }
+.panneau-bouton:hover { background: var(--color-text-main); color: var(--texte-sur-couleur); }
+/* « ✓ Copié ! » : bouton de copie du code de conduite, bouton de partage d'un article */
+.panneau-bouton.est-copie, .share-btn.est-copie { color: var(--color-fav-heart); }
+.grille-vide { grid-column: 1 / -1; color: var(--color-fav-heart); padding: 2rem; text-align: center; }
+/* --- Flux personnalisé --- */
+.custom-flux-toggle-all {
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: var(--border-article-lien);
+  text-align: center;
+}
+.custom-flux-toggle-all .panneau-bouton {
+  min-width: 120px;
+}
+.custom-flux-category {
+  margin-bottom: 1.2rem;
+  padding: 0.8rem;
+  border: var(--border-article-lien);
+  border-radius: 0.4rem;
+  background: rgba(255, 255, 255, 0.02);
+}
+.custom-flux-category:last-child {
+  margin-bottom: 0;
+}
+.custom-flux-category-title {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-main);
+  margin: 0 0 0.6rem 0;
+  font-weight: bold;
+  padding-bottom: 0.4rem;
+  border-bottom: var(--border-article-lien);
+}
+.custom-flux-checkboxes-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+@media (max-width: 600px) {
+  .custom-flux-checkboxes-group {
+    grid-template-columns: 1fr;
+  }
+}
+.custom-flux-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem;
+  cursor: pointer;
+  transition: var(--transition-survol);
+  border-radius: 0.3rem;
+  user-select: none;
+}
+.custom-flux-checkbox-label:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.custom-flux-checkbox {
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-text-main);
+  flex-shrink: 0;
+}
+.custom-flux-checkbox-label span {
+  font-size: 0.8rem;
+  color: var(--color-light);
+  overflow-wrap: break-word;
+}
+/* --- Page de catégorie --- */
+/* :where() limite ces règles à la page de catégorie sans leur ajouter de priorité */
+/* Cartes de la page de catégorie : format des cartes */
+.carte-lien {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  aspect-ratio: 3 / 4;
+  border: var(--border-carte-lien);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.carte-lien:hover {
+  transform: translateY(-2px);
+}
+:where(.panel-category) .carte-image {
+  flex: 0 0 35%;
+  overflow: hidden;
+  background: var(--fond-sombre);
+}
+:where(.panel-category) .carte-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:where(.panel-category) .carte-corps {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0.5rem;
+  font-size: 0.75rem;
+}
+/* Titre de la catégorie */
+.panel-category h1 {
+  font-size: 1.1rem;
+  margin: 0 0 1rem 0;
+  font-weight: bold;
+}
+/* --- Page des flux RSS --- */
+.rss-page { max-width: 560px; margin: 2rem auto; padding: 2rem; }
+.rss-page h2 { font-size: 1.8rem; margin-bottom: 1.5rem; }
+.rss-page h3 { font-size: 1rem; margin-top: 1.5rem; margin-bottom: 0.5rem; }
+.rss-lien { display: block; padding: 0.8rem 1rem; margin-bottom: 0.5rem; border: var(--border-article-lien); color: var(--color-light); text-decoration: none; transition: var(--transition-survol); }
+.rss-lien:hover { background: var(--color-text-main); color: var(--texte-sur-couleur); }
+.rss-lien svg { display: inline-block; width: 1.2rem; height: 1.2rem; margin-right: 0.5rem; vertical-align: middle; }
+.rss-principal { border: var(--border-carte-lien); font-weight: bold; }
+/* Autres flux : même bordure épaisse que le flux général, texte normal */
+.rss-autre { border: var(--border-carte-lien); }
+/* --- Carte d'article ouverte : page d'article, et carte affichée par-dessus l'accueil ou une page de
+   catégorie. Les règles internes sont limitées à .panel-article par :where(), qui n'ajoute aucune
+   priorité : le rendu est le même des deux côtés. --- */
+/* Bouton retour = style Précédent/Suivant */
+.btn-retour {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  padding: 0.6rem 1.2rem;
+  background: var(--fond-sombre);
+  border: var(--border-article-lien);
+  color: var(--color-text-main);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: var(--transition-survol);
+  z-index: 9999;
+}
+.btn-retour:hover, .btn-retour:focus-visible {
+  background: var(--color-text-main);
+  color: var(--texte-sur-couleur);
+  border-color: var(--border-color-btn-retour-hover-btn-retour);
+  outline: none;
+}
+/* Carte d'article ouverte : format responsive */
+/* La carte est aussi « .panel » (même priorité, une classe) : ces règles, écrites plus bas dans la feuille,
+   l'emportent sans !important sur la largeur, les marges et l'arrondi du grand panneau. */
+.panel-article {
+  /* Sur desktop : hauteur raisonnable */
+  height: min(90vh, calc(100vw * 4 / 3 - 4rem));
+  width: auto;
+  max-width: none;
+  aspect-ratio: 3 / 4;
+  display: flex;
+  flex-direction: column;
+  border: var(--border-panel-article);
+  border-radius: 0.8rem;
+  padding: 0;
+  margin: 1rem auto;
+  overflow: hidden;
+  position: relative;
+}
+/* Tablette : adapter à la largeur */
+@media (max-width: 1024px) {
+  .panel-article {
+    height: min(85dvh, calc((100vw - 2rem) * 4 / 3));
+    width: calc(100vw - 2rem);
+    margin: 1rem auto;
+    border-radius: 0.6rem;
+  }
+}
+/* Mobile : plein écran */
+@media (max-width: 640px) {
+  .panel-article {
+    height: 100dvh;
+    width: 100vw;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    border: none;
+  }
+}
+/* Image d'article : fixe en haut (35% de la hauteur) */
+:where(.panel-article) .article-image {
+  flex: 0 0 35%;
+  overflow: hidden;
+  background: var(--fond-sombre);
+  border-bottom: var(--border-article-lien);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+:where(.panel-article) .article-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Contenu de l'article : scrollable au milieu */
+:where(.panel-article) article {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+  font-size: 1rem;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  -webkit-overflow-scrolling: touch;
+}
+:where(.panel-article) article h1 {
+  font-size: 1.1rem;
+  margin: 0;
+  font-weight: bold;
+}
+:where(.panel-article) article h2 {
+  font-size: 1.1rem;
+  margin: 0;
+  font-weight: bold;
+}
+:where(.panel-article) article p {
+  margin: 0;
+  font-size: 0.95rem;
+}
+:where(.panel-article) .meta {
+  font-size: 0.85rem;
+  color: var(--color-light);
+}
+/* Boutons de navigation : fixes en bas */
+:where(.panel-article) .article-nav {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-top: var(--border-article-lien);
+  justify-content: space-around;
+  position: sticky;
+  bottom: 0;
+  background: var(--fond-sombre);
+  z-index: 5;
+}
+/* Barre du bas de la carte : cinq éléments (Précédent, ♡, 📤, 🏷, Suivant) toujours sur une seule ligne
+   (choix de l'utilisatrice). Pas de retour à la ligne : sur petit écran, marges et tailles réduites pour que
+   tout tienne (jusqu'à ~280 px). Les étiquettes de l'article sont au-dessus de la barre (style_favoris.css). */
+:where(.panel-article) .article-nav { flex-wrap: nowrap; align-items: center; }
+:where(.panel-article) .article-nav > * { min-width: 0; flex: 0 1 auto; }
+@media (max-width: 480px) {
+  :where(.panel-article) .article-nav { gap: .25rem; padding: .4rem .3rem; }
+  :where(.panel-article) .article-nav .nav-btn { font-size: .8rem; padding: .4rem .45rem; white-space: nowrap; }
+  :where(.panel-article) .article-nav .fav-heart,
+  :where(.panel-article) .article-nav .share-btn,
+  :where(.panel-article) .article-nav .etiquette-btn { margin: 0 .1rem; padding: .3rem .45rem; font-size: 1.1rem; }
+}
+@media (max-width: 340px) {
+  :where(.panel-article) .article-nav { gap: .15rem; padding: .35rem .2rem; }
+  :where(.panel-article) .article-nav .nav-btn { font-size: .72rem; padding: .35rem .3rem; }
+  :where(.panel-article) .article-nav .fav-heart,
+  :where(.panel-article) .article-nav .share-btn,
+  :where(.panel-article) .article-nav .etiquette-btn { margin: 0; padding: .25rem .35rem; font-size: 1rem; }
+}
+/* Carte d'article ouverte en JavaScript par-dessus la page */
+.carte-ouverte { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; overflow: auto; }
+.carte-ouverte-fond { position: fixed; inset: 0; background: rgba(0, 0, 0, .7); cursor: pointer; }
+.carte-ouverte .panel-article { flex: 0 0 auto; background: var(--fond-sombre); }
+/* Page d'article : la carte occupe toute la page sur petit écran. Rien à ajouter ici : le reset « * » met déjà
+   le body à 0, et .panel-article (plus haut) règle les marges du main. Les anciennes règles en !important
+   ne faisaient qu'enlever, sans JavaScript, le retrait du message de la porte (style_porte.css). */
+/* ==========================================================================
+   Thèmes. Un thème (kioske.cfg, [theme.<nom>]) = un fond, la pluie ou non, l'opacité du grand panneau.
+   Le build pose le thème par défaut sur <html> : data-fond, data-pluie et --panneau-opacite.
+   static/theme.js les remplace par le thème choisi par le visiteur.
+   ========================================================================== */
+html[data-fond="noir"] { --bg: #000; }
+/* nuit étoilée, bande de la Voie lactée */
+html[data-fond="pluie"] {
+  --bg: radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 47% 63%, #ddd 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 81% 27%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 64% 88%, #ccc 50%, transparent 51%),
+    radial-gradient(1px 1px at 29% 45%, #eee 50%, transparent 51%),
+    radial-gradient(1px 1px at 92% 71%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 82%, #bbb 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 38% 9%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 73% 52%, #ddd 50%, transparent 51%),
+    linear-gradient(-35deg, transparent 22%, rgba(200, 190, 255, .14) 38%, rgba(255, 245, 225, .30) 50%, rgba(200, 190, 255, .14) 62%, transparent 78%),
+    #000;
+}
+/* Pluie matricielle (thèmes avec pluie = oui). Les colonnes sont créées par static/theme.js ; leurs signes
+   sont dans l'attribut data-g et affichés par ::before : la page ne contient aucun texte japonais. */
+:root {
+  --r-tete: #ffffff;
+  --r-haut: #ffffff;
+  --r-moyen: #cccccc;
+  --r-bas: #999999;
+}
+#pluie {
+  display: none;
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+}
+#pluie i {
+  position: absolute; top: 0;
+  transform: translateY(-100%);
+  animation-name: chute; animation-timing-function: linear; animation-iteration-count: infinite;
+  will-change: transform;
+}
+#pluie i::before {
+  content: attr(data-g); display: block;
+  font: normal 16px/1.15 monospace; white-space: pre; text-align: center;
+  color: transparent;
+  background: linear-gradient(to top, var(--r-tete) 0, var(--r-haut) 6%, var(--r-moyen) 30%, color-mix(in srgb, var(--r-bas) 60%, transparent) 60%, transparent 100%);
+  -webkit-background-clip: text; background-clip: text;
+}
+html[data-pluie="oui"] #pluie { display: block; }
+@keyframes chute { from { transform: translateY(-100%); } to { transform: translateY(100vh); } }
+@media (prefers-reduced-motion: reduce) { #pluie i { animation: none; transform: translateY(20vh); } }
+
+/* Bouton 👁 des titres de l'accueil (kioske/js/accueil_personnalisation.js) */
+.titre-panneau:has(> .accueil-outils) { position: relative; }
+.accueil-outils { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); display: inline-flex; gap: 0.25rem; }
+.accueil-outil { margin-left: 0; padding: 0; font: inherit; font-size: 0.75rem; line-height: 1; color: var(--color-text-main); background: transparent; border: var(--border-nuage-tag); border-radius: 0.5rem; cursor: pointer; vertical-align: middle;
+  /* Taille fixe et icône centrée (avant : l'icône suivait la ligne de texte et tombait décalée) ; coins arrondis
+     comme les titres qui l'entourent */
+  display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.35rem; box-sizing: border-box; }
+.accueil-outil svg { display: block; flex: 0 0 auto; }
+/* Survol, focus et option active : mêmes couleurs que les étiquettes des sources (--tag-survol, défini par thème) */
+.accueil-outil:hover, .accueil-outil:focus-visible, .accueil-outil[aria-pressed="true"] { background: var(--tag-survol); color: #fff; border-color: var(--tag-survol); }
+.accueil-outil:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.accueil-masque { opacity: 0.45; }
+.accueil-bandeau { margin: 0 0 0.6rem; text-align: center; }
+.accueil-bandeau[hidden] { display: none; }
+.accueil-bandeau-bouton { font: inherit; font-size: 0.8rem; padding: 0.3rem 0.6rem; color: var(--color-light); background: transparent; border: 1px solid currentColor; border-radius: 3px; cursor: pointer; }
+
+/* Premier panneau de l'accueil : articles en cours de téléchargement (donnees_accueil.js, avecDonneesAccueil) */
+/* !important voulu : le curseur d'attente remplace celui de chaque élément (liens, boutons), le temps du chargement. */
+html.chargement-donnees, html.chargement-donnees * { cursor: progress !important; }
+
+/* Toutes les galeries (accueil, catégories, panneaux) : cartes au format carte (5:7), défilement horizontal
+   aimanté sur les colonnes. Ordinateur : une rangée, cartes de 161 px de large (depuis le 2026-11-28, l'ancien
+   réglage 115 % est la taille de base, 100 %). Téléphone : 2 rangées de 2 cartes visibles, chaque carte à la moitié
+   de la galerie (pas de × 1,15 : voir la règle du téléphone plus bas). Les deux × le réglage de taille
+   (--echelle-galeries) ; la grille est remplie colonne par colonne, et la boucle (galerie.js) ajoute une case vide
+   (.galerie-vide) quand le nombre de cartes est impair. Placé en fin de fichier : l'emporte sur les règles
+   propres à chaque galerie (même spécificité). Ne pas remettre de hauteur fixe aux cartes. */
+:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: auto;          /* ordinateur : une rangée */
+    grid-auto-columns: calc(161px * var(--echelle-galeries, 1));   /* 140 px × 1,15 ; réglage de la page Paramètres (90 à 130 %) */
+    gap: 0.5rem;
+    scroll-snap-type: x mandatory;   /* le saut de 250 px des flèches (galerie.js) s'aligne sur une colonne */
+}
+:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie > :is(.galerie-carte, .galerie-carte-wrapper) {
+    scroll-snap-align: start;
+}
+/* Survol d'une flèche (galerie.js) : la galerie avance de quelques pixels par image ; l'aimantage la
+   ramènerait sur sa colonne à chaque image (Chromium : galerie bloquée ou saccadée). Il revient à la fin du geste. */
+:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie.galerie-anime {
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+}
+:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte-wrapper { width: 100%; }
+:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 5 / 7;
+}
+:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-vide { display: none; }
+@media (max-width: 600px) {
+    :is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie {
+        grid-template-rows: repeat(2, auto);   /* téléphone : 2 rangées */
+        /* Pas de × 1,15 ici, contrairement à l'ordinateur (161 px = 140 px × 1,15). Sur téléphone, la carte se mesure
+           en moitié de galerie, pas en pixels : à 100 %, deux colonnes entières tiennent dans l'écran. Avec × 1,15, la
+           seconde colonne débordait du bord droit (essayé le 2026-11-28, retiré à la demande de la mainteneuse). La base
+           du téléphone reste donc la demi-galerie ; le curseur (90 à 130 %) l'agrandit ou la réduit comme avant.
+           Effet de bord : la conversion de l'ancien réglage (static/theme.js, convertirAncienneEchelle, ÷ 1,15) vaut pour
+           les deux tailles d'écran, si bien que sur téléphone une valeur gardée donne des cartes un peu plus petites
+           qu'avant (ancien 115 % → 100 %, deux colonnes entières). */
+        grid-auto-columns: calc((100% - 0.5rem) / 2 * var(--echelle-galeries, 1));
+    }
+    :is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-vide { display: block; visibility: hidden; }
+}
+
+/* Porte du KiosKe : sans JavaScript, le site ne s'affiche pas.
+   static/theme.js pose la classe js-ok sur <html> ; sans elle, seul ce texte reste visible.
+   La page d'entrée (kioske/gabarits/entree.html) n'utilise pas cette feuille. */
+/* !important voulu : sans JavaScript, tout est caché, quel que soit le display des éléments de la page. */
+html:not(.js-ok) body > * {
+  display: none !important;
+}
+
+html:not(.js-ok) body {
+  margin: 0;
+  padding: 2rem 1rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  background: #000;
+  color: #fff;
+}
+
+html:not(.js-ok) body::before {
+  content: "Pour lire le KiosKe, active JavaScript dans ton navigateur. Sans JavaScript, la page d'entrée du site explique ce choix.";
+}
+
+/* Effet « shiny » : halo, bordure en dégradé qui tourne, et reflet qui balaie la carte en continu.
+   Appliqué aux cartes des favoris (.carte-favori), aux vignettes de la grande galerie (.galerie-principale) et de la galerie « Les plus lus » (.galerie-plus-lus)
+   et à la carte d'article ouverte par-dessus l'accueil (.carte-ouverte .panel-article.carte-mythique-ouverte).
+   Fichier partagé : il est inséré dans la page d'accueil au build (kioske/rendu.py), quel que soit le thème.
+   Les couleurs viennent des variables du thème (--neon-coeur, --neon-halo), donc chaque thème garde les siennes.
+   Accessibilité : le reflet est léger et ne reste pas sur le texte ; « réduire les animations » coupe
+   les mouvements (la bordure reste en dégradé fixe) ; contraste renforcé et couleurs forcées retirent
+   halo, dégradé et reflet. */
+
+/* Bordure et reflet réservés aux articles en favori (classes carte-favori et galerie-favori, updateCartesFavorites) :
+   les autres cartes et vignettes n'ont pas de bordure colorée (choix de l'utilisatrice). */
+.carte:not(.carte-favori), .carte:not(.carte-favori):hover, .carte:not(.carte-favori):focus-visible,
+.galerie-carte:not(.galerie-favori), .galerie-carte:not(.galerie-favori):hover, .galerie-carte:not(.galerie-favori):focus-visible {
+  border-color: transparent;
+}
+
+/* Les grilles et la galerie défilent (overflow): sans marge, le halo qui déborde est coupé. */
+#fav-grille {
+  padding: 1.2rem;
+}
+/* Marge intérieure : la carte survolée grossit et se soulève (galerie-carte:hover) ; sans marge, le bord du
+   conteneur la rognait en haut et à gauche. */
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) > .galerie {
+  padding: 1rem .75rem;
+}
+
+/* Bouton ♡ d'un article ajouté aux favoris : violet. Spécificité plus forte que les règles du thème
+   (chargées après), et la couleur du survol reste violette. Violet clair pour le contraste sur fond noir. */
+button.fav-heart.active {
+  color: var(--violet-light, #b57bff);
+  border-color: var(--violet-light, #b57bff);
+  background: rgba(138, 43, 226, .25);
+}
+button.fav-heart.active:hover {
+  color: var(--violet-light, #b57bff);
+}
+
+/* Ajout aux favoris : le ♡ pulse, puis des étoiles jaillissent autour de lui (animerAjout, favoris.js).
+   Les étoiles sont des éléments fixes posés sur la page, retirés après l'animation. */
+@keyframes coeur-pulse {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+button.fav-heart.coeur-anime { animation: coeur-pulse .45s ease-out; }
+/* Au-dessus de la carte ouverte (.carte-ouverte, z-index 10000, style_default.css) : le ♡ d'une carte ouverte
+   a ses étoiles visibles. Sans cela, elles étaient cachées par la carte. */
+.etoiles { position: fixed; width: 0; height: 0; pointer-events: none; z-index: 10010; }
+.etoile {
+  position: absolute; left: -.45rem; top: -.45rem; width: .9rem; height: .9rem;
+  background: var(--violet-light, #b57bff);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  box-shadow: 0 0 6px var(--violet-light, #b57bff);
+  opacity: 0;
+  animation: etoile-jaillit .7s ease-out forwards;
+}
+@keyframes etoile-jaillit {
+  0% { transform: translate(0, 0) scale(.2) rotate(0deg); opacity: 1; }
+  60% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(160deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button.fav-heart.coeur-anime, .etoile { animation: none; }
+  .etoile { display: none; }
+}
+html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-anime { display: none; animation: none; }
+
+/* Angle du dégradé de bordure. Déclaré pour pouvoir l'animer ; sans @property, la bordure reste fixe. */
+@property --bordure-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* Halo de la carte ouverte : seulement pour un favori mythique (classe carte-mythique-ouverte, favoris.js). */
+.carte-ouverte .panel-article.carte-mythique-ouverte {
+  box-shadow: 0 0 .8rem -.2rem var(--neon-coeur), 0 0 2rem -.5rem var(--neon-halo);
+}
+
+
+/* La carte ouverte garde sa bordure (style_default.css) : on ne la remplace pas. On pose
+   par-dessus un anneau de 2 px en dégradé, dans un masque qui ne garde que l'anneau, et placé sur la
+   bordure (inset négatif, car un élément absolu se place à l'intérieur de la bordure). */
+.carte-ouverte .panel-article.carte-mythique-ouverte::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(from var(--bordure-angle), var(--mythique-bordure));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: bordure-favori 4s linear infinite;
+}
+
+/* Reflet diagonal de la carte ouverte (les vignettes favorites n'en ont plus : bordure normale). Il est hors de la carte (la carte coupe les débordements), balaie la carte pendant
+   la première partie du cycle, puis reste hors de la carte le reste du temps. Seul transform est animé. */
+.carte-ouverte .panel-article.carte-mythique-ouverte::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .35) 50%, transparent 60%);
+  transform: translateX(-100%);
+  animation: reflet-favori 4s ease-in-out infinite;
+}
+
+/* L'image d'article de la carte ouverte est en « position: sticky; z-index: 5 » (style_default.css) :
+   elle passerait devant le reflet. Le reflet de la carte ouverte passe au-dessus de l'image. */
+.carte-ouverte .panel-article.carte-mythique-ouverte::before {
+  z-index: 6;
+}
+
+@keyframes bordure-favori {
+  to { --bordure-angle: 360deg; }
+}
+
+@keyframes reflet-favori {
+  0% { transform: translateX(-100%); }
+  40%, 100% { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carte.carte-favori,
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori,
+  .carte-ouverte .panel-article.carte-mythique-ouverte::after {
+    animation: none;
+  }
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori::before,
+  .carte-ouverte .panel-article.carte-mythique-ouverte::before {
+    animation: none;
+    display: none;
+  }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .carte.carte-favori,
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori,
+  .carte-ouverte .panel-article.carte-mythique-ouverte {
+    box-shadow: none;
+  }
+  .carte.carte-favori,
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori {
+    background-image: none;
+    border-color: var(--color-text-accent);
+    animation: none;
+  }
+  .carte-ouverte .panel-article.carte-mythique-ouverte::after {
+    display: none;
+  }
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori::before,
+  .carte-ouverte .panel-article.carte-mythique-ouverte::before {
+    display: none;
+  }
+}
+
+
+/* ----- Étiquettes des favoris (etiquettes.js, accueil_favoris.js)
+   La carte est un lien : ses étiquettes (des boutons) sont posées à côté, dans .carte-fav, par-dessus le coin
+   en haut à droite de la carte. La boîte entière se soulève au survol, étiquettes comprises.
+   Couleur : celle du ♡ et de 📤 du thème (--color-fav-heart), dans tous les thèmes. Étiquette choisie : fond
+   plus soutenu, contour épais et texte blanc gras (lisible que la couleur du thème soit claire ou foncée). */
+.etiquettes, .fav-etiquettes, .fav-bandeau, .carte-fav { --couleur-etiquette: var(--color-fav-heart, var(--neon-coeur, #b57bff)); }
+.carte-fav { position: relative; min-width: 0; transition: transform .2s; }
+.carte-fav > .carte:hover, .carte-fav > .carte:focus-visible { transform: none; }
+/* Animation de survol sur chaque étiquette de la carte (et plus sur la carte) : la tuile se soulève, un reflet
+   la traverse, et elle a une lueur. Pas de bordure animée, qui reste celle de la carte. Le reflet ne tourne pas
+   en continu : il n'est joué qu'au survol. */
+.carte-fav .etiquettes .etiquette { position: relative; overflow: hidden; transition: transform .2s, box-shadow .2s; }
+.carte-fav .etiquettes .etiquette::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .35) 50%, transparent 60%);
+  transform: translateX(-100%);
+  animation: reflet-favori 4s ease-in-out infinite;
+}
+.carte-fav .etiquettes .etiquette:hover, .carte-fav .etiquettes .etiquette:focus-within {
+  transform: translateY(-2px);
+  box-shadow: 0 0 .5rem -.1rem var(--couleur-etiquette), 0 0 1.2rem -.4rem var(--neon-halo);
+}
+@media (prefers-reduced-motion: reduce) {
+  .carte-fav .etiquettes .etiquette { transition: none; }
+  .carte-fav .etiquettes .etiquette:hover, .carte-fav .etiquettes .etiquette:focus-within { transform: none; }
+  .carte-fav .etiquettes .etiquette::before { animation: none; display: none; }
+}
+html[data-sobre="oui"] .carte-fav .etiquettes .etiquette { transition: none; }
+html[data-sobre="oui"] .carte-fav .etiquettes .etiquette:hover, html[data-sobre="oui"] .carte-fav .etiquettes .etiquette:focus-within { transform: none; box-shadow: none; }
+html[data-sobre="oui"] .carte-fav .etiquettes .etiquette::before { display: none; }
+
+/* Coin en haut à droite de la carte : une étiquette par ligne, alignées à droite. « + » à part, en bas au centre.
+   Au-delà de la place (65 % de la hauteur de la carte), la colonne défile. Fond des tuiles presque opaque :
+   elles restent lisibles sur l'image de l'article. */
+.carte-fav .etiquettes {
+  --decalage-etiquettes: .4rem;
+  position: absolute; top: var(--decalage-etiquettes); right: var(--decalage-etiquettes); z-index: 20;
+  max-width: calc(100% - 2 * var(--decalage-etiquettes)); max-height: 65%;
+  display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: .25rem;
+  overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain;
+}
+.carte-fav .etiquettes .etiquette, .carte-fav > .etiquette-ajout {
+  background: color-mix(in srgb, var(--couleur-etiquette) 25%, rgba(0, 0, 0, .85));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .6);
+}
+/* Arrondis : tuiles plus arrondies, et la première (dans le coin) suit la courbe du coin de la carte : même
+   centre que le coin, rayon = rayon de la carte moins le décalage de la colonne. */
+.carte-fav .etiquettes .etiquette { border-radius: .6rem; }
+.carte-fav .etiquettes .etiquette:first-child {
+  border-top-right-radius: max(.6rem, calc(var(--rayon-carte, 20px) - var(--decalage-etiquettes)));
+}
+.carte-fav .etiquettes .etiquette.choisie { background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000); }
+/* « + » et son champ de saisie : en bas au centre de la carte */
+.carte-fav > .etiquette-ajout {
+  position: absolute; bottom: .4rem; left: 50%; transform: translateX(-50%); z-index: 3;
+}
+.carte-fav > .etiquette-ajout { opacity: .9; }
+/* Le texte de la carte s'arrête au-dessus du « + » (margin : un padding ne réserverait rien, le texte défile) */
+.carte-fav .carte-corps { margin-bottom: 1.9rem; }
+.etiquettes > * { flex: 0 0 auto; }
+/* Tuile : le nom (filtre) et son × (retrait), collés. Taille des tuiles des cartes : --taille-etiquette. */
+.etiquettes { --taille-etiquette: .75rem; }
+.etiquette {
+  display: inline-flex; align-items: stretch; max-width: 100%;
+  border: 1px solid var(--couleur-etiquette); border-radius: .4rem;
+  background: color-mix(in srgb, var(--couleur-etiquette) 22%, transparent); overflow: hidden;
+}
+.etiquette.choisie { background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000); box-shadow: inset 0 0 0 1px var(--couleur-etiquette); }
+.etiquette button, .etiquette .etiquette-texte, .etiquette-ajout, .etiquette-outil, .fav-etiquettes > .etiquette-nom {
+  margin: 0; padding: .1rem .45rem; border: 0; background: none; color: #fff;
+  font: inherit; font-size: var(--taille-etiquette, .83rem); line-height: 1.4; cursor: pointer;
+}
+.etiquette .etiquette-texte { cursor: default; }
+.etiquette .etiquette-nom, .etiquette .etiquette-texte { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 12rem; }
+.etiquette.choisie button { color: #fff; font-weight: 700; }
+.etiquette .etiquette-retirer, .etiquette .etiquette-deplacer { padding: .1rem .35rem; opacity: .75; }
+.etiquette button:hover, .etiquette button:focus-visible { background: rgba(255, 255, 255, .2); opacity: 1; outline: none; }
+.etiquette button:disabled { opacity: .25; cursor: default; background: none; }
+.etiquette-ajout {
+  min-width: 1.8em; border: 1px dashed var(--couleur-etiquette); border-radius: .4rem; opacity: .75; font-weight: 700;
+}
+.etiquette-ajout:hover, .etiquette-ajout:focus-visible,
+.carte-fav:hover .etiquette-ajout { opacity: 1; background: color-mix(in srgb, var(--couleur-etiquette) 35%, transparent); outline: none; }
+.etiquette-saisie {
+  width: 9rem; max-width: calc(100% - .2rem); padding: .1rem .4rem; font: inherit; font-size: var(--taille-etiquette, .83rem);
+  color: #fff; background: var(--fond-bouton); border: 1px solid var(--couleur-etiquette); border-radius: .4rem;
+}
+.etiquette-saisie:focus { outline: 2px solid var(--couleur-etiquette); outline-offset: 1px; }
+
+/* Barre au-dessus de la grille : Tous, puis les étiquettes dans l'ordre choisi */
+.fav-etiquettes { --taille-etiquette: .85rem; flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: 0 1.2rem .6rem; }
+.fav-etiquettes[hidden] { display: none; }
+.fav-etiquettes .etiquette button { padding: .15rem .5rem; }
+.fav-etiquettes > .etiquette-nom, .etiquette-outil {
+  padding: .2rem .6rem; border: 1px solid var(--color-light); border-radius: .4rem; background: var(--fond-bouton);
+}
+.fav-etiquettes .etiquette:has([aria-pressed="true"]) { background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000); box-shadow: inset 0 0 0 1px var(--couleur-etiquette); }
+.fav-etiquettes .etiquette [aria-pressed="true"],
+.fav-etiquettes > [aria-pressed="true"] { color: #fff; font-weight: 700; }
+.fav-etiquettes > [aria-pressed="true"] { background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000); border-color: var(--couleur-etiquette); }
+.fav-etiquettes > .etiquette-nom:hover, .fav-etiquettes > .etiquette-nom:focus-visible,
+.etiquette-outil:hover:not(:disabled), .etiquette-outil:focus-visible { border-color: var(--couleur-etiquette); outline: none; }
+
+/* Bandeau d'outils, sous la barre, sur toute la largeur : Sélectionner, Créer une étiquette … Ranger */
+.fav-bandeau {
+  --taille-etiquette: .85rem; flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
+  margin: 0 1.2rem .4rem; padding: .45rem .6rem;
+  border-top: 1px solid color-mix(in srgb, var(--couleur-etiquette) 35%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--couleur-etiquette) 35%, transparent);
+  background: color-mix(in srgb, var(--couleur-etiquette) 8%, transparent);
+}
+.fav-bandeau .etiquette-outil { color: var(--color-light); }
+.fav-bandeau .etiquette-outil:disabled { opacity: .4; cursor: default; }
+/* Groupe de référence du bandeau (Sélectionner, + Créer, Modifier) : bordure de la couleur des étiquettes */
+.fav-bandeau :is([data-action="selectionner"], [data-action="creer"], [data-action="modifier"]) { border-color: var(--couleur-etiquette); }
+/* Sauvegarde (Télécharger / Charger / Effacer) : groupe à droite du bandeau, même style que ses boutons */
+.fav-bandeau .bandeau-fichiers { display: inline-flex; flex-wrap: nowrap; gap: .4rem; margin-left: auto; }
+/* Gestion des favoris : fond teinté, pour les distinguer des boutons de tri et d'étiquettes */
+.fav-bandeau .bandeau-fichiers .etiquette-outil { background: color-mix(in srgb, var(--couleur-etiquette) 32%, #000); border-color: var(--couleur-etiquette); }
+.fav-bandeau .bandeau-fichiers .etiquette-outil:hover:not(:disabled), .fav-bandeau .bandeau-fichiers .etiquette-outil:focus-visible { background: var(--couleur-etiquette); color: var(--texte-sur-couleur); }
+/* Éditeur d'une étiquette (bandeau, « Modifier une étiquette ») : nom, palette, Enregistrer / Supprimer / Annuler */
+.fav-bandeau .couleurs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.fav-bandeau .couleur-pastille {
+  width: 1.5rem; height: 1.5rem; padding: 0; border-radius: 50%; cursor: pointer;
+  background: var(--pastille, var(--couleur-etiquette)); border: 2px solid #000; box-shadow: 0 0 0 1px var(--couleur-etiquette);
+}
+.fav-bandeau .couleur-pastille.couleur-defaut { background: linear-gradient(135deg, var(--couleur-etiquette) 50%, #000 50%); }
+.fav-bandeau .couleur-pastille[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 2px; }
+.fav-bandeau .couleur-pastille:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.fav-bandeau .couleur-libre { width: 1.9rem; height: 1.5rem; padding: 0; border: 1px solid var(--couleur-etiquette); background: var(--fond-bouton); cursor: pointer; }
+/* Le champ de l'éditeur prend la largeur de son texte (attribut size, posé par accueil_favoris.js) */
+.fav-bandeau .etiquette-saisie { width: auto; max-width: 100%; }
+.fav-bandeau .etiquette-retirer-texte, .fav-bandeau .etiquette-annuler, .fav-bandeau .etiquette-confirmer {
+  font: inherit; font-size: var(--taille-etiquette); padding: .25rem .6rem; cursor: pointer; color: var(--color-light);
+  background: var(--fond-bouton); border: 1px solid var(--couleur-etiquette); border-radius: .5rem;
+}
+.fav-bandeau .etiquette-retirer-texte:hover, .fav-bandeau .etiquette-retirer-texte:focus-visible { background: #b00020; color: #fff; }
+.fav-bandeau .etiquette-confirmer:hover, .fav-bandeau .etiquette-confirmer:focus-visible,
+.fav-bandeau .etiquette-annuler:hover, .fav-bandeau .etiquette-annuler:focus-visible { background: var(--couleur-etiquette); color: var(--texte-sur-couleur); outline: none; }
+.fav-bandeau .bandeau-texte.erreur { color: #ffb3c6; }
+.fav-bandeau .outil-droite { margin-left: auto; }
+.bandeau-texte { font-size: var(--taille-etiquette); color: var(--color-light); margin-right: auto; }
+.bandeau-texte ~ .outil-droite { margin-left: 0; }
+/* Recherche dans mes favoris : prend la place libre du bandeau (après le compteur, ou entre les outils) */
+.fav-bandeau .recherche-favoris {
+  flex: 1 1 11rem; min-width: 8rem; max-width: 20rem; margin: 0;
+  font: inherit; font-size: var(--taille-etiquette); color: #fff; background: var(--fond-bouton);
+  padding: .3rem .6rem; border: 1px solid var(--couleur-etiquette); border-radius: .4rem;
+}
+.fav-bandeau .recherche-favoris::placeholder { color: var(--color-light); opacity: .7; }
+.fav-bandeau .recherche-favoris:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.fav-bandeau .bandeau-texte:has(+ .recherche-favoris) { margin-right: 0; }
+/* « Terminé » du mode Sélectionner : rouge plein, texte blanc (contraste fort sur tous les thèmes).
+   La couleur se règle par --rouge-termine, qu'un thème peut redéfinir. */
+.fav-bandeau { --rouge-termine: #b00020; --rouge-termine-survol: #7a0014; }
+.fav-bandeau .bouton-termine, .fav-bandeau .bouton-ajout {
+  background: var(--rouge-termine); border-color: var(--rouge-termine); color: #fff; font-weight: 700;
+}
+.fav-bandeau .bouton-termine:hover:not(:disabled), .fav-bandeau .bouton-termine:focus-visible,
+.fav-bandeau .bouton-ajout:hover:not(:disabled), .fav-bandeau .bouton-ajout:focus-visible {
+  background: var(--rouge-termine-survol); border-color: #fff; color: #fff; outline: 2px solid #fff; outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .fav-bandeau .recherche-favoris { flex-basis: 100%; max-width: none; order: -1; }
+}
+
+/* Carte d'article (ouverte ou page d'article) : ses étiquettes en colonne dans le coin en haut à droite,
+   comme dans « Mes favoris ». La colonne est posée dans le panneau de l'article (zoneEtiquettesArticle, JS),
+   pas dans la barre Précédent / ♡ / 📤 / 🏷 / Suivant, qui est collante et sert de bloc de référence.
+   Le bouton 🏷 a le style de 📤 (style_default.css). */
+:where(.panel-article) { position: relative; }
+:where(.panel-article) > .etiquettes-article[hidden] { display: none; }
+:where(.panel-article) > .etiquettes-article {
+  --taille-etiquette: .75rem; --decalage-etiquettes: 1rem;
+  position: absolute; top: var(--decalage-etiquettes); right: var(--decalage-etiquettes); z-index: 20;
+  max-width: calc(100% - 2 * var(--decalage-etiquettes)); max-height: 50%;
+  display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: .25rem;
+  overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain;
+}
+:where(.panel-article) > .etiquettes-article .etiquette {
+  background: color-mix(in srgb, var(--couleur-etiquette) 25%, rgba(0, 0, 0, .85));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .6); border-radius: .6rem;
+}
+
+/* Téléphone : cartes étroites, tuiles un peu plus petites */
+@media (max-width: 640px) {
+  .carte-fav .etiquettes { --decalage-etiquettes: .3rem; gap: .2rem; --taille-etiquette: .675rem; }
+  .fav-etiquettes { padding: 0 .4rem .5rem; }
+  .fav-bandeau { margin: 0 .4rem .4rem; }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .etiquette, .etiquette-ajout { border-style: solid; border-color: CanvasText; }
+}
+
+/* Menu « Trier » du bandeau (ordre d'ajout ou par étiquettes) */
+.bandeau-tri { display: inline-flex; align-items: center; gap: .35rem; font-size: var(--taille-etiquette); color: var(--color-light); }
+.bandeau-tri select {
+  font: inherit; color: #fff; background: var(--fond-bouton); padding: .2rem .4rem; cursor: pointer;
+  border: 1px solid var(--color-light); border-radius: .4rem;
+}
+.bandeau-tri select:hover, .bandeau-tri select:focus-visible { border-color: var(--couleur-etiquette); outline: none; }
+.bandeau-tri select:disabled { opacity: .4; cursor: default; }
+/* Les trois sélecteurs (Trier, Média, Étiquette), côte à côte ; ils passent à la ligne ensemble sur petit écran */
+.bandeau-choix { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+.bandeau-tri select { max-width: 14rem; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .bandeau-choix { display: flex; flex-basis: 100%; order: 1; }
+  .bandeau-tri select { max-width: 11rem; }
+}
+
+/* Menu des étiquettes existantes du bandeau (Appliquer / Retirer une étiquette : saisirEtiquette, etiquettes.js),
+   dans le flux sous le bandeau. Le 🏷 d'un article et le « + » d'une carte ont leur sélecteur (plus bas). */
+.etiquette-propositions {
+  --couleur-etiquette: var(--color-fav-heart, var(--neon-coeur, #b57bff)); --taille-etiquette: .83rem;
+  position: absolute; z-index: 20; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .3rem;
+  padding: .45rem; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--fond-sombre); border: 1px solid var(--couleur-etiquette); border-radius: .5rem;
+  box-shadow: 0 .3rem 1rem rgba(0, 0, 0, .7);
+}
+.etiquette-propositions[hidden] { display: none; }
+:where(.panel-article) .article-nav { position: sticky; }
+.propositions-titre { text-align: left; flex: 1 0 100%; margin: 0 0 .1rem; font-size: calc(var(--taille-etiquette) * .85); color: var(--color-light); opacity: .8; }
+.etiquette-proposition {
+  margin: 0; padding: .1rem .5rem; font: inherit; font-size: var(--taille-etiquette); line-height: 1.4; color: #fff; cursor: pointer;
+  border: 1px solid var(--couleur-etiquette); border-radius: .4rem; background: color-mix(in srgb, var(--couleur-etiquette) 22%, transparent);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.etiquette-proposition[hidden] { display: none; }
+.etiquette-proposition:hover, .etiquette-proposition:focus-visible {
+  background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000); outline: 2px solid var(--couleur-etiquette); outline-offset: 1px;
+}
+
+/* Sélecteur d'étiquettes d'un favori (ouvrirSelecteurEtiquettes, etiquettes.js) : 🏷 d'un article, « + » d'une
+   carte de « Mes favoris ». Placé par le JS contre son bouton (top, left, max-height) ; sur téléphone, toute la
+   largeur. La liste défile, l'en-tête, le champ et « Terminé » restent visibles. */
+.selecteur-etiquettes {
+  --couleur-etiquette: var(--color-fav-heart, var(--neon-coeur, #b57bff)); --taille-etiquette: .88rem;
+  position: absolute; z-index: 30; box-sizing: border-box; width: min(24rem, calc(100% - 1rem));
+  display: flex; flex-direction: column; gap: .45rem; padding: .6rem .7rem;
+  font-size: var(--taille-etiquette); text-align: left; color: var(--color-light);
+  background: var(--fond-sombre); border: 1px solid var(--couleur-etiquette); border-radius: .7rem;
+  box-shadow: 0 .4rem 1.4rem rgba(0, 0, 0, .75);
+}
+.selecteur-entete { display: flex; align-items: center; gap: .5rem; }
+.selecteur-titre { font-weight: 700; }
+.selecteur-compte { margin-right: auto; opacity: .75; font-variant-numeric: tabular-nums; }
+.selecteur-fermer, .selecteur-terminer {
+  font: inherit; color: var(--color-light); cursor: pointer;
+  background: var(--fond-bouton); border: 1px solid var(--couleur-etiquette); border-radius: .5rem;
+  transition: var(--transition-survol);
+}
+.selecteur-fermer { width: 2rem; height: 2rem; padding: 0; font-size: 1.2rem; line-height: 1; }
+.selecteur-terminer { padding: .35rem 1rem; font-weight: 700; }
+.selecteur-fermer:hover, .selecteur-fermer:focus-visible,
+.selecteur-terminer:hover, .selecteur-terminer:focus-visible { background: var(--couleur-etiquette); color: var(--texte-sur-couleur); outline: none; }
+.selecteur-champ {
+  box-sizing: border-box; width: 100%; padding: .45rem .6rem; font: inherit; color: var(--color-light);
+  background: var(--fond-bouton); border: 1px solid var(--couleur-etiquette); border-radius: .5rem;
+}
+.selecteur-champ::placeholder { color: var(--color-light); opacity: .65; }
+.selecteur-champ:focus { outline: 2px solid var(--couleur-etiquette); outline-offset: 1px; }
+.selecteur-message { margin: 0; font-size: .85em; opacity: .85; }
+.selecteur-message[hidden], .selecteur-liste[hidden] { display: none; }
+.selecteur-liste {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .5rem; padding: .15rem;
+}
+.selecteur-groupe { display: flex; flex-wrap: wrap; gap: .35rem; }
+.selecteur-groupe-titre { flex: 1 0 100%; font-size: .78em; text-transform: uppercase; letter-spacing: .05em; opacity: .7; }
+/* Option : tuile de la couleur de l'étiquette ; cochée, fond plein et ✓ (pas seulement la couleur : lisible
+   sans voir les couleurs). Active au clavier : contour, comme un focus. */
+.selecteur-option {
+  display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; padding: .2rem .55rem;
+  line-height: 1.4; color: #fff; cursor: pointer; user-select: none;
+  border: 1px solid var(--couleur-etiquette); border-radius: .45rem;
+  background: color-mix(in srgb, var(--couleur-etiquette) 18%, transparent);
+  transition: var(--transition-survol);
+}
+.selecteur-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.selecteur-coche { font-weight: 700; }
+.selecteur-coche:empty { display: none; }
+.selecteur-option[aria-selected="true"] {
+  font-weight: 700; background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000);
+  box-shadow: inset 0 0 0 1px var(--couleur-etiquette);
+}
+.selecteur-option:hover { background: color-mix(in srgb, var(--couleur-etiquette) 40%, #000); }
+.selecteur-option.active { outline: 2px solid var(--color-light); outline-offset: 1px; }
+.selecteur-option[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+/* « ＋ Créer « … » » : sur toute la largeur, en pointillé, comme le « + » des cartes */
+.selecteur-creer { align-self: stretch; border-style: dashed; background: none; font-weight: 700; }
+.selecteur-pied { display: flex; justify-content: flex-end; }
+/* Téléphone : cibles plus grandes au doigt */
+@media (max-width: 640px) {
+  .selecteur-option { padding: .35rem .65rem; }
+  .selecteur-champ { font-size: 16px; }   /* sous 16 px, Safari iOS zoome la page au focus du champ */
+}
+
+/* Couleur choisie trop sombre sur le fond sombre (posée par appliquerCouleur, etiquettes.js) : la bordure prend
+   la couleur du texte, sinon la tuile se confond avec le fond (étiquette sans contour visible). */
+:is(.etiquette, .etiquette-proposition, .selecteur-option)[data-couleur-sombre] {
+  border-color: color-mix(in srgb, var(--color-light) 60%, var(--couleur-etiquette));
+}
+
+/* Mode Sélectionner : un clic sur une carte la choisit (contour et coche) ; « + » et × ne servent pas ici */
+#fav-grille.selection .carte-fav > .etiquette-ajout, #fav-grille.selection .carte-fav .etiquette-retirer { display: none; }
+#fav-grille.selection .carte-fav > a.carte { cursor: pointer; }
+.carte-fav.choisie > a.carte { outline: 3px solid var(--couleur-etiquette); outline-offset: 3px; }
+.carte-fav.choisie::after {
+  content: "✓"; position: absolute; top: .45rem; left: .45rem; z-index: 25; pointer-events: none;
+  width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--couleur-etiquette); color: #fff; font-weight: 700; line-height: 1;
+}
+/* Choix proposé sous le bandeau (Appliquer / Retirer une étiquette) : dans le flux, pas posé sur la page */
+.fav-bandeau > .etiquette-propositions { position: static; width: auto; max-height: 40vh; margin-top: .4rem; }
+
+/* Confirmation de suppression d'une étiquette, à la place de sa tuile dans la barre : question, Oui, Non */
+.fav-etiquettes .etiquette.confirmation { border-width: 2px; background: color-mix(in srgb, var(--couleur-etiquette) 30%, #000); }
+.fav-etiquettes .etiquette.confirmation .etiquette-texte { max-width: none; white-space: normal; cursor: default; }
+.fav-etiquettes .etiquette.confirmation button { font-weight: 700; border-left: 1px solid var(--couleur-etiquette); opacity: 1; }
+.fav-etiquettes .etiquette-confirmer:hover, .fav-etiquettes .etiquette-confirmer:focus-visible { background: #b00020; color: #fff; }
+
+/* ----- Page « Mes favoris » (/menu/favoris/) : le panneau #favoris posé dans la page (accueil_favoris.js,
+   installerPageFavoris), sans cadre, sans hauteur fixe ni défilement à lui : la page défile. Cartes en
+   colonnes automatiques (la colonne du Menu est plus étroite que l'écran). */
+#favoris.favoris-page { display: flex; flex-direction: column; gap: .3rem; margin-top: 1rem; }
+#favoris.favoris-page .fav-etiquettes { padding: 0 0 .5rem; }
+#favoris.favoris-page .fav-bandeau { margin: 0 0 .4rem; }
+/* Pages de « Mes favoris » (afficherPagesFavoris, accueil_favoris.js) : sous la grille, allure de la pagination des panneaux */
+.fav-pages { flex-wrap: wrap; gap: .6rem 1rem; padding: .6rem 0 1rem; }
+.fav-pages[hidden] { display: none; }
+/* Au-dessus de 429 px seulement : en dessous, la taille réduite des boutons de pagination (style_default.css) vaut aussi ici. */
+@media (min-width: 430px) { .fav-pages .pagination-btn { padding: .4rem .8rem; } }
+.fav-pages .pagination-btn:disabled { cursor: default; }
+#favoris.favoris-page > .grille {
+  grid-template-columns: repeat(auto-fill, minmax(calc(10.9rem * var(--echelle-cartes, 1)), 1fr)); gap: 1rem; padding: 1rem .4rem; overflow: visible;   /* 9,5 rem + 15 %, × l'échelle du curseur */
+}
+@media (max-width: 640px) {
+  #favoris.favoris-page > .grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; padding: .6rem .2rem; }
+}
+
+/* Panneaux de source et de catégorie : bandeau comme « Mes favoris ». En mode Sélectionner, un clic sur un
+   article le choisit (contour) ; les outils qui renvoient à « Mes favoris » sont des liens à l'aspect d'outil. */
+.categorie-panneau.selection-articles .grille a.carte { cursor: pointer; }
+.categorie-panneau.selection-articles .grille a.carte.choisie { outline: 3px solid var(--color-fav-heart, #b57bff); outline-offset: 3px; }
+.panneau-bandeau a.etiquette-outil { text-decoration: none; display: inline-flex; align-items: center; }
+/* Bandeau des panneaux : les boutons restent alignés à gauche (le texte du compte ne les repousse pas) */
+.panneau-bandeau .bandeau-texte { margin-right: 0; }
+
+/* Partage des favoris (favoris_partage.js) : pseudo et lien dans le bandeau */
+.fav-bandeau .partage-saisie {
+  flex: 1 1 12rem; min-width: 8rem; max-width: 22rem; margin: 0;
+  font: inherit; font-size: var(--taille-etiquette); color: #fff; background: var(--fond-bouton);
+  padding: .3rem .6rem; border: 1px solid var(--couleur-etiquette); border-radius: .4rem;
+}
+.fav-bandeau .partage-lien { flex-basis: 16rem; }
+.fav-bandeau .partage-saisie:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Étiquettes partagées avec un article (favoris_partage.js) : bloc au-dessus de l'article */
+/* Sous l'image de la carte d'article, avant la ligne date · site · source (montrerEtiquettesPartagees) */
+.etiquettes-partagees { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; margin: .6rem .99rem .2rem; }
+.etiquettes-partagees-texte { font-size: .85rem; color: var(--color-light, #fff); margin-right: .2rem; }
+.etiquettes-partagees .etiquette { padding: .15rem .5rem; color: #fff; border: 1px solid var(--couleur-etiquette); border-radius: .4rem; font-size: .85rem; }
+.etiquettes-partagees-ajout { font: inherit; font-size: .85rem; padding: .2rem .6rem; color: #fff; background: #b00020; border: 1px solid #b00020; border-radius: .4rem; cursor: pointer; }
+.etiquettes-partagees-ajout:disabled { opacity: .6; cursor: default; }
+
+
+/* Carte mythique : l'image suit le rayon intérieur de la bordure (rayon extérieur moins 6 px). Sans cela, son coin
+   dépasse la bordure arrondie et dessine un arc sombre dans les angles haut. */
+.galerie-carte.galerie-mythique img { border-radius: calc(var(--rayon-panneau) - 6px); }
+.carte.carte-mythique .carte-image { border-radius: calc(var(--rayon-carte, 20px) - 6px); }
+
+/* ----- Top du jour : bouton « Récupérer » et carte mythique (mythiques.js) -----
+   Un article du top du jour a un bouton à la place de son titre (carte .recuperable : le bouton est dans
+   l'enveloppe, à côté du lien). Récupéré, il devient une carte mythique : la plus marquante du site, bien plus
+   que la carte favorite. Bordure de 6 px (les cartes en ont 3), double halo qui respire, reflet large et
+   vif, anneau intérieur. Mêmes règles dans « Mes favoris » (.carte.carte-mythique) et dans les galeries
+   (.galerie-carte.galerie-mythique). Couleurs du thème (--neon-coeur, --neon-halo). */
+/* Toujours positionnée : pendant la fête, le bouton (absolu) reste dans sa carte, même une fois la carte mythique */
+.galerie-carte-wrapper { position: relative; }
+.galerie-carte-wrapper.recuperable > .galerie-carte .galerie-carte-titre { visibility: hidden; }
+/* Couleurs du thème, comme les boutons du site (.panneau-bouton, style_default.css) */
+.bouton-recuperer {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  z-index: 6;   /* au-dessus du lien survolé (galerie-carte:hover, z-index 5, style_default.css) : le bouton reste visible */
+  padding: .35rem .3rem; border: 0; border-top: var(--border-article-lien);
+  background: var(--fond-sombre); color: var(--color-text-main); cursor: pointer;
+  font-family: inherit; font-weight: 700; font-size: .72rem; line-height: 1.2;
+  text-transform: uppercase; letter-spacing: .05em;
+}
+.bouton-recuperer:hover, .bouton-recuperer:focus-visible {
+  background: var(--color-text-main); color: var(--texte-sur-couleur); outline: none;
+}
+
+@keyframes dore-respire {
+  0%, 100% { opacity: .5; }
+  50% { opacity: 1; }
+}
+/* Le cadre, le dégradé qui tourne et les halos. --neon-coeur, --neon-halo et --mythique-bordure (drapeau) viennent
+   de kioske.cfg : [mythique.<nom>] pour un type, [mythiques] sans type (css_types, kioske/mythiques.py, ajouté à la
+   fin de ce fichier). Toute mythique a donc ses trois couleurs, quel que soit le thème. */
+.carte.carte-mythique,
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique {
+  position: relative;
+  border: 6px solid transparent;
+  background-image:
+    linear-gradient(rgba(8, 0, 0, .9), rgba(8, 0, 0, .9)),
+    conic-gradient(from var(--bordure-angle), var(--mythique-bordure));
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  box-shadow: 0 0 .5rem -.05rem var(--neon-coeur), 0 0 1.2rem -.2rem var(--neon-halo), inset 0 0 1rem -.3rem var(--neon-coeur);
+  animation: bordure-favori 3s linear infinite;
+}
+/* Le reflet : large et vif, il traverse la carte deux fois par cycle (une seule passe pour la galerie) */
+.carte.carte-mythique::before,
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .6) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: reflet-favori 2.6s ease-in-out infinite;
+}
+/* Le halo extérieur respire : il se voit même quand la carte est dans une grille */
+.carte.carte-mythique::after {
+  content: "";
+  position: absolute;
+  inset: -.5rem;
+  border-radius: inherit;
+  z-index: -1;
+  pointer-events: none;
+  box-shadow: 0 0 1.6rem .2rem var(--neon-halo);
+  animation: dore-respire 3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .carte.carte-mythique,
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique,
+  .carte.carte-mythique::after {
+    animation: none;
+  }
+  .carte.carte-mythique::before,
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
+    animation: none;
+    display: none;
+  }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .carte.carte-mythique,
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique {
+    background-image: none;
+    border-color: var(--color-text-accent);
+    animation: none;
+    box-shadow: none;
+  }
+  .carte.carte-mythique::before, .carte.carte-mythique::after,
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
+    display: none;
+  }
+}
+
+/* Cartes d'article des listes (panneaux, catégories, recherche) du top du jour : l'enveloppe porte le bouton à
+   côté du lien ; sous le bouton, le texte de la carte est caché (il est remplacé par le bouton). */
+.carte-enveloppe { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.carte-enveloppe > .carte { width: 100%; }
+.carte-enveloppe.recuperable > .carte .carte-corps { visibility: hidden; }
+/* Bouton de la page d'article et de la carte ouverte : sur toute la largeur, au-dessus du lien « Lire sur … »
+   (preparerArticle, mythiques.js) */
+.bouton-recuperer.bouton-recuperer-article {
+  position: static; z-index: auto; display: block; width: 100%; box-sizing: border-box;
+  margin: 0 0 .6rem; padding: .7rem .8rem; border: var(--border-article-lien);
+  font-size: .9rem;
+}
+/* Carte de « Mes favoris » du top du jour : sur toute la largeur de la carte, en bas, au-dessus du « + » des
+   étiquettes (preparerCartesFavoris, mythiques.js). Le texte de la carte s'arrête au-dessus du bouton. */
+.bouton-recuperer.bouton-recuperer-fav {
+  left: .7rem; right: .7rem; bottom: 2.3rem; z-index: 3;
+  padding: .55rem .6rem; border: var(--border-article-lien); font-size: .8rem;
+}
+.carte-fav:has(> .bouton-recuperer-fav) .carte-corps { margin-bottom: 4.9rem; }
+/* Récupérer : le bouton pulse comme le ♡ à l'ajout (animerAjout, favoris.js ; keyframes coeur-pulse plus haut) */
+/* Fête de la récupération (animerFete, mythiques.js) : le bouton rebondit, un anneau s'élargit, des étoiles de
+   toutes tailles partent de lui. Plus visible que la pulsation du ♡ des favoris. */
+.bouton-recuperer.fete { animation: fete-rebond .8s cubic-bezier(.2,.9,.3,1.3); }
+@keyframes fete-rebond {
+  0% { transform: scale(1) rotate(0deg); }
+  30% { transform: scale(1.45) rotate(-4deg); }
+  55% { transform: scale(.92) rotate(3deg); }
+  80% { transform: scale(1.1) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.fete-groupe { position: fixed; width: 0; height: 0; pointer-events: none; z-index: 10010; }
+.fete-anneau {
+  position: absolute; left: -2.5rem; top: -1.1rem; width: 5rem; height: 2.2rem; border-radius: 50%;
+  border: 4px solid var(--neon-coeur); box-shadow: 0 0 1.4rem var(--neon-halo), inset 0 0 .8rem var(--neon-halo);
+  animation: fete-anneau .9s ease-out forwards;
+}
+@keyframes fete-anneau {
+  0% { transform: scale(.3); opacity: 1; }
+  100% { transform: scale(3.2); opacity: 0; }
+}
+.fete-etoile {
+  position: absolute; left: calc(var(--taille) * -.5); top: calc(var(--taille) * -.5);
+  width: var(--taille); height: var(--taille);
+  background: var(--couleur);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  filter: drop-shadow(0 0 .5rem var(--neon-halo)) drop-shadow(0 0 .15rem #fff);
+  opacity: 0;
+  animation: fete-etoile 1.1s ease-out forwards;
+}
+@keyframes fete-etoile {
+  0% { transform: translate(0, 0) scale(.2) rotate(0deg); opacity: 1; }
+  60% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.3) rotate(220deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bouton-recuperer.fete, .fete-anneau, .fete-etoile { animation: none; }
+  .fete-anneau, .fete-etoile { display: none; }
+}
+html[data-sobre="oui"] .fete-groupe { display: none; }
+html[data-sobre="oui"] .bouton-recuperer.fete { animation: none; }
+
+/* Bordure fixe de 4 px (la mythique en a 6 et tourne) : pas de rotation, de reflet ni de halo, réservés à la carte
+   mythique. --degrade-fixe donne ses couleurs.
+   - Favori ordinaire, partout (galeries, panneaux, catégories, recherche, « Mes favoris ») : couleur du thème et blanc.
+   - Top du jour pas encore récupéré, avec un type (data-mythique sur l'enveloppe .recuperable, mythiques.js) : les
+     couleurs de son type, le jour même. Sa règle vient après et pèse au moins autant : un top du jour déjà en favori
+     prend son type. */
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-favori:not(.galerie-mythique),
+.carte.carte-favori:not(.carte-mythique),
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
+.carte-enveloppe.recuperable[data-mythique] > .carte.carte {
+  --degrade-fixe: var(--color-text-main), #fff, var(--color-text-main), #fff, var(--color-text-main);
+  border: 4px solid transparent;
+  background-image:
+    linear-gradient(rgba(8, 0, 0, .92), rgba(8, 0, 0, .92)),
+    conic-gradient(var(--degrade-fixe));
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  animation: none;
+}
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
+.carte-enveloppe.recuperable[data-mythique] > .carte.carte {
+  --degrade-fixe: var(--mythique-bordure);
+}
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) :is(.galerie-carte.galerie-favori:not(.galerie-mythique), .recuperable[data-mythique] > .galerie-carte) img {
+  border-radius: calc(var(--rayon-panneau) - 4px);
+}
+/* Contraste renforcé, couleurs forcées : bordure simple, sans dégradé (mêmes sélecteurs, pour peser autant) */
+@media (prefers-contrast: more), (forced-colors: active) {
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-favori:not(.galerie-mythique),
+  .carte.carte-favori:not(.carte-mythique),
+  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
+  .carte-enveloppe.recuperable[data-mythique] > .carte.carte {
+    background-image: none;
+    border-color: var(--color-text-accent);
+  }
+}
+.recuperable[data-mythique] > .bouton-recuperer, .bouton-recuperer-article[data-mythique], .bouton-recuperer-fav[data-mythique] {
+  color: var(--neon-coeur); border-top-color: var(--neon-coeur);
+}
+/* Bouton de la page d'article, de la carte ouverte et de « Mes favoris » : bordure de 4 px aux couleurs du type
+   (son drapeau), comme la carte du top */
+:is(.bouton-recuperer-article, .bouton-recuperer-fav)[data-mythique] {
+  border: 4px solid transparent;
+  background-image:
+    linear-gradient(#0a0000, #0a0000),
+    conic-gradient(var(--mythique-bordure));
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+}
+.recuperable[data-mythique] > .bouton-recuperer:is(:hover, :focus-visible),
+.bouton-recuperer-article[data-mythique]:is(:hover, :focus-visible),
+.bouton-recuperer-fav[data-mythique]:is(:hover, :focus-visible) {
+  background: var(--neon-coeur); color: var(--texte-sur-couleur);
+}
+:is(.bouton-recuperer-article, .bouton-recuperer-fav)[data-mythique]:is(:hover, :focus-visible) {
+  background-image:
+    linear-gradient(var(--neon-coeur), var(--neon-coeur)),
+    conic-gradient(var(--mythique-bordure));
+}
+
+/* Étiquettes d'un favori sur sa carte hors de « Mes favoris » (rafraichirEtiquettesCartes, mythiques.js) : même
+   colonne et mêmes tuiles que « Mes favoris », en lecture seule (pas de bouton, pas d'interaction). */
+/* Décalée vers le bas et vers la gauche : la bordure de la carte (4 à 6 px) et son arrondi ne sont plus rognés */
+.etiquettes-carte {
+  --decalage-etiquettes: .4rem;
+  position: absolute; top: .7rem; right: .9rem; z-index: 6;
+  max-width: calc(100% - 2 * var(--decalage-etiquettes)); max-height: 65%;
+  display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: .25rem;
+  overflow: hidden; pointer-events: none;
+}
+.etiquettes-carte .etiquette {
+  background: color-mix(in srgb, var(--couleur-etiquette, var(--color-fav-heart, #b57bff)) 25%, rgba(0, 0, 0, .85));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .6);
+  border-radius: .6rem; padding: .1rem .45rem; font-size: .72rem; line-height: 1.25;
+  color: #fff; max-width: 100%;
+}
+.etiquettes-carte .etiquette-texte { overflow-wrap: anywhere; }
+
+/* Survol de la carte : ses étiquettes ont la même valeur de survol que la carte (style_default.css : galeries
+   7 px et 1,07, panneaux 3 px et 1,04, listes 2 px), avec la même transition, plus une lueur et un reflet. Le survol
+   porte sur la carte entière : les étiquettes ne le reçoivent pas. */
+.etiquettes-carte { overflow: visible; }
+.etiquettes-carte .etiquette {
+  position: relative; overflow: hidden;
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease;
+}
+.etiquettes-carte .etiquette::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .35) 50%, transparent 60%);
+  transform: translateX(-100%);
+}
+:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte-wrapper:hover .etiquettes-carte .etiquette {
+  transform: translateY(-7px) scale(1.07);
+}
+.galerie-panneau .galerie-carte-wrapper:hover .etiquettes-carte .etiquette {
+  transform: translateY(-3px) scale(1.04);
+}
+.carte-enveloppe:hover .etiquettes-carte .etiquette {
+  transform: translateY(-2px);
+}
+.galerie-carte-wrapper:hover .etiquettes-carte .etiquette,
+.carte-enveloppe:hover .etiquettes-carte .etiquette {
+  box-shadow: 0 0 .5rem -.1rem var(--couleur-etiquette), 0 0 1.2rem -.4rem var(--neon-halo);
+}
+.galerie-carte-wrapper:hover .etiquettes-carte .etiquette::before,
+.carte-enveloppe:hover .etiquettes-carte .etiquette::before {
+  animation: reflet-favori 1.6s ease-in-out 1;
+}
+/* Réduire les animations et mode sobre : pas de mouvement, la lueur reste. !important voulu : les règles de survol
+   (galerie + carte survolée + étiquette) sont plus précises, et le choix d'accessibilité doit toujours l'emporter. */
+@media (prefers-reduced-motion: reduce) {
+  .etiquettes-carte .etiquette, .etiquettes-carte .etiquette::before { transition: none; animation: none !important; }
+  .etiquettes-carte .etiquette { transform: none !important; }
+  .etiquettes-carte .etiquette::before { display: none; }
+}
+html[data-sobre="oui"] .etiquettes-carte .etiquette { transition: none; transform: none !important; }
+html[data-sobre="oui"] .etiquettes-carte .etiquette::before { display: none; }
+
+/* Panneau « Charger des favoris » : un fichier, ou un lien partagé à coller (accueil_favoris.js) */
+.fav-charger { margin: .6rem auto; max-width: 42rem; padding: .8rem 1rem; border: var(--border-article-lien); border-radius: var(--rayon-panneau); display: flex; flex-direction: column; gap: .5rem; }
+.fav-charger p { margin: 0; }
+.fav-charger-ligne { display: flex; gap: .5rem; flex-wrap: wrap; }
+.fav-charger-ligne input { flex: 1 1 14rem; min-width: 0; padding: .4rem .6rem; background: var(--fond-sombre); color: var(--color-text-main); border: var(--border-article-lien); font: inherit; }
+.fav-charger-erreur { color: var(--color-text-accent); min-height: 1.2em; }
+
+/* ----- Onglets de la page « Mes favoris » : « ♡ Favoris » et « Lus » (historique des lectures, historique.js).
+   Boutons du Menu (.menu-button) ; l'onglet choisi prend la couleur des options actives (style_default.css). */
+.onglets-favoris { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 .2rem; }
+.onglets-favoris .menu-button { width: auto; margin: 0; }
+.onglets-favoris .menu-button[aria-selected="true"] { background: var(--tag-survol); color: #fff; border-color: var(--tag-survol); }
+#favoris.favoris-page[hidden], .historique-lus[hidden] { display: none; }
+.historique-lus { margin-top: 1rem; }
+.historique-outils { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; }
+.historique-outils .menu-button { width: auto; margin: 0; }
+.historique-outils [hidden] { display: none; }
+.historique-lus > .grille {
+  grid-template-columns: repeat(auto-fill, minmax(calc(10.9rem * var(--echelle-cartes, 1)), 1fr)); gap: 1rem; padding: 1rem .4rem; overflow: visible;
+}
+@media (max-width: 640px) {
+  .historique-lus > .grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; padding: .6rem .2rem; }
+}
+/* × d'une carte lue : dans le coin en haut à droite, par-dessus la carte (la carte est un lien : le bouton est à côté) */
+.carte-lue .historique-retirer {
+  position: absolute; top: .4rem; right: .4rem; z-index: 2;
+  width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--color-text-main);
+  background: rgba(0, 0, 0, .75); color: #fff; font-size: 1.2rem; line-height: 1; cursor: pointer;
+}
+.carte-lue .historique-retirer:hover, .carte-lue .historique-retirer:focus-visible { background: var(--tag-survol); border-color: var(--tag-survol); }
+
+/* ----- Notes des articles enregistrés (notes.js)
+   Sur les cartes de boiteCarte (.carte-fav[data-notes]) : bouton « ＋ Note » / « 📝 Note » en bas à gauche, sur la
+   ligne du « + » des étiquettes (centré) sans jamais passer dessous (largeur bornée à la moitié de la carte moins le
+   « + ») ; aperçu d'une ligne à la place de « Récupérer », ou au-dessus de lui s'il est là. Le texte de la carte
+   s'arrête au-dessus de ce qui est posé en bas (margin : un padding ne réserverait rien, le texte défile). */
+.carte-fav > .note-bouton {
+  position: absolute; left: .4rem; bottom: .4rem; z-index: 3; max-width: calc(50% - 1.6rem);
+  margin: 0; padding: .1rem .45rem; font: inherit; font-size: .75rem; line-height: 1.4; color: #fff; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border: 1px dashed var(--couleur-etiquette); border-radius: .4rem;
+  background: color-mix(in srgb, var(--couleur-etiquette) 25%, rgba(0, 0, 0, .85));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .6); transition: var(--transition-survol);
+}
+/* Avec une note : bouton plein et en gras, repérable d'un coup d'œil dans la grille (pas seulement par la couleur) */
+.carte-fav.a-note > .note-bouton { border-style: solid; font-weight: 700; background: color-mix(in srgb, var(--couleur-etiquette) 60%, #000); }
+.carte-fav > .note-bouton:hover, .carte-fav > .note-bouton:focus-visible,
+.carte-fav > .note-bouton[aria-expanded="true"] { background: var(--couleur-etiquette); color: var(--texte-sur-couleur); outline: none; }
+.carte-fav > .note-apercu {
+  position: absolute; left: .6rem; right: .6rem; bottom: 2.2rem; z-index: 3; margin: 0;
+  padding: .15rem .45rem; font-size: .68rem; line-height: 1.35; font-style: italic; color: var(--color-light); text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  border-left: 2px solid var(--couleur-etiquette); border-radius: 0 .3rem .3rem 0; background: rgba(0, 0, 0, .7);
+}
+.carte-fav.a-note .carte-corps { margin-bottom: 3.6rem; }
+.carte-fav.a-note:has(> .bouton-recuperer-fav) .carte-corps { margin-bottom: 6.6rem; }
+.carte-fav.a-note:has(> .bouton-recuperer-fav) > .note-apercu { bottom: 4.9rem; }
+/* Mode Sélectionner de Mes favoris : un clic choisit la carte, il n'ouvre pas sa note */
+#fav-grille.selection .carte-fav > .note-bouton { display: none; }
+#fav-grille.selection .carte-fav > .note-apercu { pointer-events: none; }
+
+/* Fenêtre de la note : dans <body>, placée par le JS contre le bouton (left, top, max-height) ; sur téléphone,
+   panneau en bas de l'écran (plus bas). Le contenu défile, l'en-tête et les boutons restent visibles. */
+.note-fenetre {
+  --couleur-etiquette: var(--color-fav-heart, var(--neon-coeur, #b57bff));
+  position: absolute; z-index: 200; box-sizing: border-box; width: min(30rem, calc(100vw - 1rem));
+  display: flex; flex-direction: column; gap: .5rem; padding: .7rem .8rem;
+  font-size: .9rem; line-height: 1.45; text-align: left; color: var(--color-light);
+  background: var(--fond-sombre); border: 1px solid var(--couleur-etiquette); border-radius: .7rem;
+  box-shadow: 0 .4rem 1.4rem rgba(0, 0, 0, .75);
+}
+.note-entete { display: flex; align-items: center; gap: .5rem; }
+.note-fenetre-titre { flex: 1; min-width: 0; margin: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-fenetre-titre:focus { outline: none; }
+.note-corps { display: flex; flex-direction: column; gap: .5rem; min-height: 0; flex: 1 1 auto; }
+.note-fenetre button {
+  margin: 0; padding: .35rem .9rem; font: inherit; color: var(--color-light); cursor: pointer;
+  background: var(--fond-bouton); border: 1px solid var(--couleur-etiquette); border-radius: .5rem;
+  transition: var(--transition-survol);
+}
+.note-fenetre button:hover, .note-fenetre button:focus-visible { background: var(--couleur-etiquette); color: var(--texte-sur-couleur); outline: none; }
+.note-fenetre .note-fermer { flex: none; width: 2rem; height: 2rem; padding: 0; font-size: 1.2rem; line-height: 1; }
+.note-fenetre .note-principal { font-weight: 700; }
+.note-fenetre .note-onglet[aria-pressed="true"] { font-weight: 700; background: color-mix(in srgb, var(--couleur-etiquette) 55%, #000); }
+.note-onglets, .note-pied { display: flex; flex-wrap: wrap; gap: .4rem; }
+.note-pied { justify-content: flex-end; align-items: center; }
+.note-question .note-message { flex: 1 0 100%; }
+/* Texte rendu (lecture et aperçu) : il défile seul quand la note est longue */
+.note-rendu { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.note-rendu[hidden] { display: none; }
+.note-rendu > :is(p, ul, ol, blockquote) { margin: 0 0 .5rem; }
+.note-rendu > :last-child { margin-bottom: 0; }
+.note-rendu :is(ul, ol) { padding-left: 1.3rem; }
+.note-rendu .note-titre { font-weight: 700; font-size: 1.05em; }
+.note-rendu blockquote { padding-left: .6rem; border-left: 3px solid var(--couleur-etiquette); }
+.note-rendu code { font-family: ui-monospace, monospace; font-size: .9em; padding: 0 .25rem; border-radius: .25rem; background: rgba(255, 255, 255, .12); }
+.note-rendu a { color: var(--color-text-main); text-decoration: underline; }
+.note-champ {
+  box-sizing: border-box; width: 100%; min-height: 8rem; max-height: 50vh; resize: vertical;
+  padding: .5rem .6rem; font: inherit; color: var(--color-light);
+  background: var(--fond-bouton); border: 1px solid var(--couleur-etiquette); border-radius: .5rem;
+}
+.note-champ[hidden] { display: none; }
+.note-champ:focus { outline: 2px solid var(--couleur-etiquette); outline-offset: 1px; }
+.note-bas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .6rem; }
+.note-aide, .note-date, .note-compteur { margin: 0; font-size: .8em; opacity: .8; }
+.note-compteur { font-variant-numeric: tabular-nums; }
+.note-compteur.note-compteur-plein { opacity: 1; font-weight: 700; }
+.note-message { margin: 0; font-size: .9em; }
+.note-message[hidden] { display: none; }
+/* Téléphone : panneau en bas de l'écran, au-dessus de la barre d'onglets ; cibles plus grandes au doigt */
+@media (max-width: 640px) {
+  .carte-fav > .note-bouton { font-size: .675rem; }
+  .note-fenetre {
+    position: fixed; left: 0; right: 0; top: auto; width: auto; max-height: 75vh;
+    bottom: calc(var(--hauteur-onglets, 0px) + env(safe-area-inset-bottom, 0px));
+    border-radius: .9rem .9rem 0 0; border-bottom: 0;
+  }
+  .note-fenetre button { padding: .5rem 1rem; }
+  .note-champ { font-size: 16px; }   /* sous 16 px, Safari iOS zoome la page au focus du champ */
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .carte-fav > .note-bouton, .carte-fav > .note-apercu { border-color: CanvasText; }
+}
+
+/* Couleurs des mythiques (kioske.cfg : [mythiques] sans type, [mythique.<nom>] par type ; kioske/mythiques.py) */
+:is(.carte-mythique, .galerie-mythique, .carte-mythique-ouverte):not([data-mythique]) { --neon-coeur: #ff1a1a; --neon-halo: #ff6666; --mythique-bordure: #ff1a1a, #ff6666, #FFFFFF, #ff6666, #ff1a1a, #ff6666, #FFFFFF, #ff6666, #ff1a1a, #ff6666, #FFFFFF, #ff6666, #ff1a1a; }
+:is(.carte-mythique, .galerie-mythique, .carte-mythique-ouverte, .recuperable, .bouton-recuperer-article, .bouton-recuperer-fav)[data-mythique="palestine"] { --neon-coeur: #009736; --neon-halo: #3ddc84; --mythique-bordure: #000000, #FFFFFF, #009736, #CE1126, #000000, #FFFFFF, #009736, #CE1126, #000000, #FFFFFF, #009736, #CE1126, #000000; }
+:is(.carte-mythique, .galerie-mythique, .carte-mythique-ouverte, .recuperable, .bouton-recuperer-article, .bouton-recuperer-fav)[data-mythique="trans"] { --neon-coeur: #5BCEFA; --neon-halo: #F5A9B8; --mythique-bordure: #5BCEFA, #F5A9B8, #FFFFFF, #F5A9B8, #5BCEFA, #F5A9B8, #FFFFFF, #F5A9B8, #5BCEFA, #F5A9B8, #FFFFFF, #F5A9B8, #5BCEFA; }
+:is(.carte-mythique, .galerie-mythique, .carte-mythique-ouverte, .recuperable, .bouton-recuperer-article, .bouton-recuperer-fav)[data-mythique="lgbtqia"] { --neon-coeur: #FFAFC8; --neon-halo: #74D7EE; --mythique-bordure: #E40303, #FF8C00, #FFED00, #008026, #24408E, #732982, #000000, #613915, #74D7EE, #FFAFC8, #FFFFFF, #E40303; }
+:is(.carte-mythique, .galerie-mythique, .carte-mythique-ouverte, .recuperable, .bouton-recuperer-article, .bouton-recuperer-fav)[data-mythique="feminisme"] { --neon-coeur: #993399; --neon-halo: #C774C7; --mythique-bordure: #993399, #C774C7, #FFFFFF, #C774C7, #993399, #C774C7, #FFFFFF, #C774C7, #993399, #C774C7, #FFFFFF, #C774C7, #993399; }
+
+/* Menu : bouton de la barre du haut, page Menu (sommaire à gauche, document à droite).
+   Fichier partagé : themes.py le ajoute à l'accueil et à la page Menu. Couleurs prises dans les
+   variables du thème ; pas de police ici (elle vient du thème). */
+
+/* Les deux panneaux (sommaire, document) sont des cases de la grille : la largeur et les marges de
+   « .panel » du thème (1100 px centrés au-dessus de 1024 px) les feraient se chevaucher. */
+.menu-page > .panel {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.menu-page {
+  display: grid;
+  grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  margin: 0 auto;
+  /* Mêmes bords que la barre du haut (même marge horizontale que .kioske-navbar à chaque largeur) */
+  padding: 1rem 1.5rem;
+  box-sizing: border-box;
+}
+@media (min-width: 1100px) {
+  .menu-page { padding-inline: calc((100vw - min(1800px, calc((100vw - 2rem) * 0.82))) / 2); }
+}
+@media (max-width: 900px) {
+  .menu-page { padding-inline: 1rem; }
+}
+@media (max-width: 480px) {
+  .menu-page { padding-inline: 0.5rem; }
+}
+/* Sommaire à sa hauteur naturelle : la page défile, rien n'est coupé (pas de zone à défilement interne). */
+.menu-sommaire {
+  padding: 0.8rem;
+  box-sizing: border-box;
+}
+.menu-contenu {
+  min-width: 0;
+  padding: 1.2rem;
+  box-sizing: border-box;
+}
+.menu-contenu:focus { outline: none; }
+.menu-sommaire a {
+  color: var(--color-light);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.menu-sommaire ul { list-style: none; margin: 0.2rem 0 0.4rem; padding: 0 0 0 0.7rem; }
+.menu-sommaire li { margin: 0.15rem 0; }
+.menu-sommaire li a {
+  display: block;
+  padding: 0.25rem 0.4rem;
+  border-left: 2px solid transparent;
+}
+.menu-sommaire li a:hover, .menu-sommaire li a:focus-visible {
+  color: var(--color-text-main);
+  border-left-color: var(--color-text-main);
+  outline: none;
+}
+.menu-sommaire li a[aria-current="page"] {
+  color: var(--texte-sur-couleur);
+  background: var(--color-text-main);
+  border-left-color: var(--color-text-main);
+}
+.menu-sommaire details { margin: 0.3rem 0; }
+.menu-sommaire summary {
+  cursor: pointer;
+  padding: 0.3rem 0.4rem;
+  color: var(--color-text-main);
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.menu-sommaire details details summary { font-weight: normal; color: var(--color-light); }
+.menu-sommaire summary:focus-visible { outline: 2px solid var(--color-text-main); outline-offset: 2px; }
+/* Le body couvre toute la fenêtre, même quand la page est courte (page Menu). Il est aussi conteneur à défilement
+   (overflow-y dans le thème) : plus court, il coupait ce qui dépasse (à l'origine, l'ancien menu ≡ déroulant). */
+body { min-height: 100vh; }
+/* Pages texte (Mes favoris, Code de conduite…) : le panneau prend la hauteur restante, pour que le pied de page
+   soit au bas de l'écran et qu'il n'y ait pas de vide sous lui. */
+body.page-texte { display: flex; flex-direction: column; }
+body.page-texte > main.panel { flex: 1 0 auto; }
+
+
+.menu-fil { font-size: 0.85rem; color: var(--color-light); opacity: 0.8; margin: 0 0 0.4rem; overflow-wrap: anywhere; }
+.menu-contenu h1 { font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1.2; margin: 0 0 0.6rem; overflow-wrap: anywhere; }
+.menu-description { color: var(--color-light); margin: 0 0 1rem; }
+.menu-texte { color: var(--color-light); line-height: 1.6; overflow-wrap: anywhere; }
+.menu-texte h2 { font-size: 1.3rem; margin: 1.4rem 0 0.5rem; }
+.menu-texte h3 { font-size: 1.1rem; margin: 1.2rem 0 0.4rem; }
+.menu-texte p, .menu-texte ul, .menu-texte ol { margin: 0 0 0.9rem; }
+/* Listes : le reset global met padding à 0, et les puces tombaient à gauche du texte. Le retrait garde les puces
+   à l'extérieur, et le texte des éléments se place à droite des paragraphes. */
+.menu-texte ul, .menu-texte ol { padding-left: 1.4rem; }
+.menu-texte a { color: var(--color-text-main); }
+.menu-texte img { max-width: 100%; height: auto; }
+/* Image seule dans un paragraphe : centrée, légende (texte alternatif) dessous. Voir _figures_images (menu.py). */
+.menu-texte figure.menu-image { margin: 1rem auto 1.2rem; text-align: center; }
+.menu-texte figure.menu-image img { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.menu-texte figure.menu-image figcaption { margin-top: 0.4rem; font-size: 0.85rem; color: var(--color-light); }
+/* Images du Menu en miniature (même celles d'un autre site) ; un clic ouvre la version en grand. */
+.menu-texte .menu-image-lien { display: inline-block; max-width: 100%; line-height: 0; cursor: zoom-in; border: 1px solid transparent; }
+.menu-texte .menu-image-lien:hover, .menu-texte .menu-image-lien:focus-visible { border-color: var(--color-text-main); outline: none; }
+.menu-texte .menu-image-lien img { display: block; width: auto; height: auto; max-width: min(100%, 14rem); max-height: 10rem; }
+.menu-texte figure.menu-image .menu-image-lien { display: block; margin: 0 auto; }
+.menu-texte li { margin: 0.25rem 0; }
+.menu-texte li > ul, .menu-texte li > ol { margin: 0.3rem 0 0.2rem 0; }   /* le retrait vient de padding-left (ci-dessus) */
+.menu-texte h2[id], .menu-texte h3[id] { scroll-margin-top: 1rem; }
+.menu-texte blockquote { margin: 0.9rem 0; padding-left: 0.8rem; border-left: 3px solid var(--color-text-accent); }
+.menu-texte pre {
+  overflow-x: auto;
+  padding: 0.6rem;
+  background: var(--fond-sombre);
+  border: 1px solid var(--color-text-accent);
+}
+.menu-texte code { overflow-wrap: anywhere; }
+.menu-texte table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.menu-texte th, .menu-texte td { border: 1px solid var(--color-text-accent); padding: 0.3rem 0.5rem; text-align: left; }
+
+/* Téléphone : le sommaire passe au-dessus du document, sur toute la largeur */
+@media (max-width: 700px) {
+  .menu-page { grid-template-columns: minmax(0, 1fr); padding-block: 0.6rem; }
+  .menu-sommaire { position: static; }
+  .menu-contenu { padding: 0.9rem; }
+}
+
+/* Galerie des blocs : carte sans image (ou dont l'image ne charge pas) : le titre à la place de la vignette */
+.galerie-carte.galerie-carte-sans-image { display: flex; align-items: center; justify-content: center; padding: 0.3rem; background: var(--fond-sombre); }
+.galerie-bloc .galerie-carte.galerie-carte-sans-image { flex-basis: 7.5rem; height: 4.2rem; }
+.galerie-carte-texte { font-size: 0.6rem; line-height: 1.25; color: var(--color-light); text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; hyphens: auto; }
+
+/* Nom du site et drapeau de la barre, plus grands. Sélecteurs à « .kioske-entete » (l'en-tête de la barre, qui porte
+   la marque depuis le 2026-12-01) : ils l'emportent sur les
+   feuilles de thème (voir la note sur la spécificité dans CLAUDE.md), et sur les tailles de .navbar-brand de
+   style_default.css. Agrandis le 2026-11-30 (choix de l'utilisatrice) : le nom était trop petit sur téléphone. */
+.kioske-entete .navbar-brand { font-size: 1.85rem; }
+.kioske-entete .navbar-brand .flag { font-size: 2.3rem; }
+@media (max-width: 768px) {
+  .kioske-entete .navbar-brand { font-size: 1.6rem; }
+  .kioske-entete .navbar-brand .flag { font-size: 2rem; }
+}
+@media (max-width: 480px) {
+  .kioske-entete .navbar-brand { font-size: 1.45rem; }
+  .kioske-entete .navbar-brand .flag { font-size: 1.75rem; }
+}
+
+/* Texte des documents du Menu : espaces et retraits tels qu'écrits (un saut de ligne = un <br>, voir _html_du_markdown) */
+.menu-texte p { white-space: pre-wrap; }
+.menu-texte .menu-espace { margin: 0; min-height: 1.6em; }
+
+/* Pages de texte (Menu, Paramètres) : le bloc des thèmes reste dans le flux, sans la remontée de la barre */
+.menu-texte .choix-theme { margin: 0.6rem 0 1rem; justify-content: flex-start; }
+/* Boutons d'action dans le texte : en ligne, à leur taille (pas pleine largeur) */
+.menu-texte .menu-button { display: inline-block; width: auto; margin: 0.2rem 0.3rem 0.2rem 0; }
+
+/* Bouton 📤 des pages du Menu : en bas de page, centré, sous un trait (comme le bas d'une carte ouverte),
+   libellé « Partager » sous l'icône */
+.menu-partage { display: flex; justify-content: center; margin-top: 1.5rem; padding-top: 1.2rem; border-top: var(--border-article-lien); }
+.menu-partage .share-btn { display: inline-flex; flex-direction: column; align-items: center; gap: 0.25rem; margin: 0; }
+.menu-partage .partage-libelle { font-size: 0.75rem; }
+
+/* Page Paramètres : sections pliables (<details>), titres cliquables */
+.reglages { border-top: var(--border-article-lien); padding: 0.2rem 0; }
+.reglages > summary { cursor: pointer; list-style: none; padding: 0.4rem 0; }
+.reglages > summary::-webkit-details-marker { display: none; }
+.reglages > summary::before { content: "▸ "; }
+.reglages[open] > summary::before { content: "▾ "; }
+.reglages > summary h3, .reglages > summary h4 { display: inline; margin: 0; }
+.reglages > summary:focus-visible { outline: var(--outline-theme-bouton-focus-visible); outline-offset: 2px; }
+.reglages .reglages { padding-left: 0.6rem; }
+.reglages .reglages > summary h4 { font-size: 1rem; }
+.reglages > :not(summary) { margin-top: 0.6rem; }
+/* Section principale ouverte : même bleu que les boutons actifs (--color-text-main) */
+.reglages[open] > summary { background: var(--color-text-main); color: var(--texte-sur-couleur); padding: 0.4rem 0.6rem; }
+.reglages[open] > summary h3, .reglages[open] > summary h4 { color: var(--texte-sur-couleur); }
+/* Sous-menu (niveau 2) : texte blanc, plus petit, flèche de la couleur secondaire du thème ; bleue quand ouvert */
+.reglages .reglages > summary { background: none; padding: 0.3rem 0 0.3rem 1.2rem; }
+.reglages .reglages > summary::before { content: "▸ "; color: var(--sous-menu-fleche, var(--tag-survol)); }
+.reglages .reglages[open] > summary::before { content: "▾ "; color: var(--color-text-main); }
+.reglages .reglages > summary h4 { color: var(--color-light); font-size: 0.95rem; }
+.reglages .reglages[open] > summary h4 { color: var(--color-light); }

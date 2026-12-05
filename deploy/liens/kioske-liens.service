@@ -37,6 +37,15 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
+# Réseau : seulement la boucle locale (nginx sur 127.0.0.1). Le service n'a jamais à joindre ni à être joint d'ailleurs,
+# même si l'écoute changeait par erreur (audit du 2026-12-04).
+IPAddressAllow=localhost
+IPAddressDeny=any
+# Fichiers créés (copie de travail, sauvegarde, historique des créations) : illisibles pour les autres comptes.
+UMask=0027
+# Les processus des autres comptes sont invisibles, et /proc ne montre que l'essentiel.
+ProtectProc=invisible
+ProcSubset=pid
 
 [Install]
 WantedBy=multi-user.target

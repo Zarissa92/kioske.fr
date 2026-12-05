@@ -62,11 +62,20 @@ class GalerieDesBlocs(unittest.TestCase):
     def test_premieres_cartes_et_articles_sans_image(self):
         html = render_galerie_bloc("Médias", self.articles(40), {})
         # Les premières cartes dans la page (une par article, avec ou sans image) ; la liste complète est retenue
-        # pour donnees-accueil.json (chargée au défilement)
+        # pour galeries.json (chargée au défilement)
         self.assertEqual(html.count('<a href="'), CARTES_DANS_LA_PAGE)
         self.assertEqual(len(rendu._listes_galeries["cat:medias"]), 40)
         self.assertIn('data-liste="cat:medias"', html)
         self.assertNotIn('src=""', html)   # sans image : le titre, pas une image vide
+
+    def test_liste_sans_doublon(self):
+        # Un même article publié par deux flux : une seule fois dans la liste de la galerie (galeries.json)
+        articles = self.articles(5)
+        html = render_galerie_bloc("Médias", articles + [dict(articles[2], source="Autre flux")], {})
+        self.assertTrue(html)
+        liste = rendu._listes_galeries["cat:medias"]
+        self.assertEqual(len(liste), len(set(liste)))
+        self.assertEqual(len(liste), 5)
 
     def test_seulement_la_semaine(self):
         from datetime import datetime, timedelta, timezone
@@ -585,6 +594,66 @@ class AnciensBundles(unittest.TestCase):
             self.assertEqual(retires, {"kioske.aaaa.js"})           # dddd actuel, cccc et bbbb gardés
             self.assertEqual({f.name for f in anciens_a_retirer(dossier, {"kioske.dddd.js"})},
                              {"kioske.aaaa.js", "kioske.bbbb.js", "kioske.cccc.js"})   # images : sans garde
+
+    def test_gardes_par_famille(self):
+        """Bundle, script des thèmes, feuille commune et leurs .gz : deux anciennes versions gardées pour chacun.
+        Un bundle neuf ne doit pas pousser dehors l'ancienne feuille de style qu'une page en cache appelle."""
+        import os
+        import tempfile
+        from kioske.publication import BUNDLES_GARDES, anciens_a_retirer
+        with tempfile.TemporaryDirectory() as tmp:
+            dossier = Path(tmp)
+            familles = [("kioske", ".js"), ("kioske", ".js.gz"), ("theme", ".js"), ("kioske", ".css")]
+            for j, (prefixe, extension) in enumerate(familles):
+                for i, empreinte in enumerate(["aaaa", "bbbb", "cccc"]):   # du plus vieux au plus récent
+                    fichier = dossier / f"{prefixe}.{empreinte}{extension}"
+                    fichier.write_text("x", encoding="utf-8")
+                    os.utime(fichier, (1000 + 10 * i + j, 1000 + 10 * i + j))
+            retires = {f.name for f in anciens_a_retirer(dossier, set(), BUNDLES_GARDES)}
+            self.assertEqual(retires, {"kioske.aaaa.js", "kioske.aaaa.js.gz", "theme.aaaa.js", "kioske.aaaa.css"})
+
+
+class CompressionPrealable(unittest.TestCase):
+    """construction.compresser_fichiers : un .gz à côté de chaque fichier texte assez gros, refait seulement quand le
+    fichier change, retiré quand le fichier disparaît (sinon nginx, avec gzip_static, servirait un contenu périmé)."""
+
+    def setUp(self):
+        import tempfile
+        import kioske.construction as construction
+        self.c = construction
+        self.tmp = tempfile.TemporaryDirectory()
+        self.build_origine = construction.BUILD
+        construction.BUILD = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.c.BUILD = self.build_origine
+        self.tmp.cleanup()
+
+    def test_ecrit_garde_et_retire(self):
+        import gzip
+        import os
+        racine = self.c.BUILD
+        page = racine / "articles" / "a" / "index.html"
+        page.parent.mkdir(parents=True)
+        page.write_text("<p>bonjour</p>" * 200, encoding="utf-8")
+        (racine / "petit.json").write_text("{}", encoding="utf-8")           # sous le seuil : pas de .gz
+        (racine / "img").mkdir()
+        (racine / "img" / "carte.svg").write_text("<svg/>" * 400, encoding="utf-8")   # dossier img/ : ignoré
+        (racine / "ancien.js.gz").write_bytes(b"x")                         # orphelin
+        self.assertEqual(self.c.compresser_fichiers(), (1, 1))
+        copie = page.with_name("index.html.gz")
+        self.assertEqual(gzip.decompress(copie.read_bytes()).decode("utf-8"), page.read_text(encoding="utf-8"))
+        self.assertFalse((racine / "petit.json.gz").exists())
+        self.assertFalse((racine / "img" / "carte.svg.gz").exists())
+        self.assertFalse((racine / "ancien.js.gz").exists())
+        self.assertEqual(self.c.compresser_fichiers(), (0, 0))              # rien de changé : rien de refait
+        page.write_text("<p>au revoir</p>" * 200, encoding="utf-8")
+        os.utime(page, ns=(copie.stat().st_mtime_ns + 10**9,) * 2)          # modifié après la copie
+        self.assertEqual(self.c.compresser_fichiers(), (1, 0))
+        self.assertIn(b"au revoir", gzip.decompress(copie.read_bytes()))
+        page.unlink()
+        self.assertEqual(self.c.compresser_fichiers(), (0, 1))
+        self.assertFalse(copie.exists())
 
 
 class RobotsTxt(unittest.TestCase):
@@ -1626,7 +1695,9 @@ class ThemesNeonCommuns(unittest.TestCase):
 
 class BarreDuHaut(unittest.TestCase):
     """Barre du haut (2026-11-30) : RSS, Mastodon, Discord au bout de la première ligne (hors .navbar-droite),
-    bouton maison vers l'accueil devant la recherche, de la famille des boutons ♡ et cloche (.btn-settings)."""
+    bouton maison vers l'accueil, de la famille des boutons ♡ et cloche (.btn-settings). Depuis le 2026-12-01, la
+    maison est le premier des boutons (.navbar-controls, barre d'onglets du téléphone) ; au-dessus de 600 px, le CSS la
+    place devant la recherche (order: -1, .navbar-controls en display: contents)."""
 
     def test_maison_et_icones(self):
         racine = Path(__file__).resolve().parent.parent
@@ -1639,4 +1710,72 @@ class BarreDuHaut(unittest.TestCase):
         maison = re.search(r'<a class="btn-settings btn-accueil" href="([^"]+)"[^>]*aria-label="[^"]+"', droite)
         self.assertIsNotNone(maison)
         self.assertEqual(maison.group(1), "/site/")
-        self.assertLess(droite.index("btn-accueil"), droite.index("champ-recherche"))
+        boutons = droite[droite.index('<div class="navbar-controls">'):]
+        self.assertLess(boutons.index("btn-accueil"), boutons.index("btn-favs"))
+        css = (racine / "kioske" / "style_default.css").read_text(encoding="utf-8")
+        grand_ecran = re.search(r"@media \(min-width: 601px\) \{(.*?)\n\}", css, re.S).group(1)
+        self.assertIn(".navbar-controls { display: contents; }", grand_ecran)
+        self.assertIn(".btn-accueil { order: -1; }", grand_ecran)
+
+
+class DroitsDesContenus(unittest.TestCase):
+    """Texte complet et photo des cartes seulement pour les sources de [sources_autorisees] (kioske/droits.py) :
+    sinon un court extrait et une carte sans photo (docs/analyse-juridique.md)."""
+
+    AUTORISEES = {"linuxfr.org": "licence CC BY-SA 4.0"}
+    LONG = "Texte complet de l'article. " * 200
+
+    def article(self, lien):
+        return {"title": "T", "source": "S", "link": lien, "date": None, "image": "", "summary": "Résumé court", "content": self.LONG}
+
+    def test_domaine_et_sous_domaines(self):
+        from kioske.droits import mention_autorisation
+        self.assertEqual(mention_autorisation("https://linuxfr.org/news/x", self.AUTORISEES), "licence CC BY-SA 4.0")
+        self.assertIsNotNone(mention_autorisation("https://www.linuxfr.org/x", self.AUTORISEES))
+        self.assertIsNone(mention_autorisation("https://faux-linuxfr.org/x", self.AUTORISEES))   # pas une fin de texte
+        self.assertIsNone(mention_autorisation("https://linuxfr.org.pirate.net/x", self.AUTORISEES))
+        self.assertIsNone(mention_autorisation("", self.AUTORISEES))
+
+    def test_texte_publiable(self):
+        from kioske.droits import texte_publiable
+        self.assertEqual(texte_publiable(self.article("https://media.fr/a"), self.AUTORISEES), "Résumé court")
+        self.assertEqual(texte_publiable(self.article("https://linuxfr.org/a"), self.AUTORISEES), self.LONG)
+
+    def test_page_d_article_sans_texte_complet(self):
+        from kioske.rendu_statique import render_article_page
+        with unittest.mock.patch("kioske.droits.SOURCES_AUTORISEES", self.AUTORISEES):
+            page = render_article_page(self.article("https://media.fr/a"), {})
+            self.assertNotIn("Texte complet de l", page)
+            self.assertIn("Résumé court", page)
+            self.assertNotIn("article-licence", page)
+            libre = render_article_page(self.article("https://linuxfr.org/a"), {})
+            self.assertIn("Texte complet de l", libre)
+            self.assertIn("Texte repris : licence CC BY-SA 4.0", libre)
+
+    def test_flux_rss_sans_texte_complet(self):
+        from kioske.rss import render_rss
+        with unittest.mock.patch("kioske.droits.SOURCES_AUTORISEES", self.AUTORISEES):
+            xml = render_rss([self.article("https://media.fr/a")])
+            self.assertNotIn("Texte complet de l", xml)
+            self.assertIn("Résumé court", xml)
+            self.assertIn("Texte complet de l", render_rss([self.article("https://linuxfr.org/a")]))
+
+    def test_carte_sans_photo(self):
+        import tempfile
+        import kioske.previews as previews
+        recues = []
+        origine = previews.preview_local
+        previews.preview_local = lambda lien, image, *a, **k: recues.append((lien, image)) or ""
+        try:
+            with unittest.mock.patch("kioske.droits.SOURCES_AUTORISEES", self.AUTORISEES):
+                previews.generer_previews([self.article("https://media.fr/a"), self.article("https://linuxfr.org/b")],
+                                          {"https://media.fr/a": "https://media.fr/photo.jpg",
+                                           "https://linuxfr.org/b": "https://linuxfr.org/photo.jpg"})
+        finally:
+            previews.preview_local = origine
+        self.assertIn(("https://media.fr/a", None), recues)
+        self.assertIn(("https://linuxfr.org/b", "https://linuxfr.org/photo.jpg"), recues)
+
+    def test_kioske_cfg(self):
+        from kioske.droits import lire_sources_autorisees
+        self.assertIn("linuxfr.org", lire_sources_autorisees())

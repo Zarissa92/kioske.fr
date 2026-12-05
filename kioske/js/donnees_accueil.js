@@ -5,11 +5,15 @@
 // Tant qu'il n'est pas chargé, window.sourcesData et window.categoriesData valent null.
 let promesseDonneesAccueil = null;
 let adresseDonneesPanneaux = '';
-// Listes complètes des galeries (semaine entière) et données de leurs cartes : clé « galeries » du fichier,
-// lue par completerGalerie (galerie.js). null tant que le fichier n'est pas chargé.
+// Listes complètes des galeries (semaine entière) et données de leurs cartes : fichier à part (donnees_galeries,
+// /galeries.json, environ 300 Ko), lu par completerGalerie (galerie.js) au premier geste sur une galerie. Avant le
+// 2026-11-30, elles étaient dans le fichier des panneaux : le premier geste téléchargeait 3 Mo. null tant que le
+// fichier n'est pas chargé.
+let promesseDonneesGaleries = null;
+let adresseDonneesGaleries = '';
 window.galeriesData = null;
-// Identifiants des articles du top du jour (plus lus depuis minuit, clé « top_jour » du fichier) : bouton « Récupérer »
-// (mythiques.js). Vide tant que le fichier n'est pas chargé.
+// Identifiants des articles du top du jour (plus lus depuis minuit, clé « top_jour » des deux fichiers) : bouton
+// « Récupérer » (mythiques.js). Vide tant qu'aucun des deux n'est chargé.
 window.topJour = [];
 
 (function () {
@@ -19,6 +23,7 @@ window.topJour = [];
   window.sourcesMetadata = donnees.sources_metadata; // métadonnées des sources (nom, catégorie)
   window.galeriePanneau = donnees.galerie_panneau ?? 1; // afficher galeries dans panneaux (1 = oui, 0 = non)
   adresseDonneesPanneaux = donnees.donnees_panneaux || '';
+  adresseDonneesGaleries = donnees.donnees_galeries || '';
   // Page sans fichier de panneaux (Menu, article, catégorie) : données vides, disponibles tout de suite
   window.sourcesData = adresseDonneesPanneaux ? null : (donnees.sources || {});
   window.categoriesData = adresseDonneesPanneaux ? null : (donnees.categories || {});
@@ -53,7 +58,6 @@ function chargerDonneesAccueil() {
         const sources = donnees.sources || {};
         window.sourcesData = sources;
         window.categoriesData = categoriesDepuisReferences(sources, donnees.categories || {});
-        window.galeriesData = donnees.galeries || null;
         window.topJour = Array.isArray(donnees.top_jour) ? donnees.top_jour : [];
       })
       .catch(erreur => {
@@ -62,6 +66,29 @@ function chargerDonneesAccueil() {
       });
   }
   return promesseDonneesAccueil;
+}
+
+// Charge les listes des galeries (une seule fois) dans window.galeriesData. Même principe que chargerDonneesAccueil :
+// en cas d'échec, la promesse est rejetée et un appel suivant réessaie.
+function chargerDonneesGaleries() {
+  if (window.galeriesData) return Promise.resolve();
+  if (!adresseDonneesGaleries) return Promise.reject(new Error('page sans galeries à compléter'));
+  if (!promesseDonneesGaleries) {
+    promesseDonneesGaleries = fetch(adresseDonneesGaleries)
+      .then(reponse => {
+        if (!reponse.ok) throw new Error('données des galeries : HTTP ' + reponse.status);
+        return reponse.json();
+      })
+      .then(donnees => {
+        window.galeriesData = { listes: donnees.listes || {}, cartes: donnees.cartes || {} };
+        if (Array.isArray(donnees.top_jour)) window.topJour = donnees.top_jour;
+      })
+      .catch(erreur => {
+        promesseDonneesGaleries = null;
+        throw erreur;
+      });
+  }
+  return promesseDonneesGaleries;
 }
 
 // Lance action() une fois les données des panneaux chargées. Le curseur d'attente s'affiche pendant le

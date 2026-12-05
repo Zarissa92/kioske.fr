@@ -5,7 +5,7 @@
 //    plus affiché par le site n'a plus de type : il va dans « Sans type »). Cartes faites par boiteCarte
 //    (accueil_favoris.js). Un article récupéré puis retiré des favoris reste dans la collection : ses données
 //    viennent alors de l'index des articles (chargé seulement dans ce cas).
-//  - « L'article du jour » (accueil) : une étoile dans le coin du grand panneau ; un clic montre le n° 1 du top du
+//  - « L'article du jour » (accueil) : une pastille « ★ Article du jour » en haut à droite du grand panneau ; un clic montre le n° 1 du top du
 //    jour (top-jour.json, « premier ») avec son bouton « Récupérer ». Interrupteur de la page Paramètres : kioske-article-jour (GALERIES, static/theme.js : un réglage).
 // Rien n'est écrit ici : la récupération reste dans mythiques.js (une seule fois par article).
 
@@ -116,10 +116,15 @@ async function afficherCollection() {
 }
 
 // ----- « L'article du jour » (accueil)
-// Une étoile dans le coin du grand panneau (button.etoile-du-jour) ; un clic ouvre une petite fenêtre
-// (section#article-du-jour) avec la carte du n° 1 et son bouton « Récupérer ». Elle se ferme par l'étoile, la ×,
-// Échap ou un clic ailleurs. Tant que l'article n'est pas récupéré, l'étoile brille (pas en mode sobre ni avec
-// « réduire les animations »).
+// Une pastille (button.etoile-du-jour : ★, le libellé « Article du jour » et un point) ; un clic ouvre une petite
+// fenêtre (section#article-du-jour) avec la carte du n° 1 et son bouton « Récupérer ». Elle se ferme par la
+// pastille, la ×, Échap ou un clic ailleurs.
+// Pourquoi une pastille et pas une étoile seule (2026-12-01) : une étoile seule se lit « ajouter aux favoris »,
+// son nom n'était visible qu'au survol (jamais sur téléphone), et posée dans le coin elle semblait appartenir à
+// « Depuis ta visite ». La pastille et sa fenêtre sont donc dans une ligne à part (div.article-du-jour-coin), la
+// première du panneau, qui sert aussi de repère à la fenêtre (posée juste dessous, quelle que soit la largeur).
+// Tant que l'article n'est pas récupéré : libellé visible et point plein (lisibles même en mode sobre ou avec
+// « réduire les animations », où l'étoile ne brille plus). Récupéré : l'étoile seule, plus discrète.
 
 function fermerArticleDuJour(rendreFocus = false) {
   const fenetre = document.getElementById('article-du-jour');
@@ -175,13 +180,27 @@ function remplirArticleDuJour(fenetre, recuperee) {
   if (typeof updateCartesFavorites === 'function') updateCartesFavorites();
 }
 
+// Contenu de la pastille : l'étoile et le point sont décoratifs (aria-hidden), le nom complet est dans aria-label,
+// qui commence par le libellé visible (une commande vocale « Article du jour » doit trouver le bouton).
+function remplirPastilleDuJour(etoile) {
+  const icone = document.createElement('span');
+  icone.className = 'etoile-du-jour-icone';
+  icone.setAttribute('aria-hidden', 'true');
+  icone.textContent = '★';
+  const libelle = document.createElement('span');
+  libelle.className = 'etoile-du-jour-libelle';
+  libelle.textContent = 'Article du jour';
+  const point = document.createElement('span');
+  point.className = 'etoile-du-jour-point';
+  point.setAttribute('aria-hidden', 'true');
+  etoile.replaceChildren(icone, libelle, point);
+}
+
 function afficherArticleDuJour() {
   if (document.body.dataset.page !== 'accueil') return;
   let etoile = document.querySelector('.etoile-du-jour');
-  let fenetre = document.getElementById('article-du-jour');
   if (!articleDuJourActive() || !carteDuJour) {
-    if (etoile) etoile.remove();
-    if (fenetre) fenetre.remove();
+    document.querySelector('.article-du-jour-coin')?.remove();
     return;
   }
   const recuperee = getMythiques().includes(carteDuJour[0]);
@@ -195,17 +214,22 @@ function afficherArticleDuJour() {
       if (document.getElementById('article-du-jour')?.hidden === false) fermerArticleDuJour();
       else ouvrirArticleDuJour();
     });
-    fenetre = document.createElement('section');
+    remplirPastilleDuJour(etoile);
+    const fenetre = document.createElement('section');
     fenetre.id = 'article-du-jour';
     fenetre.className = 'article-du-jour';
     fenetre.setAttribute('aria-labelledby', 'titre-article-jour');
     fenetre.hidden = true;
-    if (!placerSurAccueil(fenetre, null)) return;
-    fenetre.before(etoile);   // l'étoile d'abord : c'est l'ordre du clavier
+    const coin = document.createElement('div');
+    coin.className = 'article-du-jour-coin';
+    coin.append(etoile, fenetre);   // la pastille d'abord : c'est l'ordre du clavier
+    // Juste après le h1 (placerSurAccueil sans repère) : « Depuis ta visite » se place avant « Les derniers
+    // articles », donc toujours après cette ligne.
+    if (!placerSurAccueil(coin, null)) return;
   }
+  const fenetre = document.getElementById('article-du-jour');
   etoile.classList.toggle('etoile-a-recuperer', !recuperee);
-  etoile.textContent = '★';
-  const libelle = 'L\'article du jour' + (recuperee ? ' (dans ta collection)' : ' : à récupérer');
+  const libelle = 'Article du jour' + (recuperee ? ' (dans ta collection)' : ' : à récupérer');
   etoile.setAttribute('aria-label', libelle);
   etoile.title = libelle;
   remplirArticleDuJour(fenetre, recuperee);

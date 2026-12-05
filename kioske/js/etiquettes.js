@@ -83,7 +83,21 @@ function appliquerCouleur(tuile, nom, couleurs = lireCouleurs()) {
   const couleur = couleurDe(nom, couleurs);
   if (couleur) tuile.style.setProperty('--couleur-etiquette', couleur);
   else tuile.style.removeProperty('--couleur-etiquette');
+  // Couleur choisie presque noire : sur le fond sombre des thèmes, la tuile n'aurait plus de contour visible
+  // (style_favoris.css éclaircit alors sa bordure). Les couleurs des thèmes, elles, sont toujours vives.
+  if (couleur && luminance(couleur) < SEUIL_COULEUR_SOMBRE) tuile.dataset.couleurSombre = '';
+  else delete tuile.dataset.couleurSombre;
   return tuile;
+}
+
+// Luminance relative d'une couleur '#rrggbb' (définition du WCAG) : 0 pour le noir, 1 pour le blanc
+const SEUIL_COULEUR_SOMBRE = 0.06;   // en dessous (gris foncé #454545 et plus sombre), contour éclairci
+function luminance(couleur) {
+  const canal = (debut) => {
+    const valeur = parseInt(couleur.slice(debut, debut + 2), 16) / 255;
+    return valeur <= 0.03928 ? valeur / 12.92 : ((valeur + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * canal(1) + 0.7152 * canal(3) + 0.0722 * canal(5);
 }
 
 // Sans doublon (majuscules et accents ne comptent pas), dans l'ordre
@@ -301,9 +315,305 @@ function saisirEtiquette(bouton, { libelle, valider, annuler, ancre = null, excl
   return champ;
 }
 
+// ----- Sélecteur d'étiquettes d'un favori : 🏷 d'une carte d'article, « + » d'une carte de « Mes favoris ».
+// Il s'ouvre contre le bouton qui l'appelle (au-dessus s'il y a la place, sinon en dessous ; sur toute la
+// largeur sur téléphone). Un clic sur une étiquette l'ajoute ou la retire (✓), et le sélecteur reste ouvert :
+// on en pose plusieurs d'un coup. Chaque changement est enregistré tout de suite : fermer (Terminé, ×, Échap,
+// clic ailleurs) ne perd rien. Une étiquette n'est créée que par la ligne « ＋ Créer « … » », jamais en quittant
+// le champ (avant, le texte tapé était créé à la sortie du champ : fautes de frappe et doublons).
+// Choix de l'utilisatrice (2026-12-01) : « Fréquentes » puis toutes les étiquettes de A à Z.
+// Accessibilité : motif « combobox » : le focus reste dans le champ, ↑ ↓ déplacent l'option active
+// (aria-activedescendant), Entrée la coche ou la décoche ; une zone aria-live annonce chaque changement.
+const SELECTEUR_FREQUENTES = 6;          // étiquettes du groupe « Fréquentes »
+const SELECTEUR_SEUIL_FREQUENTES = 10;   // en dessous de ce nombre d'étiquettes, la liste A → Z suffit
+const SELECTEUR_PETIT_ECRAN = '(max-width: 640px)';   // même seuil que le panneau d'article plein écran
+let selecteurOuvert = null;              // un seul sélecteur à la fois : { cle, hote, element, fermer }
+
+// Les étiquettes « Fréquentes » : les plus portées (au moins un favori), à égalité par ordre alphabétique
+function etiquettesFrequentes(liste, comptes) {
+  return liste.filter(nom => (comptes.get(nom) || 0) > 0)
+    .sort((a, b) => (comptes.get(b) - comptes.get(a)) || comparerNoms(a, b))
+    .slice(0, SELECTEUR_FREQUENTES);
+}
+
+// Option de la liste : coche (✓, décorative) et nom, dans la couleur de l'étiquette
+function optionSelecteur(nom, choisie, bloquee, couleurs, numero) {
+  const option = appliquerCouleur(document.createElement('div'), nom, couleurs);
+  option.className = 'selecteur-option';
+  option.id = 'selecteur-option-' + numero;
+  option.setAttribute('role', 'option');
+  option.setAttribute('aria-selected', String(choisie));
+  if (bloquee) option.setAttribute('aria-disabled', 'true');
+  option.dataset.etiquette = nom;
+  const coche = document.createElement('span');
+  coche.className = 'selecteur-coche';
+  coche.setAttribute('aria-hidden', 'true');
+  coche.textContent = choisie ? '✓' : '';
+  const texte = document.createElement('span');
+  texte.className = 'selecteur-nom';
+  texte.textContent = nom;
+  option.append(coche, texte);
+  return option;
+}
+
+// Groupe titré de la liste (« Fréquentes », « Toutes (A → Z) »)
+function groupeSelecteur(titre, id) {
+  const groupe = document.createElement('div');
+  groupe.className = 'selecteur-groupe';
+  groupe.setAttribute('role', 'group');
+  groupe.setAttribute('aria-labelledby', id);
+  const legende = document.createElement('div');
+  legende.className = 'selecteur-groupe-titre';
+  legende.id = id;
+  legende.setAttribute('role', 'presentation');
+  legende.textContent = titre;
+  groupe.appendChild(legende);
+  return groupe;
+}
+
+// Ouvre le sélecteur des étiquettes du favori cle.
+// hote : élément positionné, jamais refait pendant que le sélecteur est ouvert (le panneau de l'article,
+//   #favoris), qui reçoit le sélecteur ; ancre() : le bouton qui l'a ouvert, relu à chaque placement (dans
+//   « Mes favoris », la grille est refaite à chaque changement, et son « + » avec elle).
+// avantAjout() : appelé avant la première étiquette posée (un article pas encore en favori y est ajouté).
+// apresFermeture(rendreFocus) : rendreFocus est faux quand on a cliqué ailleurs (le focus va où l'on a cliqué).
+function ouvrirSelecteurEtiquettes(cle, { hote, ancre, titre, avantAjout = () => {}, apresFermeture = () => {} }) {
+  fermerSelecteurEtiquettes(false);
+  const element = document.createElement('div');
+  element.className = 'selecteur-etiquettes';
+  element.setAttribute('role', 'dialog');
+  element.setAttribute('aria-label', titre);
+
+  const entete = document.createElement('div');
+  entete.className = 'selecteur-entete';
+  const intitule = document.createElement('span');
+  intitule.className = 'selecteur-titre';
+  intitule.textContent = titre;
+  const compte = document.createElement('span');
+  compte.className = 'selecteur-compte';
+  const croix = boutonEtiquette('selecteur-fermer', '×', 'Fermer', 'fermer-selecteur');
+  entete.append(intitule, compte, croix);
+
+  const champ = document.createElement('input');
+  champ.type = 'text';
+  champ.className = 'selecteur-champ';
+  champ.maxLength = 200;
+  champ.placeholder = 'Chercher ou créer…';
+  champ.autocomplete = 'off';
+  champ.setAttribute('role', 'combobox');
+  champ.setAttribute('aria-autocomplete', 'list');
+  champ.setAttribute('aria-expanded', 'true');
+  champ.setAttribute('aria-label', 'Chercher une étiquette ou en créer une (plusieurs : séparées par des virgules)');
+  const liste = document.createElement('div');
+  liste.className = 'selecteur-liste';
+  liste.id = 'selecteur-liste';
+  liste.setAttribute('role', 'listbox');
+  liste.setAttribute('aria-multiselectable', 'true');
+  liste.setAttribute('aria-label', 'Étiquettes');
+  champ.setAttribute('aria-controls', liste.id);
+  const message = document.createElement('p');
+  message.className = 'selecteur-message';
+  const pied = document.createElement('div');
+  pied.className = 'selecteur-pied';
+  pied.appendChild(boutonEtiquette('selecteur-terminer', 'Terminé', '', 'fermer-selecteur'));
+  const annonce = document.createElement('p');
+  annonce.className = 'sr-only';
+  annonce.setAttribute('aria-live', 'polite');
+  element.append(entete, champ, message, liste, pied, annonce);
+
+  let active = null;   // { etiquette } ou { creer: true } : l'option active, retrouvée après chaque affichage
+  const options = () => [...liste.querySelectorAll('[role="option"]')];
+  const etiquettesDuFavori = () => etiquettesDe(getFavorites()[cle]);
+
+  function activer(option) {
+    options().forEach(o => o.classList.toggle('active', o === option));
+    if (option) {
+      champ.setAttribute('aria-activedescendant', option.id);
+      option.scrollIntoView?.({ block: 'nearest' });   // absent de jsdom (tests)
+      active = option.classList.contains('selecteur-creer') ? { creer: true } : { etiquette: option.dataset.etiquette };
+    } else {
+      champ.removeAttribute('aria-activedescendant');
+      active = null;
+    }
+  }
+
+  // Refait la liste depuis les favoris : appelé à l'ouverture, à chaque frappe et après chaque changement
+  function afficher() {
+    const { liste: toutes, comptes, canonique } = etiquettesRangees();
+    const posees = etiquettesDuFavori().map(canonique);
+    const pleine = posees.length >= ETIQUETTES_PAR_FAVORI;
+    const estPosee = (nom) => posees.some(e => memeNom(e, nom));
+    const couleurs = lireCouleurs();
+    const tape = nettoyerEtiquette(champ.value.split(',').pop());
+    const sansAccent = (t) => t.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const trouvees = toutes.filter(nom => !tape || sansAccent(nom).includes(sansAccent(tape))).sort(comparerNoms);
+    let numero = 0;
+    const option = (nom) => optionSelecteur(nom, estPosee(nom), pleine && !estPosee(nom), couleurs, numero++);
+
+    compte.textContent = `${posees.length}/${ETIQUETTES_PAR_FAVORI}`;
+    compte.title = `${posees.length} étiquette${posees.length > 1 ? 's' : ''} sur ${ETIQUETTES_PAR_FAVORI} possibles`;
+    liste.replaceChildren();
+    if (!tape && toutes.length >= SELECTEUR_SEUIL_FREQUENTES) {
+      const frequentes = etiquettesFrequentes(toutes, comptes);
+      if (frequentes.length) {
+        const groupe = groupeSelecteur('Fréquentes', 'selecteur-frequentes');
+        frequentes.forEach(nom => groupe.appendChild(option(nom)));
+        liste.appendChild(groupe);
+      }
+    }
+    if (trouvees.length) {
+      const groupe = groupeSelecteur(tape ? 'Étiquettes trouvées' : 'Toutes (A → Z)', 'selecteur-toutes');
+      trouvees.forEach(nom => groupe.appendChild(option(nom)));
+      liste.appendChild(groupe);
+    }
+    // « Créer » : seulement pour un nom qui n'existe pas encore (majuscules et accents ne comptent pas)
+    const nouveaux = nomsSaisis(champ.value).filter(nom => !toutes.some(e => memeNom(e, nom)));
+    if (nouveaux.length && !pleine) {
+      const creer = document.createElement('div');
+      creer.className = 'selecteur-option selecteur-creer';
+      creer.id = 'selecteur-option-' + numero++;
+      creer.setAttribute('role', 'option');
+      creer.setAttribute('aria-selected', 'false');
+      creer.textContent = '＋ Créer ' + nouveaux.map(nom => `« ${nom} »`).join(', ');
+      liste.appendChild(creer);
+    }
+    message.textContent = pleine ? `${ETIQUETTES_PAR_FAVORI} étiquettes au maximum : retire-en une pour en poser une autre.`
+      : !toutes.length && !tape ? 'Aucune étiquette pour l\'instant : tape un nom pour la créer.'
+      : tape && !trouvees.length && !nouveaux.length ? 'Aucune étiquette ne correspond.' : '';
+    message.hidden = !message.textContent;
+    liste.hidden = !liste.children.length;
+    champ.setAttribute('aria-expanded', String(!liste.hidden));
+
+    // L'option active reste la même après un changement ; en cours de frappe, la première trouvée
+    const retrouvee = active && options().find(o => active.creer ? o.classList.contains('selecteur-creer') : o.dataset.etiquette === active.etiquette);
+    activer(retrouvee || (tape ? options()[0] : null) || null);
+    // La hauteur change avec la liste : placé au-dessus du bouton, le sélecteur doit rester collé à lui
+    if (element.isConnected) placer();
+  }
+
+  // Coche ou décoche une option, ou crée les étiquettes tapées. Le champ se vide ensuite : on enchaîne.
+  function choisir(option) {
+    if (!option || option.getAttribute('aria-disabled') === 'true') {
+      if (option) annonce.textContent = message.textContent;
+      return;
+    }
+    if (option.classList.contains('selecteur-creer')) {
+      const noms = nomsSaisis(champ.value);
+      if (!getFavorites()[cle]) avantAjout();
+      ajouterEtiquettes(cle, champ.value);
+      annonce.textContent = `${noms.join(', ')} : créée${noms.length > 1 ? 's' : ''} et ajoutée${noms.length > 1 ? 's' : ''}`;
+      active = null;
+    } else {
+      const nom = option.dataset.etiquette;
+      if (option.getAttribute('aria-selected') === 'true') {
+        retirerEtiquette(cle, nom);
+        annonce.textContent = `${nom} : retirée`;
+      } else {
+        if (!getFavorites()[cle]) avantAjout();
+        ajouterEtiquettes(cle, nom);
+        annonce.textContent = `${nom} : ajoutée`;
+      }
+    }
+    if (champ.value) { champ.value = ''; active = null; }
+    afficher();
+    champ.focus();
+  }
+
+  // Placement contre le bouton, dans l'hôte : au-dessus si la place visible y est la plus grande, sinon en
+  // dessous ; la hauteur tient dans la partie visible (l'hôte « Mes favoris » peut être plus haut que l'écran).
+  // Tout passe par top et left : dans un hôte qui défile, bottom se compterait depuis le bas de sa partie
+  // visible au départ, pas depuis le contenu (d'où scrollTop) ; clientTop et clientLeft : la position se compte
+  // depuis l'intérieur de la bordure de l'hôte.
+  function placer() {
+    const bouton = ancre();
+    if (!bouton || !bouton.isConnected) return;
+    const cadre = hote.getBoundingClientRect(), repere = bouton.getBoundingClientRect();
+    const ecart = 8;
+    const visibleHaut = Math.max(cadre.top, 0), visibleBas = Math.min(cadre.bottom, window.innerHeight);
+    const placeDessus = repere.top - visibleHaut, placeDessous = visibleBas - repere.bottom;
+    const dessus = placeDessus >= placeDessous;
+    element.style.maxHeight = Math.max(160, (dessus ? placeDessus : placeDessous) - 2 * ecart) + 'px';
+    if (window.matchMedia?.(SELECTEUR_PETIT_ECRAN).matches) {
+      // Téléphone : toute la largeur de l'hôte, comme une feuille qui monte du bas
+      element.style.left = element.style.right = ecart + 'px';
+      element.style.width = 'auto';
+    } else {
+      element.style.right = 'auto';
+      element.style.width = '';
+      const largeur = element.offsetWidth;
+      const centre = repere.left + repere.width / 2 - cadre.left - hote.clientLeft + hote.scrollLeft;
+      const maximum = Math.max(ecart, hote.clientWidth - largeur - ecart);
+      element.style.left = Math.min(Math.max(centre - largeur / 2, ecart), maximum) + 'px';
+    }
+    // La hauteur se mesure après la largeur (le texte des options passe à la ligne selon la largeur)
+    const origine = hote.scrollTop - cadre.top - hote.clientTop;
+    element.style.top = (dessus ? repere.top + origine - element.offsetHeight - ecart : repere.bottom + origine + ecart) + 'px';
+  }
+
+  // Fermeture : rien à enregistrer (chaque changement l'est déjà) ; le texte tapé non créé est abandonné
+  function fermer(rendreFocus = true) {
+    if (selecteurOuvert?.element !== element) return;
+    selecteurOuvert = null;
+    element.remove();
+    document.removeEventListener('pointerdown', clicAilleurs, true);
+    document.removeEventListener('kioske-favoris', afficher);
+    window.removeEventListener('resize', placer);
+    apresFermeture(rendreFocus);
+  }
+  // Un clic hors du sélecteur le ferme, sauf sur son bouton : le clic du bouton le referme lui-même
+  function clicAilleurs(e) {
+    if (element.contains(e.target) || ancre()?.contains(e.target)) return;
+    fermer(false);
+  }
+
+  champ.addEventListener('input', () => { active = null; afficher(); });
+  champ.addEventListener('keydown', e => {
+    const lesOptions = options(), position = lesOptions.findIndex(o => o.classList.contains('active'));
+    if (e.key === 'ArrowDown' && lesOptions.length) { e.preventDefault(); activer(lesOptions[Math.min(position + 1, lesOptions.length - 1)]); }
+    else if (e.key === 'ArrowUp' && lesOptions.length) { e.preventDefault(); activer(lesOptions[Math.max(position - 1, 0)]); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      // Sans option active : le nom tapé, s'il existe exactement, sinon la ligne « Créer »
+      const tape = nettoyerEtiquette(champ.value.split(',').pop());
+      choisir(lesOptions[position] || lesOptions.find(o => tape && o.dataset.etiquette && memeNom(o.dataset.etiquette, tape))
+        || lesOptions.find(o => o.classList.contains('selecteur-creer')));
+    }
+  });
+  // Échap ferme le sélecteur seulement : il ne remonte pas jusqu'à la carte ouverte ni au panneau
+  element.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(true); }
+  });
+  // Un clic dans le sélecteur (hors champ et boutons) ne retire pas le focus du champ
+  element.addEventListener('mousedown', e => { if (!e.target.closest('input, button')) e.preventDefault(); });
+  liste.addEventListener('click', e => choisir(e.target.closest('[role="option"]')));
+  element.addEventListener('click', e => { if (e.target.closest('[data-action="fermer-selecteur"]')) fermer(true); });
+  // Le focus quitte le sélecteur (Tab) : il se ferme, sans rendre le focus (il est déjà ailleurs). Sauf vers son
+  // bouton : le clic qui suit le referme lui-même (sinon il se fermerait ici, puis le clic le rouvrirait).
+  element.addEventListener('focusout', e => {
+    const vers = e.relatedTarget;
+    if (vers && !element.contains(vers) && !ancre()?.contains(vers)) fermer(false);
+  });
+
+  selecteurOuvert = { cle, hote, element, fermer };
+  hote.appendChild(element);
+  afficher();   // le place aussi
+  document.addEventListener('pointerdown', clicAilleurs, true);
+  document.addEventListener('kioske-favoris', afficher);   // ♡ retiré, import… pendant que le sélecteur est ouvert
+  window.addEventListener('resize', placer);
+  champ.focus();
+  return element;
+}
+
+function fermerSelecteurEtiquettes(rendreFocus = true) {
+  selecteurOuvert?.fermer(rendreFocus);
+}
+
+// Sélecteur ouvert pour ce favori dans cet hôte (un second clic sur son bouton le referme)
+const selecteurOuvertPour = (cle, hote) => !!selecteurOuvert && selecteurOuvert.cle === cle && selecteurOuvert.hote === hote;
+
 // ----- Carte d'article (ouverte ou page d'article). Bouton 🏷 dans la barre du bas, à côté de 📤, même style que
-// ♡ et 📤 : il ouvre la saisie ; un article qui n'est pas en favori n'est ajouté aux favoris (comme un clic sur ♡) qu'une fois une étiquette appliquée.
-// Les étiquettes de l'article sont sur leur ligne, au-dessus de la barre (cachée s'il n'y en a pas).
+// ♡ et 📤 : il ouvre le sélecteur ; un article qui n'est pas en favori n'est ajouté aux favoris (comme un clic
+// sur ♡) qu'une fois une étiquette posée.
 // Les étiquettes d'un article sont une colonne dans le coin en haut à droite du panneau de l'article
 // (et non dans la barre des boutons, qui est collante) : la zone est posée dans le panneau.
 function panneauDe(nav) {
@@ -312,7 +622,8 @@ function panneauDe(nav) {
 
 function zoneEtiquettesArticle(nav, cle, favorites, canonique) {
   if (!nav.querySelector(':scope > .etiquette-btn')) {
-    const bouton = boutonEtiquette('etiquette-btn', '🏷️', 'Ajouter une étiquette', 'saisir-article');
+    const bouton = boutonEtiquette('etiquette-btn', '🏷️', 'Étiquettes de cet article', 'saisir-article');
+    bouton.setAttribute('aria-haspopup', 'dialog');
     const partage = nav.querySelector(':scope > .share-btn');
     if (partage) partage.after(bouton);
     else nav.querySelector(':scope > .fav-heart')?.after(bouton);
@@ -338,7 +649,9 @@ function zoneEtiquettesArticle(nav, cle, favorites, canonique) {
     tuile.append(texte, boutonEtiquette('etiquette-retirer', '×', `Retirer l'étiquette « ${nom} » de cet article`, 'retirer-article', nom));
     zone.appendChild(tuile);
   });
-  nav.querySelector(':scope > .etiquette-btn').disabled = etiquettes.length >= ETIQUETTES_PAR_FAVORI;
+  // 🏷 reste actif à 12 étiquettes : le sélecteur sert aussi à en retirer (il dit pourquoi on ne peut plus en poser)
+  const bouton = nav.querySelector(':scope > .etiquette-btn');
+  bouton.setAttribute('aria-expanded', String(selecteurOuvertPour(cle, panneauDe(nav))));
 }
 
 function rafraichirEtiquettesArticles() {
@@ -349,13 +662,6 @@ function rafraichirEtiquettesArticles() {
     if (nav) zoneEtiquettesArticle(nav, coeur.dataset.articleLink, favorites, canonique);
   });
 }
-
-// Champ d'étiquette ouvert : le clic sur 🏷 ne doit pas retirer le focus du champ (sinon la saisie se valide
-// à la sortie, puis le clic la rouvrirait). Le clic le referme ensuite (gestionnaire de clic ci-dessous).
-document.addEventListener('mousedown', e => {
-  const bouton = e.target.closest ? e.target.closest('.article-nav > .etiquette-btn') : null;
-  if (bouton && panneauDe(bouton.closest('.article-nav')).querySelector('.etiquettes-article .etiquette-saisie')) e.preventDefault();
-});
 
 document.addEventListener('click', e => {
   const bouton = e.target.closest('.article-nav button[data-action="saisir-article"], .etiquettes-article button[data-action]');
@@ -370,29 +676,16 @@ document.addEventListener('click', e => {
     retirerEtiquette(cle, bouton.dataset.etiquette);
     btn()?.focus();
   } else if (bouton.dataset.action === 'saisir-article') {
-    // L'article n'est ajouté aux favoris qu'une fois une étiquette appliquée (voir valider plus bas)
-    const zone = panneauDe(nav).querySelector(':scope > .etiquettes-article');
-    // Le champ est déjà ouvert : un second clic sur 🏷 le referme (comme Échap)
-    const ouvert = zone && zone.querySelector('.etiquette-saisie');
-    if (ouvert) { ouvert.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return; }
-    if (!zone) return;
-    const favori = getFavorites()[cle];
-    // Le champ s'ouvre au début de la ligne des étiquettes
-    const place = document.createElement('span');
-    zone.prepend(place);
-    zone.hidden = false;
-    const fin = () => { rafraichirEtiquettesArticles(); btn()?.focus(); };
-    saisirEtiquette(place, {
-      libelle: 'Nouvelle étiquette pour cet article',
-      ancre: panneauDe(nav),   // menu posé dans le panneau, près de la colonne d'étiquettes (coin haut droit)
-      exclure: favori ? etiquettesDe(favori) : [],
-      valider: (texte) => {
-        if (!getFavorites()[cle]) coeur.click();   // ♡ : ajoute aux favoris, avec son animation
-        ajouterEtiquettes(cle, texte);
-        fin();
-      },
-      annuler: fin,
+    // Le sélecteur est déjà ouvert : un second clic sur 🏷 le referme (comme Échap)
+    if (selecteurOuvertPour(cle, panneauDe(nav))) { fermerSelecteurEtiquettes(true); return; }
+    ouvrirSelecteurEtiquettes(cle, {
+      hote: panneauDe(nav),
+      ancre: btn,
+      titre: 'Étiquettes de l\'article',
+      avantAjout: () => coeur.click(),   // ♡ : ajoute aux favoris, avec son animation
+      apresFermeture: (rendreFocus) => { rafraichirEtiquettesArticles(); if (rendreFocus) btn()?.focus(); },
     });
+    rafraichirEtiquettesArticles();   // aria-expanded du bouton
   }
 });
 

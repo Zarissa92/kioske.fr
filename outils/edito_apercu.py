@@ -3,7 +3,7 @@
 Le rendu passe par kioske/menu.py (mêmes extensions Markdown, sous-listes, espaces, images en figure, liens
 externes) et par le gabarit des pages du Menu, avec les feuilles de style du site. Comme la page est ouverte
 en fichier local, les adresses absolues du site sont redirigées vers le projet : polices et theme.js dans
-static/, images relatives dans menu/Éditos/. Le JavaScript du site (construit dans build/) n'est pas chargé.
+static/, feuille commune remise dans la page, images relatives dans menu/Éditos/. Le JavaScript du site (construit dans build/) n'est pas chargé.
 
 Si kioske ne s'importe pas (kioske.cfg illisible…), l'aperçu se rabat sur un rendu Markdown simple.
 """
@@ -32,6 +32,12 @@ def _rendu_site(edito: ee.Edito, dossier: Path) -> str:
                  "entrees": [entree], "sous": []}
     page = menu.page_document([categorie], categorie, None, entree, 0, 0)
     statique = STATIC.resolve().as_uri()
+    from kioske.themes import BALISE_FEUILLE, CSS_SITE, NOM_SCRIPT_THEME
+    # Feuille commune et script des thèmes : servis par le site sous un nom à empreinte (/css/, /js/), absents
+    # en fichier local. La feuille est remise dans la page (avant le remplacement des polices, qu'elle appelle) ;
+    # le script des thèmes est pris dans static/, avant que la ligne suivante retire les autres scripts de /js/.
+    page = page.replace(BALISE_FEUILLE, f"<style>\n{CSS_SITE}</style>")
+    page = page.replace(f'src="/js/{NOM_SCRIPT_THEME}"', f'src="{statique}/theme.js"')
     page = re.sub(r'<script src="/js/[^"]*"[^>]*></script>', "", page)        # JS du build : absent ici
     page = page.replace('url("/fonts/', f'url("{statique}/fonts/').replace("url(/fonts/", f"url({statique}/fonts/")
     page = re.sub(r'(src|href)="/(theme\.js|favicon\.svg|manifest\.json)"', rf'\1="{statique}/\2"', page)
