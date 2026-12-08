@@ -128,6 +128,7 @@ IP_JAMAIS_COMPTEES = CFG.get("serveur", "ip_jamais_bannies", fallback="")
 # Galeries de l'accueil affichées par défaut (1) ou masquées (0), avant tout choix du visiteur dans Paramètres.
 # Écrites dans la page (kioske/themes.py), appliquées par static/theme.js.
 GALERIES_DEFAUT = {
+    "unes": entier_opt("site", "galerie_unes", 1) == 1,               # « Les Unes du Jour » (les plus lus depuis minuit)
     "plus_lus": entier_opt("site", "galerie_plus_lus", 1) == 1,
     "grande": entier_opt("site", "grande_galerie", 0) == 1,
     "blocs": entier_opt("site", "galeries_blocs", 0) == 1,

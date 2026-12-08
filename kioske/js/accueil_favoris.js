@@ -343,7 +343,11 @@ function afficherFavoris(favorites) {
   favGrille.classList.toggle('selection', modeEtiquettes === 'selection');
 
   if (Object.keys(favorites).length === 0) {
-    favGrille.innerHTML = '<p class="grille-vide">Aucun favori pour le moment</p>';
+    // Premier passage sur la page : on dit comment la remplir (le ♡ d'une carte) et où en savoir plus
+    const vide = document.createElement('p');
+    vide.className = 'grille-vide';
+    vide.append('Aucun favori pour le moment. Le cœur ♡ d\'une carte garde l\'article ici. ', lienAide('tes-favoris'));
+    favGrille.appendChild(vide);
     afficherPagesFavoris(0, 0, 0);
     return;
   }

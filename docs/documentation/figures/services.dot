@@ -1,4 +1,4 @@
-// Figure : minuteurs et services systemd du serveur (chapitre Dépendances, 4.3)
+// Figure : minuteurs et services systemd du serveur (chapitre Dépendances, 4.4)
 // Source commune avec docs/dependances.md (partie 4.3) : mettre les deux à jour ensemble.
 digraph services {
   graph [rankdir=LR, fontname="Inter", fontsize=11, nodesep=0.22, ranksep=0.4];
@@ -22,7 +22,7 @@ digraph services {
   smp [label="mastodon-plus-lus.service"];
 
   ksh [label="deploy/kioske.sh veille"];
-  venv [label="venv/bin/python\nbuild_site.py, publier_public.py", fillcolor="#e3eefc"];
+  venv [label="venv/bin/python publier_public.py\n(construit, puis copie)", fillcolor="#e3eefc"];
   sauv [label="deploy/sauvegarder.sh"];
   lc [label="liens_courts.py\n(/usr/bin/python3)", fillcolor="#e3eefc"];
   pm [label="publier_mastodon.py\n(venv, apprise)", fillcolor="#e3eefc"];
@@ -34,10 +34,9 @@ digraph services {
   tar [shape=component, fillcolor="#ffffff"];
 
   tv -> sv -> ksh -> venv -> web;
-  ksh -> f2b [label="fail2ban-client"];
   ts -> ss -> sauv -> tar;
   tp -> sp; sp -> lc [label="--purger"];
-  sl -> lc; sr -> sl [label="redémarre"];
+  sl -> lc; lc -> sr [label="demande"]; sr -> nginx [label="recharge"];
   tma -> sma -> pm;
   tmp -> smp -> ppl;
   nginx -> web; nginx -> lc [label="/api/lien"];

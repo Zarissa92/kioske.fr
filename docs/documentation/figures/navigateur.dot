@@ -8,7 +8,7 @@ digraph navigateur {
   bundle [group=principal, label="Bundle JS (defer), une seule fois\nkioske.<empreinte>.js"];
   top [group=principal, label="top-jour.json : top du jour et types\n(bouton « Récupérer », couleurs)"];
   geste [group=principal, label="Premier geste sur une galerie\nou panneau ouvert ?", shape=diamond, fillcolor="#fff8e1"];
-  donnees [label="Chargement de donnees-accueil.json\n(la semaine d'articles, à la demande)"];
+  donnees [label="Galerie : galeries.json\nPanneau : donnees-accueil.json\n(à la demande)"];
   favori [group=principal, label="♡ ou « Récupérer » ?", shape=diamond, fillcolor="#fff8e1"];
   local [label="Écrit dans localStorage\n(kioske_favoris, étiquettes, kioske_mythiques)\njamais envoyé au site"];
   partage [group=principal, label="Partager : lien #liste=… ;\n« Créer le lien » envoie la liste à /api/lien\n(adresse courte /l/<code>, 30 jours)"];

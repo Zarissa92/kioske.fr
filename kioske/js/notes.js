@@ -1,6 +1,6 @@
 // Notes des articles enregistrés : un texte personnel, en Markdown, attaché à un article. La clé est le lien d'origine,
 // comme pour les favoris. Posées sur les cartes faites par boiteCarte (accueil_favoris.js) : Mes favoris, « Lus »,
-// « Mon KiosKe » et « Reprendre ». Une carte a un bouton « ＋ Note » (sans note) ou « 📝 Note » (avec), et la
+// « Ma collection » et « Reprendre ». Une carte a un bouton « ＋ Note » (sans note) ou « 📝 Note » (avec), et la
 // première ligne de la note sous son texte. Le bouton ouvre une fenêtre : la note affichée et « Modifier », ou le
 // champ d'écriture.
 // Données du navigateur seulement : jamais envoyées au site, jamais dans un lien partagé (favoris_partage.js ne lit

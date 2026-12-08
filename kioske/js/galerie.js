@@ -107,7 +107,7 @@ const CLASSE_COPIE = "galerie-copie";
 const COPIES = 40;
 const MIN_CARTES_BOUCLE = 8;
 // Galeries présentes au chargement ; celles des panneaux sont branchées à leur création (accueil_panneaux.js)
-const GALERIES_EN_BOUCLE = ".galerie-principale .galerie, .galerie-plus-lus .galerie, .galerie-slider-bloc .galerie";
+const GALERIES_EN_BOUCLE = ".galerie-principale .galerie, .galerie-unes .galerie, .galerie-plus-lus .galerie, .galerie-slider-bloc .galerie";
 // Une carte est un .galerie-carte-wrapper (accueil) ou directement un lien .galerie-carte (catégories, panneaux)
 const ORIGINALES = ":scope > :is(.galerie-carte-wrapper, .galerie-carte):not(.galerie-copie)";
 const visible = (el) => el.style.display !== "none";

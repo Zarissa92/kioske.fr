@@ -20,7 +20,7 @@
 }
 /* Marge intérieure : la carte survolée grossit et se soulève (galerie-carte:hover) ; sans marge, le bord du
    conteneur la rognait en haut et à gauche. */
-:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) > .galerie {
+:is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) > .galerie {
   padding: 1rem .75rem;
 }
 
@@ -126,11 +126,11 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
 
 @media (prefers-reduced-motion: reduce) {
   .carte.carte-favori,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori,
+  :is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori,
   .carte-ouverte .panel-article.carte-mythique-ouverte::after {
     animation: none;
   }
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori::before,
+  :is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori::before,
   .carte-ouverte .panel-article.carte-mythique-ouverte::before {
     animation: none;
     display: none;
@@ -139,12 +139,12 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
 
 @media (prefers-contrast: more), (forced-colors: active) {
   .carte.carte-favori,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori,
+  :is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori,
   .carte-ouverte .panel-article.carte-mythique-ouverte {
     box-shadow: none;
   }
   .carte.carte-favori,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori {
+  :is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori {
     background-image: none;
     border-color: var(--color-text-accent);
     animation: none;
@@ -152,7 +152,7 @@ html[data-sobre="oui"] .etoiles, html[data-sobre="oui"] button.fav-heart.coeur-a
   .carte-ouverte .panel-article.carte-mythique-ouverte::after {
     display: none;
   }
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori::before,
+  :is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte.galerie-favori::before,
   .carte-ouverte .panel-article.carte-mythique-ouverte::before {
     display: none;
   }
@@ -559,7 +559,7 @@ html[data-sobre="oui"] .carte-fav .etiquettes .etiquette::before { display: none
    de kioske.cfg : [mythique.<nom>] pour un type, [mythiques] sans type (css_types, kioske/mythiques.py, ajouté à la
    fin de ce fichier). Toute mythique a donc ses trois couleurs, quel que soit le thème. */
 .carte.carte-mythique,
-:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique {
+:is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique {
   position: relative;
   border: 6px solid transparent;
   background-image:
@@ -572,7 +572,7 @@ html[data-sobre="oui"] .carte-fav .etiquettes .etiquette::before { display: none
 }
 /* Le reflet : large et vif, il traverse la carte deux fois par cycle (une seule passe pour la galerie) */
 .carte.carte-mythique::before,
-:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
+:is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -595,26 +595,26 @@ html[data-sobre="oui"] .carte-fav .etiquettes .etiquette::before { display: none
 }
 @media (prefers-reduced-motion: reduce) {
   .carte.carte-mythique,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique,
+  :is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique,
   .carte.carte-mythique::after {
     animation: none;
   }
   .carte.carte-mythique::before,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
+  :is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
     animation: none;
     display: none;
   }
 }
 @media (prefers-contrast: more), (forced-colors: active) {
   .carte.carte-mythique,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique {
+  :is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique {
     background-image: none;
     border-color: var(--color-text-accent);
     animation: none;
     box-shadow: none;
   }
   .carte.carte-mythique::before, .carte.carte-mythique::after,
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
+  :is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-mythique::before {
     display: none;
   }
 }
@@ -686,9 +686,9 @@ html[data-sobre="oui"] .bouton-recuperer.fete { animation: none; }
    - Top du jour pas encore récupéré, avec un type (data-mythique sur l'enveloppe .recuperable, mythiques.js) : les
      couleurs de son type, le jour même. Sa règle vient après et pèse au moins autant : un top du jour déjà en favori
      prend son type. */
-:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-favori:not(.galerie-mythique),
+:is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-favori:not(.galerie-mythique),
 .carte.carte-favori:not(.carte-mythique),
-:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
+:is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
 .carte-enveloppe.recuperable[data-mythique] > .carte.carte {
   --degrade-fixe: var(--color-text-main), #fff, var(--color-text-main), #fff, var(--color-text-main);
   border: 4px solid transparent;
@@ -699,18 +699,18 @@ html[data-sobre="oui"] .bouton-recuperer.fete { animation: none; }
   background-clip: padding-box, border-box;
   animation: none;
 }
-:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
+:is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
 .carte-enveloppe.recuperable[data-mythique] > .carte.carte {
   --degrade-fixe: var(--mythique-bordure);
 }
-:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) :is(.galerie-carte.galerie-favori:not(.galerie-mythique), .recuperable[data-mythique] > .galerie-carte) img {
+:is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) :is(.galerie-carte.galerie-favori:not(.galerie-mythique), .recuperable[data-mythique] > .galerie-carte) img {
   border-radius: calc(var(--rayon-panneau) - 4px);
 }
 /* Contraste renforcé, couleurs forcées : bordure simple, sans dégradé (mêmes sélecteurs, pour peser autant) */
 @media (prefers-contrast: more), (forced-colors: active) {
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-favori:not(.galerie-mythique),
+  :is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte.galerie-favori:not(.galerie-mythique),
   .carte.carte-favori:not(.carte-mythique),
-  :is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
+  :is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .recuperable[data-mythique] > .galerie-carte,
   .carte-enveloppe.recuperable[data-mythique] > .carte.carte {
     background-image: none;
     border-color: var(--color-text-accent);
@@ -771,7 +771,7 @@ html[data-sobre="oui"] .bouton-recuperer.fete { animation: none; }
   background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .35) 50%, transparent 60%);
   transform: translateX(-100%);
 }
-:is(.galerie-principale, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte-wrapper:hover .etiquettes-carte .etiquette {
+:is(.galerie-principale, .galerie-unes > .galerie-slider, .galerie-plus-lus > .galerie-slider, .galerie-nouveautes > .galerie-slider, .article-du-jour) .galerie-carte-wrapper:hover .etiquettes-carte .etiquette {
   transform: translateY(-7px) scale(1.07);
 }
 .galerie-panneau .galerie-carte-wrapper:hover .etiquettes-carte .etiquette {
@@ -921,4 +921,56 @@ html[data-sobre="oui"] .etiquettes-carte .etiquette::before { display: none; }
 }
 @media (prefers-contrast: more), (forced-colors: active) {
   .carte-fav > .note-bouton, .carte-fav > .note-apercu { border-color: CanvasText; }
+}
+
+/* ----- Onglet « Graphe » de Mes favoris (graphe.js) : une bulle par étiquette, un trait entre celles d'une même carte.
+   Couleur d'une bulle : celle de son étiquette (--couleur-etiquette, posée par appliquerCouleur), sinon celle du thème.
+   Le dessin est à l'échelle 1 (viewBox de la largeur du panneau) : les tailles de texte sont les vraies. */
+.graphe-etiquettes { --couleur-etiquette: var(--color-fav-heart, var(--neon-coeur, #b57bff)); margin-top: 1rem; }
+.graphe-zone-dessin { border: 1px solid var(--color-text-main); border-radius: .7rem; background: var(--fond-sombre); overflow: hidden; }
+.graphe-resume { margin: .6rem 0; }
+.graphe-dessin { display: block; width: 100%; height: auto; }
+.graphe-bulle, .graphe-trait { cursor: pointer; transition: opacity .2s; }
+.graphe-bulle { outline: none; }
+.graphe-zone { fill: transparent; }
+.graphe-rond { fill: color-mix(in srgb, var(--couleur-etiquette) 35%, #000); stroke: var(--couleur-etiquette); stroke-width: 2; }
+.graphe-bulle[data-couleur-sombre] .graphe-rond { stroke: #999; }   /* étiquette presque noire : contour visible */
+.graphe-bulle text { fill: #fff; text-anchor: middle; font-size: 13px; pointer-events: none; }
+/* Liseré sombre sous le nom : lisible même quand un trait passe derrière */
+.graphe-nom { paint-order: stroke; stroke: #000; stroke-width: 4px; stroke-linejoin: round; }
+.graphe-nombre { font-weight: 700; }
+.graphe-trait-visible { stroke: var(--color-light); opacity: .45; stroke-linecap: round; pointer-events: none; }
+.graphe-trait-zone { stroke: transparent; stroke-width: 22; }
+.graphe-trait:hover .graphe-trait-visible, .graphe-trait.choisi .graphe-trait-visible { stroke: var(--couleur-etiquette); opacity: 1; }
+.graphe-bulle:hover .graphe-rond { stroke-width: 4; }
+.graphe-bulle.choisi .graphe-rond { fill: color-mix(in srgb, var(--couleur-etiquette) 65%, #000); stroke: #fff; stroke-width: 3; }
+.graphe-bulle:focus-visible .graphe-rond { stroke: #fff; stroke-width: 5; }
+/* Estompé : le rond reste opaque (les traits passeraient à travers), seuls son contour et ses textes pâlissent */
+.graphe-trait.estompe:not(:hover) { opacity: .3; }
+.graphe-bulle.estompe:not(:hover):not(:focus-visible) .graphe-rond { fill: color-mix(in srgb, var(--couleur-etiquette) 12%, #000); stroke-opacity: .4; }
+.graphe-bulle.estompe:not(:hover):not(:focus-visible) text { fill-opacity: .6; }
+.graphe-liste { margin: .6rem 0; }
+.graphe-liste > summary { cursor: pointer; padding: .3rem 0; }
+.graphe-liste ul { list-style: none; margin: 0; padding: 0; }
+.graphe-liste li { margin: .4rem 0; }
+.graphe-choix {
+  padding: .2rem .5rem; border: 1px solid var(--color-text-main); border-radius: var(--rayon-bouton);
+  background: var(--fond-sombre); color: var(--color-light); font: inherit; font-size: .85rem; cursor: pointer;
+}
+.graphe-choix:hover, .graphe-choix:focus-visible, .graphe-choix[aria-pressed="true"] { background: var(--color-text-main); color: var(--texte-sur-couleur); }
+.graphe-titre { font-size: 1rem; margin: 1rem 0 0; color: var(--neon-coeur, var(--color-text-main)); overflow-wrap: anywhere; }
+.graphe-cartes > .grille {
+  grid-template-columns: repeat(auto-fill, minmax(calc(10.9rem * var(--echelle-cartes, 1)), 1fr)); gap: 1rem; padding: 1rem .4rem; overflow: visible;
+}
+.graphe-suite { width: auto; margin: .4rem auto; }
+@media (max-width: 640px) {
+  .graphe-cartes > .grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; padding: .6rem .2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .graphe-bulle, .graphe-trait { transition: none; } }
+html[data-sobre="oui"] :is(.graphe-bulle, .graphe-trait) { transition: none; }
+@media (forced-colors: active) {
+  .graphe-rond { fill: Canvas; stroke: CanvasText; }
+  .graphe-bulle text { fill: CanvasText; stroke: none; }
+  .graphe-trait-visible { stroke: CanvasText; }
+  .graphe-bulle:is(.choisi, :focus-visible) .graphe-rond { stroke: Highlight; }
 }

@@ -103,6 +103,7 @@ function afficherHistorique() {
     p.textContent = historiqueActif()
       ? 'Aucun article lu pour le moment. Les articles que tu ouvres avec « Lire sur … » s\'ajoutent ici.'
       : 'L\'historique est désactivé. Active-le pour retrouver ici les articles que tu ouvres avec « Lire sur … ».';
+    p.append(' ', lienAide('tes-lectures'));
     grille.appendChild(p);
     return;
   }
@@ -136,12 +137,16 @@ const ONGLETS_FAVORIS = {
   lus: { onglet: 'onglet-lus', panneau: 'historique-lus', ancre: '#lus', titre: TITRE_HISTORIQUE, phrase: PHRASE_HISTORIQUE,
          afficher: () => afficherHistorique() },
   collection: { onglet: 'onglet-collection', panneau: 'collection-mythiques', ancre: '#collection',
-                titre: 'Mon KiosKe', phrase: 'Les cartes mythiques que tu as récupérées, rangées par type. '
+                titre: 'Ma collection', phrase: 'Les cartes mythiques que tu as récupérées, rangées par type. '
                   + 'Elles restent dans ton navigateur : rien n\'est envoyé au site.',
                 afficher: () => { if (typeof afficherCollection === 'function') afficherCollection(); } },
+  graphe: { onglet: 'onglet-graphe', panneau: 'graphe-etiquettes', ancre: '#graphe',
+            titre: 'Graphe de mes étiquettes', phrase: 'Deux étiquettes posées sur la même carte sont reliées. '
+              + 'Tout est calculé dans ton navigateur : rien n\'est envoyé au site.',
+            afficher: () => { if (typeof afficherGraphe === 'function') afficherGraphe(); } },
 };
 const ongletsPresents = () => Object.keys(ONGLETS_FAVORIS).filter(nom => document.getElementById(ONGLETS_FAVORIS[nom].onglet));
-// Onglet demandé par l'adresse (#lus, #collection), « favoris » sinon
+// Onglet demandé par l'adresse (#lus, #collection, #graphe), « favoris » sinon
 function ongletDeLAdresse() {
   return Object.keys(ONGLETS_FAVORIS).find(nom => ONGLETS_FAVORIS[nom].ancre && location.hash === ONGLETS_FAVORIS[nom].ancre) || 'favoris';
 }
@@ -195,7 +200,7 @@ function montrerOnglet(nom, majAdresse = true) {
     const onglets = document.createElement('div');
     onglets.className = 'onglets-favoris';
     onglets.setAttribute('role', 'tablist');
-    onglets.setAttribute('aria-label', 'Mes favoris, mes lectures ou mon KiosKe');
+    onglets.setAttribute('aria-label', 'Mes favoris, mes lectures, mon KiosKe ou mon graphe');
     const onglet = (id, texte, panneau) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -211,7 +216,10 @@ function montrerOnglet(nom, majAdresse = true) {
     onglets.append(onglet('onglet-favoris', '♡ Favoris', 'favoris'), onglet('onglet-lus', 'Lus', 'historique-lus'));
     // Collection des mythiques (collection.js) : son onglet et son panneau, après « Lus »
     const collection = typeof creerSectionCollection === 'function' ? creerSectionCollection() : null;
-    if (collection) onglets.append(onglet('onglet-collection', '✦ Mon KiosKe', 'collection-mythiques'));
+    if (collection) onglets.append(onglet('onglet-collection', '✦ Ma collection', 'collection-mythiques'));
+    // Graphe des étiquettes (graphe.js) : le dernier onglet
+    const graphe = typeof creerSectionGraphe === 'function' ? creerSectionGraphe() : null;
+    if (graphe) onglets.append(onglet('onglet-graphe', 'Graphe', 'graphe-etiquettes'));
 
     const section = document.createElement('section');
     section.id = 'historique-lus';
@@ -238,6 +246,7 @@ function montrerOnglet(nom, majAdresse = true) {
     page.insertBefore(onglets, favoris);
     favoris.after(section);
     if (collection) section.after(collection);
+    if (graphe) (collection || section).after(graphe);
     majBoutonsHistorique();
     montrerOnglet(ongletDeLAdresse(), false);
     afficherHistorique();   // compte de l'onglet

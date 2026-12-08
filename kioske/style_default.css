@@ -286,9 +286,10 @@ html { scroll-padding-top: 4.5rem; }
 /* Galeries masquées par les boutons de la page Paramètres : une par type.
    Par défaut : « Les plus lus » affichée, grande galerie masquée (static/theme.js, GALERIES). */
 html[data-grande-galerie="non"] .galerie-derniers { display: none; }   /* titre et galerie ensemble */
+html[data-galerie-unes="non"] .galerie-unes { display: none; }
 html[data-galerie-plus-lus="non"] .galerie-plus-lus { display: none; }
-/* Espace entre les galeries de l'accueil : la galerie « Les + vus » ne touche plus la précédente */
-.galerie-plus-lus { margin-top: 1.4rem; }
+/* Espace entre les galeries de l'accueil : chacune, sauf la première, s'écarte de la précédente */
+:is(.galerie-unes, .galerie-plus-lus, .galerie-nouveautes) ~ :is(.galerie-plus-lus, .galerie-nouveautes, .galerie-derniers) { margin-top: 1.4rem; }
 /* Titres visibles des galeries de l'accueil : « Les + vus de la semaine », « Les derniers articles » */
 .galerie-titre {
   font-family: "Russo One", "Courier New", monospace;
@@ -300,17 +301,23 @@ html[data-galerie-plus-lus="non"] .galerie-plus-lus { display: none; }
   margin: 0 0 0.4rem;
   text-align: center;
 }
-.galerie-plus-lus .galerie-carte.galerie-carte-sans-image { padding: 0.6rem; }
-.galerie-plus-lus .galerie-carte-texte { font-size: 0.8rem; -webkit-line-clamp: 5; }
+:is(.galerie-unes, .galerie-plus-lus) .galerie-carte.galerie-carte-sans-image { padding: 0.6rem; }
+:is(.galerie-unes, .galerie-plus-lus) .galerie-carte-texte { font-size: 0.8rem; -webkit-line-clamp: 5; }
 
-/* « Depuis ta visite » et « Reprendre où tu en étais » (kioske/js/nouveautes.js), en tête de l'accueil.
+/* « Depuis ta visite » et « Reprendre où tu en étais » (kioske/js/nouveautes.js), sur l'accueil.
    Interrupteurs de la page Paramètres (GALERIES, static/theme.js) : data-nouveautes et data-reprendre sur <html>. */
 html[data-nouveautes="non"] :is(.galerie-nouveautes, .point-nouveau, .point-nouveau-texte) { display: none; }
 html[data-reprendre="non"] .reprendre { display: none; }
-.galerie-nouveautes { margin-bottom: 1.4rem; }
 .galerie-nouveautes .galerie-carte.galerie-carte-sans-image { padding: 0.6rem; }
 .galerie-nouveautes .galerie-carte-texte { font-size: 0.8rem; -webkit-line-clamp: 5; }
 .nouveautes-resume { text-align: center; font-size: .85rem; margin: 0 0 .4rem; color: var(--color-text-main); }
+/* Bienvenue (afficherBienvenue, nouveautes.js) : une ligne, à la première visite seulement. Encadrée comme un
+   panneau, sans couleur vive : une invitation, pas une alerte. La croix garde sa taille, le texte se replie. */
+.bienvenue, .mon-kioske-annonce { display: flex; align-items: center; gap: .8rem; margin: 0 0 1rem; padding: .6rem .8rem; border: 1px solid var(--color-text-main); border-radius: 8px; background: var(--fond-sombre); }
+:is(.bienvenue, .mon-kioske-annonce) p { flex: 1 1 auto; margin: 0; font-size: .9rem; color: var(--color-light); }
+:is(.bienvenue, .mon-kioske-annonce) .lien-aide { color: var(--color-text-main); font-weight: bold; }
+.bienvenue-fermer { flex: 0 0 auto; min-width: 2rem; min-height: 2rem; border: 1px solid var(--color-text-main); border-radius: 6px; background: var(--fond-bouton); color: var(--color-light); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.bienvenue-fermer:hover, .bienvenue-fermer:focus-visible { background: var(--color-text-main); color: var(--texte-sur-couleur); }
 .nouveautes-vu {
   background: none; border: 1px solid currentColor; border-radius: var(--rayon-bouton); color: inherit;
   font: inherit; font-size: .8rem; padding: .1rem .55rem; margin-left: .3rem; cursor: pointer;
@@ -423,7 +430,7 @@ main .article-du-jour > .galerie {
   overflow: visible; padding: .6rem 0;
 }
 .article-du-jour-texte { text-align: center; font-size: .85rem; margin: .2rem 0 0; }
-/* « Mon KiosKe » (onglet de Mes favoris) : un groupe par type de mythique */
+/* « Ma collection » (onglet de Mes favoris) : un groupe par type de mythique */
 .collection-resume { margin: .6rem 0; }
 .collection-titre { font-size: 1rem; margin: 1rem 0 0; color: var(--neon-coeur, var(--color-text-main)); }
 .collection-groupe > .grille {
@@ -496,16 +503,17 @@ html:not([data-galeries-blocs="oui"]) .galerie-slider-bloc { display: none; }
 .flux-nouveau-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 /* Icônes ♡, cloche et menu sandwich de la barre : SVG au dégradé du drapeau trans (barre_haut.html), comme RSS et
    Mastodon. Au survol, le fond du bouton devient clair : un liseré sombre garde le blanc et le rose lisibles. */
-.btn-favs svg, .btn-notifications svg, .btn-accueil svg { display: block; width: var(--icone-barre); height: var(--icone-barre); }
+.btn-favs svg, .btn-notifications svg, .btn-accueil svg, .btn-mon-kioske svg { display: block; width: var(--icone-barre); height: var(--icone-barre); }
 .icone-sandwich { display: block; flex: none; width: var(--icone-barre); height: var(--icone-barre); }
 .btn-favs:hover svg, .btn-favs:focus-visible svg, .btn-settings:hover svg, .btn-settings:focus-visible svg { filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
 /* Libellés des boutons de la barre (.btn-libelle, aria-hidden : le nom lu reste l'aria-label). Cachés par défaut ;
-   à côté de l'icône du bouton Menu sur grand écran (la barre y a la place) ; sous chaque icône dans la barre
-   d'onglets du téléphone (plus bas, bloc 600 px). */
-.btn-libelle { display: none; }
+   à côté de chaque icône sur grand écran (la barre y a la place) ; sous chaque icône dans la barre d'onglets du
+   téléphone (plus bas, bloc 600 px). .libelle-long : « Notifications » sur grand écran, « Notifs » dans l'onglet. */
+.btn-libelle, .libelle-long { display: none; }
 @media (min-width: 1100px) {
-  .btn-plus.avec-libelle { width: auto; padding: 0 0.7rem; gap: 0.4rem; }
-  .avec-libelle .btn-libelle { display: inline; font-size: 0.85rem; white-space: nowrap; }
+  .kioske-navbar .navbar-controls :is(a, button) { width: auto; padding: 0 0.7rem; gap: 0.4rem; }
+  .btn-libelle { display: inline; font-size: 0.85rem; white-space: nowrap; }
+  .libelle-long { display: inline; }
 }
 /* Texte masqué à l'écran mais lu par les lecteurs d'écran (titre h1 de l'accueil, point « nouveau » des sources) */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
@@ -577,29 +585,41 @@ h1 { font-size: clamp(1.8rem, 6vw, 2.8rem); line-height: 1.2; margin-bottom: 0.6
 .navbar-accroche { grid-area: accroche; }
 .navbar-droite { flex: 1 1 auto; display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 /* ♡, cloche et Menu : groupés (.navbar-actions), pour tenir ensemble une colonne au-dessus de 1100 px */
-.navbar-actions { display: flex; align-items: center; gap: 0.5rem; flex: none; }
+.navbar-actions, .navbar-pages { display: flex; align-items: center; gap: 0.5rem; flex: none; }
 @media (min-width: 601px) {
   .navbar-controls { display: contents; }
   .navbar-droite > .navbar-search { margin-inline: 0.3rem; }
-  .btn-accueil { order: -1; }
+  .navbar-pages { order: -1; }
+}
+/* Mon KiosKe : son nom est affiché à toutes les largeurs (choix de l'utilisatrice) ; l'étoile seule ne le dit pas.
+   De 601 à 1099 px, les autres boutons n'ont que leur icône. */
+@media (min-width: 601px) {
+  .kioske-navbar .btn-mon-kioske { width: auto; padding: 0 0.7rem; gap: 0.4rem; }
+  .btn-mon-kioske .btn-libelle { display: inline; font-size: 0.85rem; white-space: nowrap; }
 }
 /* Grand écran : recherche centrée sur la barre, sous la phrase d'accroche, 40 rem au plus (2026-12-01 : à 1600 px,
    le champ s'étirait sur 1 028 px). Trois colonnes, comme l'en-tête au-dessus : la maison à gauche, la recherche au
-   centre, ♡ / cloche / Menu à droite. Les deux côtés ont la même largeur minimale (--cote-navigation, un peu plus que
-   ♡ + cloche + Menu avec son libellé) : sans elle, la colonne de droite, plus garnie, s'élargissait et décentrait
-   le champ. */
+   centre, ♡ / cloche / Menu à droite. De 1100 à 1399 px, chaque côté prend la largeur
+   de ses boutons et la recherche le reste : la centrer ne lui laisserait presque rien, à cause des libellés. À partir
+   de 1400 px, les deux côtés ont la même largeur minimale (--cote-navigation, un peu plus que Favoris +
+   Notifications + Menu) : sans elle, la colonne de droite, plus garnie, s'élargirait et décentrerait le champ. */
 @media (min-width: 1100px) {
   .navbar-droite {
-    --cote-navigation: 13rem;
     display: grid;
-    grid-template-columns: minmax(var(--cote-navigation), 1fr) minmax(0, 40rem) minmax(var(--cote-navigation), 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     column-gap: 0.8rem;
   }
   .navbar-droite > .navbar-search { grid-column: 2; grid-row: 1; margin-inline: 0; }
-  .navbar-droite .btn-accueil { grid-column: 1; grid-row: 1; justify-self: start; }
+  .navbar-droite .navbar-pages { grid-column: 1; grid-row: 1; justify-self: start; }
   .navbar-droite .navbar-actions { grid-column: 3; grid-row: 1; justify-self: end; }
   /* Phrase d'accroche un peu plus grande : la place y est, et elle pesait peu à côté de la marque */
   .navbar-accroche { font-size: 0.9rem; max-height: 2.4rem; }
+}
+@media (min-width: 1400px) {
+  .navbar-droite {
+    --cote-navigation: 23rem;
+    grid-template-columns: minmax(var(--cote-navigation), 1fr) minmax(0, 40rem) minmax(var(--cote-navigation), 1fr);
+  }
 }
 .navbar-droite .navbar-search { flex: 1 1 auto; min-width: 0; }
 .navbar-droite .navbar-search .champ-recherche { min-width: 5rem; }
@@ -723,7 +743,7 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
   .kioske-entete, .kioske-navbar { --icone-barre: 1.1rem; }
 }
 /* Téléphone (600 px et moins) : barre d'onglets fixée en bas de l'écran (choix de l'utilisatrice, 2026-12-01) :
-   Accueil, Favoris, Notifs (si activées), Menu, à portée de pouce, une icône et un libellé chacun. En haut, seul le
+   Accueil, Mon KiosKe, Favoris, Notifs (si activées), Menu, à portée de pouce, une icône et un libellé chacun. En haut, seul le
    champ de recherche reste collé (une ligne). Les onglets sont .navbar-controls, sorti du flux (position: fixed) :
    le même HTML que sur grand écran, aucun bouton en double (la cloche garde son id pour notifications.js).
    Sélecteurs à deux classes : ils passent devant les règles des boutons (.btn-settings, .btn-favs) et des thèmes. */
@@ -736,7 +756,7 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
     background: #1a1a1a; border-top: 2px solid var(--color-text-accent);
   }
   /* Le groupe ♡ / cloche / Menu s'efface : ses boutons sont des onglets comme la maison */
-  .kioske-navbar .navbar-actions { display: contents; }
+  .kioske-navbar :is(.navbar-actions, .navbar-pages) { display: contents; }
   /* Onglet : sans cadre ni halo, toute la largeur de sa part, icône au-dessus du libellé */
   .kioske-navbar .navbar-controls :is(a, button) {
     flex: 1 1 0; flex-direction: column; gap: 0.2rem; width: auto; max-width: 6rem;
@@ -747,7 +767,7 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
     background: var(--fond-sombre-relief); color: var(--color-light); outline: 2px solid var(--color-text-main); outline-offset: -2px;
   }
   .kioske-navbar .navbar-controls :is(a, button):is(:hover, :focus-visible) svg { filter: none; }
-  .kioske-navbar .navbar-controls .btn-libelle { display: block; font-size: 0.68rem; line-height: 1; color: var(--color-light); text-shadow: none; }
+  .kioske-navbar .navbar-controls .btn-libelle { display: block; font-size: 0.68rem; line-height: 1; white-space: nowrap; color: var(--color-light); text-shadow: none; }
   /* Onglet de la page courante (aria-current, barre.js) : fond teinté et bordure violette (thèmes néon : leur règle) */
   .kioske-navbar .navbar-controls [aria-current] {
     background: color-mix(in srgb, var(--violet-favoris) 22%, transparent); border-color: var(--violet-favoris);
@@ -1091,6 +1111,10 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
 /* « ✓ Copié ! » : bouton de copie du code de conduite, bouton de partage d'un article */
 .panneau-bouton.est-copie, .share-btn.est-copie { color: var(--color-fav-heart); }
 .grille-vide { grid-column: 1 / -1; color: var(--color-fav-heart); padding: 2rem; text-align: center; }
+/* Lien d'aide vers une section de « Comment ça marche ? » (lienAide, barre.js) : souligné, couleur du texte autour
+   (il accompagne une phrase, il ne doit pas voler la vedette au bouton voisin) ; jamais coupé en deux lignes. */
+.lien-aide { color: inherit; text-decoration: underline; text-underline-offset: .15em; white-space: nowrap; }
+.lien-aide:hover, .lien-aide:focus-visible { color: var(--color-text-main); }
 /* --- Flux personnalisé --- */
 .custom-flux-toggle-all {
   margin-bottom: 1rem;
@@ -1156,6 +1180,36 @@ button.carte { font: inherit; padding: 0; cursor: pointer; }
   color: var(--color-light);
   overflow-wrap: break-word;
 }
+/* Panneau « Choisir mes sources » : recherche, et « Tout / rien » à droite du titre de chaque catégorie */
+.custom-flux-recherche {
+  box-sizing: border-box; display: block; width: 100%; max-width: 24rem; margin: 0 auto 0.6rem; padding: 0.5rem 0.8rem;
+  font: inherit; color: var(--color-light); background: var(--fond-sombre); border: 1px solid var(--color-text-main); border-radius: var(--rayon-bouton);
+}
+.custom-flux-ligne-titre { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.6rem; }
+.custom-flux-ligne-titre .custom-flux-category-title { flex: 1 1 auto; margin: 0; }
+/* --- Mon KiosKe (mon_kioske.js) --- */
+.mon-kioske-entete { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0 0 1rem; }
+.mon-kioske-titre { margin: 0; font-size: 1.4rem; color: var(--color-text-main); }
+.mon-kioske-compte { margin: 0; font-size: 0.9rem; color: var(--color-light); }
+.mon-kioske-choisir { margin-left: auto; }
+/* Question de départ : seule dans la page tant que rien n'est choisi */
+.mon-kioske-question { display: none; }
+.mon-kioske-a-creer > .mon-kioske-question { display: block; max-width: 46rem; margin: 0 auto; color: var(--color-light); }
+.mon-kioske-a-creer > :not(.mon-kioske-entete, .mon-kioske-question),
+.mon-kioske-a-creer > .mon-kioske-entete > :not(.mon-kioske-titre) { display: none; }
+.mon-kioske-question h2 { margin: 0 0 0.4rem; font-size: 1.2rem; color: var(--color-text-main); }
+.mon-kioske-question h3 { margin: 1rem 0 0.4rem; font-size: 0.9rem; color: var(--color-text-main); }
+.mon-kioske-categories, .mon-kioske-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
+.mon-kioske-categories .menu-button { width: auto; margin: 0; min-height: 2.75rem; }
+.mon-kioske-actions { margin-top: 1.5rem; }
+.mon-kioske-actions .panneau-bouton { min-height: 2.75rem; }
+.mon-kioske-creer:not(:disabled) { background: var(--color-text-main); color: var(--texte-sur-couleur); }
+.mon-kioske-creer:disabled { opacity: 0.45; cursor: default; background: var(--fond-sombre); color: var(--color-text-main); }
+.mon-kioske-vide { display: none; }
+/* Flèches ↑ ↓ d'un bloc : au bout de la liste, la flèche est éteinte (aria-disabled, pour garder le focus) */
+.accueil-outil[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+/* « ＋ Mon KiosKe », sous le titre du panneau d'une source */
+.source-mon-kioske { align-self: center; min-height: 2.5rem; margin-bottom: 0.5rem; border: 1px solid var(--color-text-main); }
 /* --- Page de catégorie --- */
 /* :where() limite ces règles à la page de catégorie sans leur ajouter de priorité */
 /* Cartes de la page de catégorie : format des cartes */
@@ -1403,7 +1457,7 @@ html[data-pluie="oui"] #pluie { display: block; }
 @keyframes chute { from { transform: translateY(-100%); } to { transform: translateY(100vh); } }
 @media (prefers-reduced-motion: reduce) { #pluie i { animation: none; transform: translateY(20vh); } }
 
-/* Bouton 👁 des titres de l'accueil (kioske/js/accueil_personnalisation.js) */
+/* Boutons ↑ ↓ 👁 des titres, dans Mon KiosKe (kioske/js/accueil_personnalisation.js) */
 .titre-panneau:has(> .accueil-outils) { position: relative; }
 .accueil-outils { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); display: inline-flex; gap: 0.25rem; }
 .accueil-outil { margin-left: 0; padding: 0; font: inherit; font-size: 0.75rem; line-height: 1; color: var(--color-text-main); background: transparent; border: var(--border-nuage-tag); border-radius: 0.5rem; cursor: pointer; vertical-align: middle;
@@ -1415,6 +1469,13 @@ html[data-pluie="oui"] #pluie { display: block; }
 .accueil-outil:hover, .accueil-outil:focus-visible, .accueil-outil[aria-pressed="true"] { background: var(--tag-survol); color: #fff; border-color: var(--tag-survol); }
 .accueil-outil:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .accueil-masque { opacity: 0.45; }
+/* Téléphone : trois boutons assez grands pour le doigt ; le titre passe à gauche, sinon ils le recouvrent */
+@media (max-width: 600px) {
+  .accueil-outil { width: 2.3rem; height: 2.3rem; font-size: 1rem; }
+  .groupe :is(h2, h3).titre-panneau:has(> .accueil-outils) {
+    display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.4em; min-height: 3rem; box-sizing: border-box; padding-right: 8.2rem; text-align: left; overflow-wrap: anywhere;
+  }
+}
 .accueil-bandeau { margin: 0 0 0.6rem; text-align: center; }
 .accueil-bandeau[hidden] { display: none; }
 .accueil-bandeau-bouton { font: inherit; font-size: 0.8rem; padding: 0.3rem 0.6rem; color: var(--color-light); background: transparent; border: 1px solid currentColor; border-radius: 3px; cursor: pointer; }
@@ -1430,7 +1491,7 @@ html.chargement-donnees, html.chargement-donnees * { cursor: progress !important
    (--echelle-galeries) ; la grille est remplie colonne par colonne, et la boucle (galerie.js) ajoute une case vide
    (.galerie-vide) quand le nombre de cartes est impair. Placé en fin de fichier : l'emporte sur les règles
    propres à chaque galerie (même spécificité). Ne pas remettre de hauteur fixe aux cartes. */
-:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie {
+:is(.galerie-principale, .galerie-unes, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie {
     display: grid;
     grid-auto-flow: column;
     grid-template-rows: auto;          /* ordinateur : une rangée */
@@ -1438,25 +1499,25 @@ html.chargement-donnees, html.chargement-donnees * { cursor: progress !important
     gap: 0.5rem;
     scroll-snap-type: x mandatory;   /* le saut de 250 px des flèches (galerie.js) s'aligne sur une colonne */
 }
-:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie > :is(.galerie-carte, .galerie-carte-wrapper) {
+:is(.galerie-principale, .galerie-unes, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie > :is(.galerie-carte, .galerie-carte-wrapper) {
     scroll-snap-align: start;
 }
 /* Survol d'une flèche (galerie.js) : la galerie avance de quelques pixels par image ; l'aimantage la
    ramènerait sur sa colonne à chaque image (Chromium : galerie bloquée ou saccadée). Il revient à la fin du geste. */
-:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie.galerie-anime {
+:is(.galerie-principale, .galerie-unes, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie.galerie-anime {
     scroll-snap-type: none;
     scroll-behavior: auto;
 }
-:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte-wrapper { width: 100%; }
-:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte {
+:is(.galerie-principale, .galerie-unes, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte-wrapper { width: 100%; }
+:is(.galerie-principale, .galerie-unes, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-carte {
     flex: 0 0 auto;
     width: 100%;
     height: auto;
     aspect-ratio: 5 / 7;
 }
-:is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-vide { display: none; }
+:is(.galerie-principale, .galerie-unes, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-vide { display: none; }
 @media (max-width: 600px) {
-    :is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie {
+    :is(.galerie-principale, .galerie-unes, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie {
         grid-template-rows: repeat(2, auto);   /* téléphone : 2 rangées */
         /* Pas de × 1,15 ici, contrairement à l'ordinateur (161 px = 140 px × 1,15). Sur téléphone, la carte se mesure
            en moitié de galerie, pas en pixels : à 100 %, deux colonnes entières tiennent dans l'écran. Avec × 1,15, la
@@ -1467,5 +1528,5 @@ html.chargement-donnees, html.chargement-donnees * { cursor: progress !important
            qu'avant (ancien 115 % → 100 %, deux colonnes entières). */
         grid-auto-columns: calc((100% - 0.5rem) / 2 * var(--echelle-galeries, 1));
     }
-    :is(.galerie-principale, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-vide { display: block; visibility: hidden; }
+    :is(.galerie-principale, .galerie-unes, .galerie-plus-lus, .galerie-nouveautes, .article-du-jour, .galerie-slider-bloc, .galerie-panneau) .galerie-vide { display: block; visibility: hidden; }
 }

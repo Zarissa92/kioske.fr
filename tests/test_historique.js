@@ -123,6 +123,11 @@ const auxclic = (w, el, button) => el.dispatchEvent(new w.MouseEvent('auxclick',
   await attendre(200);
   t.verif('/menu/favoris/#lus ouvre « Lus » (désactivé : message)', r.d.getElementById('onglet-lus')?.getAttribute('aria-selected') === 'true'
     && /désactivé/.test(r.d.querySelector('#historique-lus .grille-vide')?.textContent || ''));
+  t.verif('« Lus » vide : lien d\'aide vers la section « Tes lectures »',
+    r.d.querySelector('#historique-lus .grille-vide a.lien-aide')?.getAttribute('href') === '/menu/fonctionnement/#tes-lectures');
+  t.verif('Mes favoris vide : lien d\'aide vers la section « Tes favoris »',
+    r.d.querySelector('#fav-grille .grille-vide a.lien-aide')?.getAttribute('href') === '/menu/fonctionnement/#tes-favoris');
+  t.verif('pied de page : lien « Comment ça marche ? »', !!r.d.querySelector('.pied-page a[href="/menu/fonctionnement/"]'));
 
   // ----- Mêmes cartes que les favoris (boiteCarte) : « Récupérer » pour un article du top du jour, carte mythique
   // une fois récupéré. Le site construit en local n'a pas de top du jour : le test le pose (comme test_mythiques.js).

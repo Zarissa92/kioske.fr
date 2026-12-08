@@ -20,11 +20,11 @@ const courant = (d, classe) => d.querySelector(`.kioske-navbar .${classe}`)?.get
   t.verif('navigation : nommée, avec maison, recherche, ♡ et Menu', nav.getAttribute('aria-label') === 'Navigation principale'
     && ['.btn-accueil', '#form-recherche', '.btn-favs', '.btn-plus'].every(s => nav.querySelector(s)));
   const onglets = [...nav.querySelectorAll('.navbar-controls :is(a, button)')];
-  t.verif('onglets (téléphone) : maison, ♡, cloche, Menu, dans cet ordre', onglets.map(o => o.classList.contains('btn-accueil') ? 'maison'
-    : o.classList.contains('btn-favs') ? 'favoris' : o.classList.contains('btn-notifications') ? 'cloche' : o.classList.contains('btn-plus') ? 'menu' : '?').join(',') === 'maison,favoris,cloche,menu');
+  t.verif('onglets (téléphone) : maison, Mon KiosKe, ♡, cloche, Menu, dans cet ordre', onglets.map(o => o.classList.contains('btn-accueil') ? 'maison' : o.classList.contains('btn-mon-kioske') ? 'mon-kioske'
+    : o.classList.contains('btn-favs') ? 'favoris' : o.classList.contains('btn-notifications') ? 'cloche' : o.classList.contains('btn-plus') ? 'menu' : '?').join(',') === 'maison,mon-kioske,favoris,cloche,menu');
   t.verif('onglets : un libellé caché aux lecteurs d\'écran (le nom lu reste l\'aria-label)', onglets.every(o =>
     o.querySelector('.btn-libelle')?.getAttribute('aria-hidden') === 'true' && o.getAttribute('aria-label')));
-  t.verif('♡, cloche et Menu groupés (.navbar-actions), la maison à part', !!nav.querySelector('.navbar-controls > .btn-accueil')
+  t.verif('♡, cloche et Menu groupés (.navbar-actions), la maison et Mon KiosKe aussi (.navbar-pages)', nav.querySelectorAll('.navbar-controls > .navbar-pages > a').length === 2
     && nav.querySelectorAll('.navbar-controls > .navbar-actions > :is(a, button)').length === 3);
   t.verif('le formulaire ne contient que le champ (la maison est dans les onglets)', !d.querySelector('#form-recherche .btn-accueil'));
   t.verif('recherche : role="search"', d.getElementById('form-recherche').getAttribute('role') === 'search');

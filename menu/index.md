@@ -6,6 +6,7 @@ titre: Accueil
 ## Bonjour
 
 Ici vous trouverez de la doc utile, pour toustes.
+Pour découvrir le site, commencez par **[Comment ça marche ?](/menu/fonctionnement/)** : d'où viennent les articles, les favoris, les mythiques, ce que le site garde sur votre appareil.
 Egalement tout ce qui est "communication"
 
 Mais c'est ici aussi, dans le menu, que vous pouvez, personnaliser vos réglages. 

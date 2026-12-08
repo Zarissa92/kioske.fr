@@ -2,12 +2,13 @@
 
 Le **KiosKe** est une veille automatique des médias indépendants, des luttes et des voix LGBTQIA+.
 
-Le serveur construit le site toutes les 30 minutes à partir de flux RSS et de chaînes Twitch. Le résultat est un site statique (HTML, CSS, JavaScript sans dépendance) : un accueil, une page par catégorie et une page par article, soit plus de mille pages. Il n'y a ni publicité ni pistage. Les images des articles restent chez leur source : le navigateur les charge depuis le site d'origine. Seules les images d'aperçu (l'image d'un lien partagé) sont composées et stockées sur le site. Le JavaScript sert à la navigation (panneaux, cartes, recherche, favoris) ; sans lui, les pages d'articles et de catégories restent lisibles.
+Le serveur construit le site toutes les 30 minutes à partir de flux RSS et de chaînes Twitch. Le résultat est un site statique (HTML, CSS, JavaScript sans dépendance) : un accueil, une page par catégorie et une page par article, soit plus de mille pages. Il n'y a ni publicité ni pistage. Les images des articles restent chez leur source : le navigateur les charge depuis le site d'origine. Seules les images d'aperçu (l'image d'un lien partagé) sont composées et stockées sur le site. Le JavaScript sert à la navigation (panneaux, cartes, recherche, favoris) et il est nécessaire : sans lui, le site n'affiche qu'un message (les flux RSS restent lisibles).
 
 - **Langue** : le site et le projet sont en français (pages, flux, code, commentaires, documentation).
 - **Historique** : `CHANGELOG.md`, une entrée datée par modification.
 - **Détail technique** : `docs/specifications-techniques.md` (comportements, données, pièges connus) et la documentation PDF `docs/kioske-documentation.pdf`.
 - **Consignes de travail** : `CLAUDE.md`. Mise en ligne pas à pas : `Deploiement.md`.
+- `CHANGELOG.md`, `CLAUDE.md`, `Deploiement.md` et `bot_mastodon/` restent sur le PC : ils ne sont pas dans le dépôt git.
 
 <p align="center"><img src="docs/img/kioske-accueil.png" width="640" alt="Page d'accueil, thème par défaut : barre du haut, galeries et étiquettes des sources rangées par catégorie"></p>
 
@@ -29,17 +30,18 @@ Le serveur construit le site toutes les 30 minutes à partir de flux RSS et de c
 
 Le détail de chaque fonction (fichiers, clés, cas limites) est dans `docs/specifications-techniques.md`.
 
-- **Accueil** (`/site/`, la racine `/` y renvoie) : dans cet ordre, la pastille « ★ Article du jour » sur sa propre ligne en haut à droite du grand panneau, puis « Depuis ta visite », « Les derniers articles », « Les plus vus des 7 derniers jours » et « Reprendre où tu en étais ». Viennent ensuite les blocs des catégories, chacun avec ses étiquettes de sources : sur une seule colonne à toutes les largeurs, avec ou sans galerie de catégorie (en deux colonnes, une galerie faisait changer les panneaux de colonne, donc d'ordre à l'écran). Un clic sur une étiquette ouvre le panneau de la source, un clic sur une carte ouvre l'article par-dessus la page, au format « carte à jouer ». Les galeries défilent avec leurs flèches, au doigt ou au pavé tactile ; la molette de la souris fait défiler la page, pas les galeries.
+- **Accueil** (`/site/`, la racine `/` y renvoie) : dans cet ordre, la pastille « ★ Article du jour » sur sa propre ligne en haut à droite du grand panneau, puis « Les Unes du Jour » (les plus vus depuis minuit), « Les plus vus des 7 derniers jours », « Depuis ta visite », « Les derniers articles » et « Reprendre où tu en étais ». Viennent ensuite les blocs des catégories, chacun avec ses étiquettes de sources : sur une seule colonne à toutes les largeurs, avec ou sans galerie de catégorie (en deux colonnes, une galerie faisait changer les panneaux de colonne, donc d'ordre à l'écran). Un clic sur une étiquette ouvre le panneau de la source, un clic sur une carte ouvre l'article par-dessus la page, au format « carte à jouer ». Les galeries défilent avec leurs flèches, au doigt ou au pavé tactile ; la molette de la souris fait défiler la page, pas les galeries.
+- **Mon KiosKe** (`/site/?vue=mon-kioske`, à côté d'Accueil dans la barre) : la même page, avec seulement les sources choisies et sans les blocs masqués, dans l'ordre voulu (flèches ↑ ↓). Le bouton « ＋ Mon KiosKe » d'une source l'y ajoute. L'Accueil reste le même pour tout le monde.
 - **Barre du haut**, sur deux lignes à toutes les largeurs :
   - en haut (l'en-tête, qui défile avec la page), la marque, la phrase d'accroche et les icônes RSS, Mastodon et Discord, discrètes, à droite ;
-  - en dessous (la navigation, seule partie collée en haut), la maison, la recherche (en direct, sans bouton ; touche `/` pour y aller, Échap pour la vider), ♡ (Mes favoris), la cloche (notifications) et Menu. Le bouton de la page où l'on est s'allume. Sur grand écran (1100 px et plus), la recherche est centrée sous la phrase d'accroche, 40 rem au plus.
-  - À 600 px et moins, la phrase passe sous la marque ; en haut, seul le champ de recherche reste collé, et Accueil, Favoris, Notifs et Menu forment une barre d'onglets en bas de l'écran (sauf sur une page d'article, qui a déjà sa barre en bas).
+  - en dessous (la navigation, seule partie collée en haut), la maison, Mon KiosKe, la recherche (en direct, sans bouton ; touche `/` pour y aller, Échap pour la vider), ♡ (Mes favoris), la cloche (notifications) et Menu. Le bouton de la page où l'on est s'allume. Sur grand écran (1100 px et plus), la recherche est centrée sous la phrase d'accroche, 40 rem au plus.
+  - À 600 px et moins, la phrase passe sous la marque ; en haut, seul le champ de recherche reste collé, et Accueil, Mon KiosKe, Favoris, Notifs et Menu forment une barre d'onglets en bas de l'écran (sauf sur une page d'article, qui a déjà sa barre en bas).
   - Un lien « Aller au contenu » apparaît au premier Tab.
-- **Favoris** (`/menu/favoris/`) : enregistrés dans le navigateur, sans compte ni serveur. Ils ont des étiquettes (posées par le sélecteur du 🏷 d'un article ou du « + » d'une carte : plusieurs d'un coup, création seulement par « ＋ Créer »), un tri, des filtres, une recherche et des pages. Chaque favori peut porter une note en Markdown (bouton « ＋ Note » de la carte, aperçu d'une ligne, filtre « Notes », recherche dans les notes), qui reste dans le navigateur et ne part jamais dans un lien partagé. On peut les sauvegarder dans un fichier (notes comprises) ou les partager par lien court `/l/…`, valable 30 jours. Deux onglets s'y ajoutent : « Lus » (historique des lectures, désactivé par défaut) et « ✦ Mon KiosKe » (la collection des mythiques).
+- **Favoris** (`/menu/favoris/`) : enregistrés dans le navigateur, sans compte ni serveur. Ils ont des étiquettes (posées par le sélecteur du 🏷 d'un article ou du « + » d'une carte : plusieurs d'un coup, création seulement par « ＋ Créer »), un tri, des filtres, une recherche et des pages. Chaque favori peut porter une note en Markdown (bouton « ＋ Note » de la carte, aperçu d'une ligne, filtre « Notes », recherche dans les notes), qui reste dans le navigateur et ne part jamais dans un lien partagé. On peut les sauvegarder dans un fichier (notes comprises) ou les partager par lien court `/l/…`, valable 30 jours. Trois onglets s'y ajoutent : « Lus » (historique des lectures, désactivé par défaut), « ✦ Ma collection » (la collection des mythiques) et « Graphe » (les étiquettes reliées quand elles sont sur la même carte).
 - **Notifications** (la cloche 🔔, désactivées par défaut, seulement pendant que le site est ouvert) : mises à jour du site, nouvelles pages du Menu, nouveaux flux. En haut du panneau, toujours visibles sans défiler : le nombre de non lues et « Tout effacer » ; puis les notifications (type, sujet, moment), les mises à jour du site, et les réglages, repliés une fois un type activé.
 - **Top du jour et mythiques** : les 10 articles les plus lus du jour ont un bouton « Récupérer ». Récupéré, l'article devient une carte mythique aux couleurs de son type (Palestine, trans, LGBTQIA+, féminisme, ou rouge sans type).
 - **La semaine du KiosKe** (`/menu/semaine/`) : chaque vendredi à 8 h, un résumé de la semaine (les plus vus, les éditos, le n° 1 de chaque jour, les nouvelles sources).
-- **Menu** (`/menu/`) : documents Markdown (Fonctionnement, Mises à jour, Éditos, Discord, code de conduite, dispositions légales) et la page **Paramètres** : thème, mode sobre, galeries, taille des cartes, flux personnalisé, notifications, historique, installation de l'app, remise à zéro.
+- **Menu** (`/menu/`) : documents Markdown (« Comment ça marche ? », la page d'aide, en tête du Menu et dans le pied de page ; Mises à jour, Éditos, Discord, code de conduite, dispositions légales) et la page **Paramètres** : thème, mode sobre, galeries, taille des cartes, sources de Mon KiosKe, notifications, historique, installation de l'app, remise à zéro.
 - **Flux RSS** (`/rss.html`) : le flux général `rss.xml`, les plus lus, La semaine, les éditos, le Menu et les mises à jour.
 - **PWA** : installable sur téléphone ou ordinateur, avec des raccourcis et une page hors connexion.
 - **Thèmes** : Défaut, Néon bi, Néon trans, Palestine et LGBTQIA+, au choix du visiteur.
@@ -62,7 +64,7 @@ Les favoris et les mythiques ont un **effet « shiny »** (halo, bordure en dég
 | `sources/` | Ce que la veille suit : `RSS_feeds.txt`, `Twitch_feeds.txt`, `flux_corrige_main.txt`, `francaises.txt`. Écrits à la main. |
 | `menu/` | Les documents de la page Menu, en Markdown. Écrits à la main. |
 | `accueil/` | `code-de-conduite.html` : le texte du code de conduite, lu au build. |
-| `static/` | Fichiers publiés tels quels : `theme.js`, `pluie.js`, `entree.js`, `sw.js`, `manifest.json`, `404.html`, `banni.html`, `hors-ligne.html`, `style_sobre.css`, icônes, `preview.png`, polices (`fonts/`). |
+| `static/` | Fichiers publiés tels quels : `theme.js`, `pluie.js`, `entree.js`, `sw.js`, `manifest.json`, `404.html`, `banni.html`, `hors-ligne.html`, icônes, `preview.png`, polices (`fonts/`). |
 | `deploy/` | Scripts du serveur : `kioske.sh` (point d'entrée), `installer_serveur.sh`, `deployer_nginx.sh` et `deployer_nginx_simple.sh`, `kioske-nginx.conf`, `verifier_serveur.sh`, `verifier_production.sh` (depuis le PC), `sauvegarder.sh`, `systemd/`, `fail2ban/`, `liens/` (service des liens courts). |
 | `bot_mastodon/` | Bot qui publie les plus lus et La semaine sur Mastodon. Il a son propre `README.md` et son propre `TODO.md`. |
 | `outils/` | Outils du PC, jamais envoyés au serveur. Voir « Outils ». |
@@ -83,7 +85,7 @@ Les favoris et les mythiques ont un **effet « shiny »** (halo, bordure en dég
 | `flux.py`, `twitch.py`, `apercus.py`, `reseau.py` | Récupération : flux RSS, vidéos Twitch (yt-dlp), aperçus Open Graph. Pause d'un site après un 429. |
 | `images.py`, `previews.py` | Adresses des images (https, telles quelles) et images d'aperçu (l'image d'un article partagé). |
 | `historique.py` | Base SQLite de tout ce qui a été récupéré. |
-| `construction.py` | Le build : écrit `build/`. Les écritures passent par `ecrire_fichier` (fichier temporaire puis renommage, pour que nginx ne serve jamais un fichier à moitié écrit), `ecrire_si_change` et `ecrire_flux`. |
+| `construction.py` | Le build : écrit `build/`. Les écritures passent par `ecrire_fichier` (`menu.py` ; fichier temporaire puis renommage, pour que nginx ne serve jamais un fichier à moitié écrit), `ecrire_si_change` et `ecrire_flux`. |
 | `publication.py`, `verrou.py` | Copie de `build/` dans la racine web ; un seul build ou publication à la fois. |
 | `rendu.py`, `rendu_statique.py`, `rss.py`, `texte.py` | Contenu de l'accueil, des pages d'articles et de catégories, des flux RSS ; outils de texte. |
 | `menu.py` | Page Menu : lit `menu/`, rend le Markdown, écrit `build/menu/`. |
@@ -94,6 +96,7 @@ Les favoris et les mythiques ont un **effet « shiny »** (halo, bordure en dég
 | `style_default.css` | La base de tout le CSS, dans la feuille commune `build/css/kioske.<empreinte>.css` (avec `style_porte.css`, `style_favoris.css`, `style_menu.css` : `themes.CSS_SITE`) que chaque page appelle ; variables de thème et couleurs nommées en tête. |
 | `style_neon_commun.css`, `style_<thème>.css` | Partie commune des thèmes néon, et une surcouche par thème. |
 | `style_favoris.css`, `style_menu.css`, `style_porte.css` | Favoris et mythiques ; pages du Menu ; porte sans JavaScript. |
+| `style_sobre.css` | Mode sobre : copiée dans `build/`, chargée par `theme.js` seulement s'il est activé. |
 
 **Ajouter un script** : créer le fichier dans `kioske/js/`, ajouter sa constante dans `javascript.py` et l'inscrire dans `ORDRE_BUNDLE`. Tous les fichiers de `js/` forment un seul script : avant de renommer une fonction ou une variable de haut niveau, chercher ses usages (`grep -rw nom kioske/js static tests`).
 
@@ -126,9 +129,10 @@ Format INI, commenté dans le fichier. Une valeur manquante ou invalide arrête 
 
 | Section | Clés |
 | --- | --- |
-| `[site]` | `domaine`, `nom`, `theme` (thème par défaut), `mastodon` (adresse du compte). Galeries affichées par défaut (1 ou 0) : `grande_galerie`, `galerie_plus_lus`, `galeries_blocs`, `galerie_nouveautes`, `reprendre`, `article_du_jour`, `galerie_panneau`. Tirage de « Les derniers articles » : `grande_galerie_fenetre_heures`, `grande_galerie_par_source`. Les plus vus : `plus_lus_journal` (vide : journal nginx du domaine), `plus_lus_jours`, `plus_lus_nombre`. Top du jour : `top_jour_nombre`. Avance des sources françaises dans les galeries : `priorite_francais_heures` (0 = tri par date seul). |
+| `[site]` | `domaine`, `nom`, `theme` (thème par défaut), `mastodon` (adresse du compte). Galeries affichées par défaut (1 ou 0) : `grande_galerie`, `galerie_unes`, `galerie_plus_lus`, `galeries_blocs`, `galerie_nouveautes`, `reprendre`, `article_du_jour`, `galerie_panneau`. Tirage de « Les derniers articles » : `grande_galerie_fenetre_heures`, `grande_galerie_par_source`. Les plus vus : `plus_lus_journal` (vide : journal nginx du domaine), `plus_lus_jours`, `plus_lus_nombre`. Top du jour : `top_jour_nombre`. Avance des sources françaises dans les galeries : `priorite_francais_heures` (0 = tri par date seul). |
 | `[veille]` | `articles_flux_rss`, `videos_par_chaine`, `articles_par_source` (0 = tous), `delai_nouvel_essai_heures` ; facultatifs : `pause_429_minutes`, `pause_429_max_heures`. |
 | `[serveur]` | `ip_jamais_bannies` (jamais bannies par fail2ban, jamais comptées dans les plus vus), `ip_partagees` (plages de Cloudflare, Google et Bing : pas bannies par les jails de sondes), `intervalle_timer`. La racine web et l'IP publique sont demandées au terminal par les scripts de `deploy/`. |
+| `[sources_autorisees]` | `domaine = mention` : sources dont le texte complet et la photo peuvent être repris (`docs/analyse-juridique.md`). |
 | `[panneaux]` | `ordre` : noms de panneaux qui passent en tête, séparés par des virgules. Vide = ordre de `sources/RSS_feeds.txt`. |
 | `[theme.<nom>]` | `nom`, `fond` (`noir`), `pluie` (`oui`/`non`), `opacite_panneau` (0 à 100), `css` (`/style_<nom>.css`), couleurs de la pluie `pluie_tete`, `pluie_haut`, `pluie_moyen`, `pluie_bas`. |
 | `[mythiques]` | Mythique sans type : `libelle`, `coeur`, `halo`, `bordure`. Obligatoire. |
@@ -138,7 +142,7 @@ Après un changement de `intervalle_timer` ou de la racine web, relancer `deploy
 
 ## Thèmes
 
-Cinq thèmes : `default` (sans pluie), puis quatre thèmes néon avec pluie matricielle : `neon_bi`, `trans`, `palestine`, `lgbtqia`. Le choix du visiteur est gardé dans son navigateur (`kioske-theme`), sans cookie. Sans JavaScript, le thème par défaut s'affiche.
+Cinq thèmes : `default` (sans pluie), puis quatre thèmes néon avec pluie matricielle : `neon_bi`, `trans`, `palestine`, `lgbtqia`. Le choix du visiteur est gardé dans son navigateur (`kioske-theme`), sans cookie.
 
 Un thème néon ne contient que ses couleurs : `--neon-coeur` (texte, titres, néons), `--neon-halo` (halo, bordures, favoris), leurs versions `-rgb`, et `--drapeau` (bande sous la barre et au-dessus du pied de page). Il commence par `@import url("style_neon_commun.css");`, que le build remplace par la partie commune (`themes.lire_css_theme`) : `build/style_<nom>.css` est d'un seul tenant.
 
@@ -174,7 +178,7 @@ Le Python est toujours celui du venv : `venv_blog/` sur le PC, `venv/` sur le se
 **Raccourci `bin/kioske`** : il choisit le venv tout seul et marche depuis n'importe quel dossier.
 
 ```bash
-bin/kioske simple              # build local sans réseau (base et caches existants, pas d'images)
+bin/kioske simple              # build local depuis la base et les caches (aucun flux lu, rss.xml pas réécrit)
 bin/kioske build [options]     # build complet ; --no-twitch, --no-previews, --no-cache
 bin/kioske test [--sans-build] # tous les tests (PC)
 bin/kioske publier [options]   # construit puis copie dans la racine web (serveur) ; --simple, --sans-build
@@ -276,8 +280,8 @@ Le serveur (Debian 13, nginx) construit et publie le site ; le PC écrit, constr
    | `serveur` | `installer_serveur.sh` : venv, racine web, unités systemd, premier passage. |
    | `veille` | Construit puis publie (ce que lance le timer). |
    | `nginx` | `deployer_nginx.sh` : configuration et certificat. `--certificat-ok nginx` : `deployer_nginx_simple.sh`, sans toucher au certificat. |
-   | `fail2ban` | Page « Tu es banni » et jails du site (après l'étape `nginx`). |
    | `liens` | Service des liens courts (`deploy/liens/`). Pose le domaine dans le déclencheur root, qui n'accepte du service que des liens vers les favoris du site : à relancer après toute modification de `deploy/liens/`. |
+   | `fail2ban` | Page « Tu es banni » et jails du site (après l'étape `nginx`). |
    | `statut` | `verifier_serveur.sh` : DNS, nginx, HTTPS, certificat, timer, âge de la dernière publication. |
 
    Sans argument, `kioske.sh` fait tout dans l'ordre ; `--simulation` affiche sans rien lancer.
@@ -296,7 +300,7 @@ journalctl -u kioske-veille.service -n 50
 
 ### nginx
 
-- HTTPS seul avec HSTS, TLS 1.3, méthodes `GET` et `HEAD` seulement. Politique de contenu stricte : tout vient du site (`'self'`), rien d'un autre domaine. Compression gzip du texte : copies `.gz` écrites par le build (`gzip_static`), à la volée pour le reste. Fichiers à empreinte (`/css/kioske.…css`, `/js/theme.…js`, `/js/kioske.…js`) : cache d'un an.
+- HTTPS seul avec HSTS, TLS 1.3, méthodes `GET` et `HEAD` seulement (`POST` pour `/api/lien`). Politique de contenu stricte : scripts, styles et polices viennent du site (`'self'`) ; seules les images peuvent venir d'un autre domaine. Robots d'IA refusés (403). Compression gzip du texte : copies `.gz` écrites par le build (`gzip_static`), à la volée pour le reste. Fichiers à empreinte (`/css/kioske.…css`, `/js/theme.…js`, `/js/kioske.…js`) : cache d'un an.
 - **Liste blanche** : nginx ne sert que les adresses produites par le build. Tout le reste répond 404 et s'écrit dans le journal hors-site. **Un nouveau fichier à la racine du site** s'ajoute dans `deploy/kioske-nginx.conf` **et** dans `deploy/deployer_nginx.sh` (le test `NginxAligne` vérifie qu'ils restent alignés).
 - **Aucun `add_header` dans un `location`** (il annulerait ceux du `server`) : la durée de cache vient de la table `map $uri $kioske_cache_control`.
 - **Débit par adresse IP** : 10 pages par seconde et 100 fichiers par seconde. Deux compteurs de requêtes en cours : `kioske_connexions` (pages, 40) et `kioske_connexions_fichiers` (images, polices, CSS, JS : 200). Une location de fichiers prend toujours le second, sinon une galerie qui charge des images ferait recevoir 429 aux pages.
@@ -314,7 +318,7 @@ Le ban est appliqué par nginx (page « Tu es banni »), sauf pour `kioske-debit
 | `kioske-debit` | réponse 429 | 60 en 10 min | 1 heure |
 | `kioske-useragent` | user-agents de robots connus | 1 | 7 jours |
 
-Les adresses de `ip_partagees` ne sont pas bannies par les trois premières jails ; celles de `ip_jamais_bannies` ne le sont jamais. Pour assouplir une jail : modifier `deploy/fail2ban/kioske.jail.conf`, puis `deploy/kioske.sh fail2ban`.
+Les adresses de `ip_partagees` ne sont bannies que par `kioske-debit` ; celles de `ip_jamais_bannies` ne le sont jamais. Pour assouplir une jail : modifier `deploy/fail2ban/kioske.jail.conf`, puis `deploy/kioske.sh fail2ban`.
 
 ```bash
 sudo fail2ban-client status kioske-scan

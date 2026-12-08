@@ -1,6 +1,6 @@
 # Dépendances du KiosKe
 
-État au 3 décembre 2026. Ce document liste ce dont le KiosKe a besoin pour fonctionner, côté **Python**,
+État au 8 décembre 2026. Ce document liste ce dont le KiosKe a besoin pour fonctionner, côté **Python**,
 **JavaScript** et **Debian** (le serveur), avec des graphes pour voir qui dépend de quoi.
 
 Les graphes sont écrits en [Mermaid](https://mermaid.js.org/) : ils s'affichent directement dans Obsidian,
@@ -204,7 +204,7 @@ flowchart LR
 
 ### 3.1 Bibliothèques externes
 
-**Dans le site : aucune.** Pas de framework, pas de CDN, pas de bibliothèque tierce : les 30 fichiers de
+**Dans le site : aucune.** Pas de framework, pas de CDN, pas de bibliothèque tierce : les 33 fichiers de
 `kioske/js/` et les scripts de `static/` sont écrits dans le dépôt.
 
 **Pour les tests seulement** (`tests/package.json`, installées dans `tests/node_modules/`, hors git, par
@@ -223,7 +223,7 @@ n'arrive sur le serveur ni dans les pages.
 ```mermaid
 flowchart LR
     subgraph depot["Dépôt"]
-        js["kioske/js/*.js<br>(30 fichiers)"]
+        js["kioske/js/*.js<br>(33 fichiers)"]
         st_theme["static/theme.js"]
         st_sw["static/sw.js"]
         st_entree["static/entree.js"]
@@ -250,7 +250,7 @@ Ordre du bundle :
    `favoris` : ses constantes, `let` et `const`, doivent exister avant tout appel de `boiteCarte`)
 3. `accueil_historique` · `accueil_clavier` · `accueil_cartes` · `accueil_panneaux` · `accueil_recherche` ·
    `accueil_adresse` · `accueil_favoris`
-4. `accueil_personnalisation` · `flux_personnalise` · `nouveautes` · `collection` · `notifications` ·
+4. `accueil_personnalisation` · `mon_kioske` · `flux_personnalise` · `nouveautes` · `collection` · `graphe` · `notifications` ·
    `rafraichissement` · `carte_ouverte`
 5. `retour_app` · `installation_pwa` · `page_article` · `page_categorie` · `page_rss`
 
@@ -284,24 +284,26 @@ flowchart TD
     end
     subgraph fonctions["Fonctions de l'accueil"]
         galerie
+        mon_kioske
         flux_personnalise
         notifications
         nouveautes
         collection
-        rafraichissement
+        graphe
         carte_ouverte
     end
     subgraph pages["Autres pages"]
+        page_article
         page_categorie
         partage
+        retour_app
     end
     subgraph seuls["Autonomes"]
         barre
         images_repli
         service_worker
         installation_pwa
-        retour_app
-        page_article
+        rafraichissement
         page_rss
     end
 
@@ -309,33 +311,36 @@ flowchart TD
     mythiques --> etiquettes & favoris_partage & accueil_recherche
     mythiques -- "getFavorites" --> favoris
     etiquettes -- "saveFavorites" --> favoris
-    etiquettes --> galerie
     favoris_partage -- "saveFavorites" --> favoris
     favoris_partage --> etiquettes & accueil_favoris & accueil_cartes
-    historique --> favoris & mythiques & collection & accueil_favoris & accueil_historique
+    historique --> favoris & mythiques & collection & graphe & accueil_favoris & accueil_historique & barre
     notes -- "cheminInterne" --> accueil_favoris
 
     accueil_favoris -- "≈30 noms" --> etiquettes
-    accueil_favoris --> favoris_partage & favoris & historique & mythiques & accueil_cartes
+    accueil_favoris --> favoris_partage & favoris & historique & mythiques & accueil_cartes & barre
     accueil_favoris -- "poserNote, lireNotes" --> notes
-    accueil_panneaux --> etiquettes & galerie & favoris & accueil_cartes & accueil_favoris & accueil_historique & mythiques & donnees_accueil & accueil_recherche
+    accueil_panneaux --> etiquettes & galerie & favoris & accueil_cartes & accueil_favoris & accueil_historique & mythiques & donnees_accueil & accueil_recherche & mon_kioske & barre
     accueil_historique --> accueil_adresse & accueil_favoris & favoris & galerie
     accueil_recherche --> accueil_cartes & accueil_historique & accueil_panneaux
     accueil_adresse --> accueil_panneaux & accueil_recherche & accueil_cartes & accueil_historique & donnees_accueil
     accueil_clavier --> carte_ouverte & accueil_historique
-    accueil_personnalisation --> flux_personnalise & galerie
+    accueil_personnalisation --> flux_personnalise & galerie & mon_kioske & barre
 
     galerie --> donnees_accueil & favoris & flux_personnalise & mythiques
-    flux_personnalise --> notifications & accueil_personnalisation & accueil_favoris & accueil_historique & accueil_panneaux & donnees_accueil & galerie
-    notifications --> flux_personnalise & accueil_historique
-    nouveautes --> galerie & accueil_favoris & favoris & historique & flux_personnalise & mythiques
+    mon_kioske --> barre & flux_personnalise & accueil_personnalisation & galerie & nouveautes & accueil_cartes
+    flux_personnalise --> mon_kioske & barre & notifications & accueil_personnalisation & accueil_favoris & accueil_historique & accueil_panneaux & donnees_accueil & galerie
+    notifications --> flux_personnalise & accueil_historique & barre
+    nouveautes --> galerie & accueil_favoris & favoris & historique & flux_personnalise & mythiques & mon_kioske & barre
     collection -- "boiteCarte" --> accueil_favoris
-    collection --> mythiques & favoris & galerie & nouveautes & accueil_recherche
-    rafraichissement --> galerie
+    collection --> mythiques & favoris & galerie & nouveautes & accueil_recherche & barre
+    graphe -- "boiteCarte" --> accueil_favoris
+    graphe --> etiquettes & favoris & mythiques & notes & barre
     carte_ouverte --> favoris & mythiques & etiquettes
 
     page_categorie -- "fermerCarte" --> carte_ouverte
     partage -- "adresseDePartage" --> favoris_partage
+    page_article -- "cheminInterne" --> accueil_favoris
+    retour_app -- "VUE_MON_KIOSKE" --> barre
 ```
 
 Lecture du graphe :
@@ -343,8 +348,8 @@ Lecture du graphe :
 - **`favoris.js`, `mythiques.js` et `etiquettes.js`** sont les fichiers dont le plus de monde dépend : toute
   écriture des favoris passe par `saveFavorites` (`favoris.js`), toute carte enregistrée par `boiteCarte`
   (`accueil_favoris.js`).
-- **Sept fichiers sont autonomes** (aucun nom emprunté) : `barre`, `images_repli`, `service_worker`,
-  `installation_pwa`, `retour_app`, `page_article`, `page_rss`.
+- **Huit fichiers n'empruntent aucun nom** : `accueil_cartes`, `donnees_accueil`, `barre`, `images_repli`,
+  `service_worker`, `installation_pwa`, `rafraichissement`, `page_rss`.
 - Les flèches dans les deux sens (`favoris` ↔ `mythiques`, `flux_personnalise` ↔ `notifications`…) ne posent
   pas de problème : les appels se font après le chargement complet du bundle, pas pendant.
 - Renommer une fonction de premier niveau : chercher ses usages dans tout `kioske/js/`, `static/` et `tests/`
@@ -428,12 +433,12 @@ flowchart TD
         smp["mastodon-plus-lus.service"]
     end
     tv --> sv --> ksh["deploy/kioske.sh veille"]
-    ksh --> venv["venv/bin/python<br>build_site.py, publier_public.py"]
-    ksh --> f2bc[["fail2ban-client"]]
+    ksh --> venv["venv/bin/python publier_public.py<br>(construit, puis copie)"]
     ts --> ss --> sauv["deploy/sauvegarder.sh"] --> tar[["tar"]]
     tp --> sp --> lc["liens_courts.py --purger"]
     sl --> lc2["liens_courts.py<br>/usr/bin/python3"]
-    sr --> sl
+    lc2 -- "demande" --> sr
+    sr -- "recharge" --> nginx
     tma --> sma --> pm["publier_mastodon.py<br>(venv + apprise)"]
     tmp --> smp --> ppl["publier_plus_lus.py"]
 

@@ -1,6 +1,6 @@
 // Personnalisation de l'accueil : masquer des panneaux ou des catégories (leurs articles sortent des galeries,
 // qui se remplissent avec le reste).
-// Réglages choisis dans Paramètres, mémorisés dans le navigateur. Appliqués à chaque chargement de l'accueil.
+// Mémorisé dans le navigateur, appliqué dans la vue « Mon KiosKe » seulement (mon_kioske.js).
 
 const CLE_MASQUES_ACCUEIL = 'kioske_accueil_masques';   // { panneaux: [noms], categories: [noms] }
 
@@ -37,7 +37,12 @@ function cleDeNomSource(nom) {
   return tableNomsSources.get(nom) || null;
 }
 
+// Blocs masqués à appliquer : seulement dans Mon KiosKe (l'Accueil est le même pour tout le monde)
 function masquesAccueil() {
+  return VUE_MON_KIOSKE ? lireMasquesEnregistres() : { panneaux: [], categories: [] };
+}
+
+function lireMasquesEnregistres() {
   const m = lireJsonLocal(CLE_MASQUES_ACCUEIL, {});
   return { panneaux: Array.isArray(m.panneaux) ? m.panneaux : [], categories: Array.isArray(m.categories) ? m.categories : [] };
 }
@@ -130,20 +135,25 @@ function ecrireLocal(cle, valeur) {
   try { localStorage.setItem(cle, JSON.stringify(valeur)); } catch (e) {}
 }
 
-// Ajoute 👁 à chaque titre de panneau et de catégorie, et le bandeau de réaffichage.
+// Ajoute ↑ ↓ et 👁 à chaque titre de panneau et de catégorie, et le bandeau de réaffichage.
 function ajouterBoutonsAccueil() {
   // L'épinglage est retiré : on efface ce qui pouvait rester en mémoire
   try { localStorage.removeItem('kioske_accueil_epingles'); } catch (e) {}
-  if (document.body.dataset.page !== 'accueil' || document.querySelector('.accueil-outil')) return;
+  if (!VUE_MON_KIOSKE || document.querySelector('.accueil-outil')) return;
 
-  const bouton = (nom, type, action, libelle) => {
+  const bouton = (nom, type, action) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'accueil-outil';
     b.dataset.nom = nom;
     b.dataset.type = type;
     b.dataset.action = action;
-    b.innerHTML = ICONE_OEIL_OUVERT;
+    if (action === 'masquer') b.innerHTML = ICONE_OEIL_OUVERT;
+    else {   // flèches : ranger les blocs (deplacerBloc, mon_kioske.js)
+      b.textContent = action === 'monter' ? '↑' : '↓';
+      b.setAttribute('aria-label', (action === 'monter' ? 'Monter ' : 'Descendre ') + nom);
+      b.title = b.getAttribute('aria-label');
+    }
     return b;
   };
   const ajouter = (titre, nom, type) => {
@@ -151,7 +161,7 @@ function ajouterBoutonsAccueil() {
     // Les boutons sont regroupés et placés à droite du titre (CSS : .accueil-outils)
     const groupe = document.createElement('span');
     groupe.className = 'accueil-outils';
-    groupe.appendChild(bouton(nom, type, 'masquer', ''));
+    groupe.append(bouton(nom, type, 'monter'), bouton(nom, type, 'descendre'), bouton(nom, type, 'masquer'));
     titre.appendChild(groupe);
   };
 
@@ -176,7 +186,15 @@ function ajouterBoutonsAccueil() {
       ecrireLocal(CLE_MASQUES_ACCUEIL, { panneaux: [], categories: [] });
       appliquerFiltreAccueil();
     });
-    bandeau.appendChild(reafficher);
+    const ordre = document.createElement('button');
+    ordre.type = 'button';
+    ordre.className = 'accueil-bandeau-bouton accueil-bandeau-ordre';
+    ordre.textContent = '↺ Remettre l\'ordre d\'origine';
+    ordre.addEventListener('click', () => {
+      remettreOrdreDOrigine();   // mon_kioske.js
+      document.getElementById('contenu')?.focus({ preventScroll: true });   // le bouton vient de disparaître
+    });
+    bandeau.append(reafficher, ' ', ordre);
     // En bas de page, après la liste des catégories
     groupes.parentNode.insertBefore(bandeau, groupes.nextSibling);
   }
@@ -187,6 +205,7 @@ function ajouterBoutonsAccueil() {
     if (!b) return;
     e.stopPropagation();
     e.preventDefault();
+    if (b.dataset.action !== 'masquer') { deplacerBloc(b); return; }
     const nom = b.dataset.nom;
     const masques = masquesAccueil();
     if (b.dataset.type === 'panneau') {
@@ -201,7 +220,7 @@ function ajouterBoutonsAccueil() {
 // Met à jour l'état des boutons (aria-pressed) et le bandeau, d'après les choix mémorisés.
 function majBoutonsAccueil() {
   const masques = masquesAccueil();
-  document.querySelectorAll('.accueil-outil').forEach(b => {
+  document.querySelectorAll('.accueil-outil[data-action="masquer"]').forEach(b => {
     const nom = b.dataset.nom;
     const actif = b.dataset.type === 'panneau' ? masques.panneaux.includes(nom) : masques.categories.includes(nom);
     const libelle = actif ? 'Réafficher ' : 'Masquer ';
@@ -211,5 +230,10 @@ function majBoutonsAccueil() {
     b.title = libelle + nom;
   });
   const bandeau = document.getElementById('accueil-bandeau-masques');
-  if (bandeau) bandeau.hidden = masques.panneaux.length + masques.categories.length === 0;
+  if (!bandeau) return;
+  const sansMasque = masques.panneaux.length + masques.categories.length === 0, sansOrdre = !ordreEnregistre();
+  bandeau.querySelector('.accueil-bandeau-bouton').hidden = sansMasque;
+  bandeau.querySelector('.accueil-bandeau-ordre').hidden = sansOrdre;
+  bandeau.hidden = sansMasque && sansOrdre;
+  majFleches();
 }

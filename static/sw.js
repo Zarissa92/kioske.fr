@@ -11,6 +11,7 @@ const ASSETS_TO_CACHE = [
   '/hors-ligne.html',        // page montrée sans réseau quand la page demandée n'est pas en cache
   '/menu/',                  // Menu : disponible hors ligne dès l'installation
   '/menu/parametres/',       // page Paramètres
+  '/menu/fonctionnement/',   // « Comment ça marche ? » : l'aide se lit aussi sans réseau (lien du pied de page)
   '/theme.js',               // nom fixe : pour les pages hors ligne enregistrées avant le 2026-11-30
   // FICHIERS_VERSIONNES : remplacé au build par la feuille commune, le script des thèmes et le bundle (noms à empreinte)
   '/entree.js',              // page d'entrée : son script envoie au KiosKe, aussi hors ligne
@@ -67,6 +68,8 @@ function repliHorsLigne(request) {
     .then(copie => copie || caches.match(request))
     .then((copie) => {
       if (copie) return copie;
+      // Mon KiosKe (/site/?vue=mon-kioske) est la page de l'accueil : sans copie à lui, celle de l'accueil convient
+      if (new URL(request.url).pathname === '/site/') return caches.match('/site/').then(accueil => accueil || caches.match(PAGE_HORS_LIGNE));
       if (request.mode === 'navigate' || request.destination === 'document') return caches.match(PAGE_HORS_LIGNE);
       return Response.error();
     });

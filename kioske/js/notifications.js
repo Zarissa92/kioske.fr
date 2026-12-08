@@ -535,13 +535,16 @@ function createNotificationsPanel() {
     '<li><strong>Pas de serveur qui pousse les nouveautés</strong> (aucun service tiers) : les notifications arrivent ' +
     'pendant que le site est ouvert, dans un onglet ou dans l\'app installée. Site fermé, il ne peut rien t\'envoyer.</li>' +
     '</ul>';
+  const aide = document.createElement('p');
+  aide.appendChild(lienAide('les-notifications'));
+  explication.appendChild(aide);
 
   const ligneSite = caseNotification('notif-site', 'Me prévenir des mises à jour du site (le changelog)',
     activerNotifSite, desactiverNotifSite);
   const ligneVie = caseNotification('notif-vie', 'La vie du site (nouvelles pages du Menu)',
     activerNotifVie, desactiverNotifVie);
   // Utile seulement avec un flux personnalisé
-  const ligneFlux = caseNotification('notif-activer', 'Me prévenir des nouveaux flux de mon flux personnalisé',
+  const ligneFlux = caseNotification('notif-activer', 'Me prévenir des nouvelles sources de Mon KiosKe',
     activerNotifications, desactiverNotifications);
 
   const etat = document.createElement('p');

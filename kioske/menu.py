@@ -15,7 +15,11 @@ En tête de fichier, un bloc facultatif (sans bibliothèque YAML : une clé par 
     description: Une phrase sous le titre
     ordre: 10
     date: 27/11/2026
+    sommaire: oui
     ---
+
+« sommaire: oui » met en tête du document un encadré « Sur cette page » : un lien par titre « ## »
+(_sommaire_de_page). Pour une page longue, comme « Comment ça marche ? » (Fonctionnement.md).
 
 Un dossier peut avoir un fichier _dossier.md, dont seul le bloc de tête compte : titre, description et
 ordre de la catégorie ou de la sous-catégorie. Sans ordre, les éléments suivent l'ordre alphabétique,
@@ -32,11 +36,12 @@ menu/<catégorie>/[<sous-catégorie>/]<document>/index.html, avec le même somma
 Forme de l'arbre (charger_arbre) : une liste de catégories
     {titre, slug, description, ordre, entrees: [document…], sous: [sous-catégorie…], fichier?}
 où une sous-catégorie a les mêmes clés sans « sous », et un document (entrée)
-    {titre, slug, chemin, description, date, ordre, html}.
+    {titre, slug, chemin, description, date, ordre, html, sommaire_page}.
 """
 from __future__ import annotations
 
 import hashlib
+import html as module_html
 import re
 import shutil
 from collections.abc import Iterator
@@ -65,6 +70,9 @@ PARIS = ZoneInfo("Europe/Paris")
 TITRE_FLUX_MAX = 120                # longueur maximale d'un titre du flux des mises à jour
 
 _FRONT_MATTER = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
+# Titre « ## » tel que Markdown l'écrit, avec l'ancre de l'extension toc : <h2 id="ancre">texte</h2>
+_TITRE_SECTION = re.compile(r'<h2 id="([^"]+)">(.*?)</h2>', re.S)
+_BALISE = re.compile(r"<[^>]+>")
 # Ligne qui ouvre ou ferme un bloc de code délimité (``` ou ~~~) : son contenu n'est jamais retouché
 _CLOTURE_CODE = re.compile(r"^\s*(```|~~~)")
 
@@ -228,6 +236,22 @@ def _html_du_markdown(corps: str) -> str:
     return _figures_images(html.replace("<br />\n", "<br />"))
 
 
+def _sommaire_de_page(html: str) -> str:
+    """Encadré « Sur cette page » : un lien vers chaque titre « ## » du document, dans l'ordre. Une page longue se
+    parcourt alors d'un coup d'œil, et on saute à la bonne section sans tout faire défiler. Le texte d'un titre
+    est repris sans ses balises (un **gras** dans un titre ne passe pas dans le lien), puis réécrit par esc : on
+    le décode d'abord (unescape), sinon un « & » déjà écrit « &amp; » par Markdown deviendrait « &amp;amp; ».
+    Moins de deux titres : pas d'encadré (rien à parcourir)."""
+    titres = _TITRE_SECTION.findall(html)
+    if len(titres) < 2:
+        return ""
+    liens = "".join('<li><a href="#' + esc(ancre) + '">' + esc(module_html.unescape(_BALISE.sub("", texte)).strip())
+                    + "</a></li>" for ancre, texte in titres)
+    # Pas de <h2> pour « Sur cette page » : il passerait avant les sections dans le plan de la page
+    return ('<nav class="menu-sur-page" aria-labelledby="titre-sur-page">'
+            '<p class="menu-sur-page-titre" id="titre-sur-page">Sur cette page</p><ul>' + liens + "</ul></nav>")
+
+
 def _choix_theme(html: str) -> str:
     """Le repère [[choix-theme]] (seul dans son paragraphe) devient les boutons de thème du menu."""
     return html.replace("<p>[[choix-theme]]</p>", f'<div class="choix-theme">{CHOIX_THEME}</div>')
@@ -308,6 +332,7 @@ def _entree(fichier: Path, parents: list[str], slug: str, racine: Path) -> dict:
     le sien, sans /menu/)."""
     meta, corps = separer_front_matter(fichier.read_text(encoding="utf-8"))
     html = _html_du_markdown(corps)
+    avec_sommaire = meta.get("sommaire", "").strip().lower() in ("oui", "true", "1")
     return {
         "titre": meta.get("titre") or _titre_du_nom(fichier.stem),
         "slug": slug,
@@ -316,6 +341,7 @@ def _entree(fichier: Path, parents: list[str], slug: str, racine: Path) -> dict:
         "date": _date_de_menu(meta.get("date", "")),
         "ordre": _ordre(meta),
         "html": _ameliorer(_choix_theme(html), _base_images(fichier, racine)),
+        "sommaire_page": _sommaire_de_page(html) if avec_sommaire else "",
     }
 
 
@@ -469,6 +495,7 @@ def page_document(arbre: list[dict], categorie: dict, sous: dict | None, entree:
     corps = ((f'<p class="menu-fil">{esc(fil)}</p>' if fil else "") +
              f'<h1>{esc(entree["titre"])}</h1>'
              + (f'<p class="menu-description">{esc(entree["description"])}</p>' if entree["description"] else "")
+             + entree.get("sommaire_page", "")                      # « Sur cette page » (sommaire: oui), sinon rien
              + f'<div class="menu-texte">{entree["html"]}</div>'   # HTML produit par Markdown, déjà retouché
              + BOUTON_PARTAGE)
     return _page(f"{entree['titre']} — {NOM_SITE}", entree["description"] or entree["titre"], _lien(entree["chemin"]),

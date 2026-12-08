@@ -91,10 +91,10 @@
       ]
     },
     {
-      "name": "Personnaliser mon flux",
-      "short_name": "Mon flux",
-      "description": "Choisir les sources affichées",
-      "url": "/site/?flux=personnaliser",
+      "name": "Mon KiosKe",
+      "short_name": "Mon KiosKe",
+      "description": "Mes sources, mes blocs",
+      "url": "/site/?vue=mon-kioske",
       "icons": [
         {
           "src": "/icon-96.png",

@@ -86,6 +86,14 @@ body.page-texte > main.panel { flex: 1 0 auto; }
 .menu-fil { font-size: 0.85rem; color: var(--color-light); opacity: 0.8; margin: 0 0 0.4rem; overflow-wrap: anywhere; }
 .menu-contenu h1 { font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1.2; margin: 0 0 0.6rem; overflow-wrap: anywhere; }
 .menu-description { color: var(--color-light); margin: 0 0 1rem; }
+/* « Sur cette page » (menu.py, _sommaire_de_page) : les sections d'un document long, en colonnes qui se replient
+   d'elles-mêmes selon la largeur (pas de media query : une colonne sur téléphone, deux ou trois au-delà). */
+.menu-sur-page { margin: 0 0 1.4rem; padding: 0.7rem 1rem; border: 1px solid var(--color-text-main); border-radius: 8px; background: var(--fond-sombre); }
+.menu-sur-page-titre { margin: 0 0 0.4rem; font-weight: bold; color: var(--color-text-main); }
+.menu-sur-page ul { margin: 0; padding-left: 1.2rem; columns: 15rem auto; column-gap: 2rem; }
+.menu-sur-page li { margin: 0.15rem 0; break-inside: avoid; }
+.menu-sur-page a { color: var(--color-light); }
+.menu-sur-page a:hover, .menu-sur-page a:focus-visible { color: var(--color-text-main); }
 .menu-texte { color: var(--color-light); line-height: 1.6; overflow-wrap: anywhere; }
 .menu-texte h2 { font-size: 1.3rem; margin: 1.4rem 0 0.5rem; }
 .menu-texte h3 { font-size: 1.1rem; margin: 1.2rem 0 0.4rem; }

@@ -212,7 +212,7 @@ class EditeurCfg(unittest.TestCase):
 
     def test_aide_tiree_du_commentaire(self):
         doc = self.ce.lire(self.texte)
-        self.assertIn("Nombre d'articles dans chaque flux RSS", doc.aides[("veille", "articles_flux_rss")])
+        self.assertIn("Nombre d'articles dans le flux rss.xml", doc.aides[("veille", "articles_flux_rss")])
 
 
 class EditeurEditos(unittest.TestCase):
@@ -1018,7 +1018,7 @@ class MenuEtHorsLigne(unittest.TestCase):
         import json
         manifeste = json.loads((self.RACINE / "static" / "manifest.json").read_text(encoding="utf-8"))
         adresses = [r["url"] for r in manifeste.get("shortcuts", [])]
-        self.assertEqual(adresses, ["/site/?recherche", "/menu/favoris/", "/site/?flux=personnaliser", "/menu/"])
+        self.assertEqual(adresses, ["/site/?recherche", "/menu/favoris/", "/site/?vue=mon-kioske", "/menu/"])
         for r in manifeste["shortcuts"]:
             self.assertTrue(r["name"] and r["icons"][0]["src"].startswith("/"))
 
@@ -1169,6 +1169,23 @@ class PlusLus(unittest.TestCase):
         self.assertIn("galerie-carte-sans-image", html)
         self.assertEqual(render_galerie_plus_lus([], {}, 7), "")
 
+    def test_galerie_unes_du_jour(self):
+        from kioske import rendu
+        from kioske.construction import TOP_JOUR_NOMBRE, top_du_jour
+        classement = [({"link": f"https://a.org/{n}", "title": f"Titre {n}", "image": "", "source": "S", "date": None}, 50 - n)
+                      for n in range(20)]
+        html = rendu.render_galerie_unes(classement, {})
+        self.assertIn('class="galerie-unes"', html)
+        self.assertIn(">Les Unes du Jour</h2>", html)
+        self.assertIn('data-liste="unes"', html)
+        self.assertEqual(html.count("galerie-carte-wrapper"), rendu.CARTES_DANS_LA_PAGE)
+        # Le reste du classement est gardé pour galeries.json, dans l'ordre
+        ids = [rendu.article_id(item["link"]) for item, _ in classement]
+        self.assertEqual(rendu._listes_galeries["unes"], ids)
+        # « Récupérer » reste réservé à la tête du classement
+        self.assertEqual(top_du_jour(classement), ids[:TOP_JOUR_NOMBRE])
+        self.assertEqual(rendu.render_galerie_unes([], {}), "")
+
     def test_date_sans_dependre_de_la_langue(self):
         import locale
         from datetime import datetime, timedelta, timezone
@@ -1206,7 +1223,7 @@ class GaleriesParDefaut(unittest.TestCase):
         from kioske.themes import SCRIPT_THEME
         donnees = json.loads(SCRIPT_THEME.split('id="kioske-themes">', 1)[1].split("</script>", 1)[0].replace("<\\/", "</"))
         self.assertEqual(donnees["galeries"], GALERIES_DEFAUT)
-        self.assertEqual(set(GALERIES_DEFAUT), {"plus_lus", "grande", "blocs", "nouveautes", "reprendre", "article_jour"})
+        self.assertEqual(set(GALERIES_DEFAUT), {"unes", "plus_lus", "grande", "blocs", "nouveautes", "reprendre", "article_jour"})
 
     def test_chemin_du_journal(self):
         from kioske.config import JOURNAL_PAR_DEFAUT, journal_acces
@@ -1411,7 +1428,10 @@ Note[^1].
 
     def test_ordre_des_galeries_de_l_accueil(self):
         source = (Path(__file__).resolve().parent.parent / "kioske" / "rendu.py").read_text(encoding="utf-8")
-        self.assertIn("galerie_html = render_galerie(items, previews) + render_galerie_plus_lus(", source)
+        appels = ["galerie_html = (render_galerie_unes(unes", "+ render_galerie_plus_lus(plus_lus", "+ render_galerie(items"]
+        places = [source.find(appel) for appel in appels]
+        self.assertNotIn(-1, places)
+        self.assertEqual(places, sorted(places))
 
 
 
@@ -1669,6 +1689,22 @@ class LaSemaineDuKiosKe(unittest.TestCase):
                 self.assertIn(fichier, conf, nom)
 
 
+class FeuilleDuModeSobre(unittest.TestCase):
+    """theme.js demande /style_sobre.css quand le mode sobre est activé : le build doit l'écrire, même dans un
+    build/ vide (la feuille avait disparu des sources, seule une vieille copie de build/ la servait encore)."""
+
+    def test_ecrite_dans_un_build_vide(self):
+        import tempfile
+        from kioske import construction
+        theme_js = (Path(__file__).resolve().parent.parent / "static" / "theme.js").read_text(encoding="utf-8")
+        self.assertIn(f"'/{construction.FEUILLE_SOBRE}'", theme_js)
+        with tempfile.TemporaryDirectory() as dossier, \
+                unittest.mock.patch.object(construction, "BUILD", Path(dossier)):
+            construction.copier_css_themes()
+            feuille = (Path(dossier) / construction.FEUILLE_SOBRE).read_text(encoding="utf-8")
+        self.assertIn('html[data-sobre="oui"]', feuille)
+
+
 class ThemesNeonCommuns(unittest.TestCase):
     """Les thèmes néon importent leur partie commune (kioske/style_neon_commun.css) : le build doit remplacer
     l'@import par son contenu, sinon le navigateur demanderait une feuille absente de build/ (404, fail2ban)."""
@@ -1715,7 +1751,7 @@ class BarreDuHaut(unittest.TestCase):
         css = (racine / "kioske" / "style_default.css").read_text(encoding="utf-8")
         grand_ecran = re.search(r"@media \(min-width: 601px\) \{(.*?)\n\}", css, re.S).group(1)
         self.assertIn(".navbar-controls { display: contents; }", grand_ecran)
-        self.assertIn(".btn-accueil { order: -1; }", grand_ecran)
+        self.assertIn(".navbar-pages { order: -1; }", grand_ecran)
 
 
 class DroitsDesContenus(unittest.TestCase):
@@ -1779,3 +1815,52 @@ class DroitsDesContenus(unittest.TestCase):
     def test_kioske_cfg(self):
         from kioske.droits import lire_sources_autorisees
         self.assertIn("linuxfr.org", lire_sources_autorisees())
+
+
+class LiensAide(unittest.TestCase):
+    """Page « Comment ça marche ? » (menu/Fonctionnement.md) : facile à trouver (pied de page, premier du Menu,
+    hors ligne) et liens d'aide vers ses sections. Une ancre vient d'un titre « ## » : renommer ce titre casse
+    tous les liens qui y mènent, sans erreur visible ; ce test la signale."""
+
+    RACINE = Path(__file__).resolve().parent.parent
+    PAGE = "/menu/fonctionnement/"
+
+    def ancres_de_la_page(self):
+        """Identifiants des titres « ## » de la page, tels que le build les écrit."""
+        from kioske.menu import _entree
+        entree = _entree(self.RACINE / "menu" / "Fonctionnement.md", [], "fonctionnement", self.RACINE / "menu")
+        return set(re.findall(r'<h2 id="([^"]+)"', entree["html"])), entree
+
+    def test_toutes_les_ancres_existent(self):
+        ancres, _ = self.ancres_de_la_page()
+        demandees = set()
+        for fichier in (self.RACINE / "kioske" / "js").glob("*.js"):
+            demandees |= {(fichier.name, a) for a in re.findall(r"lienAide\('([^']+)'", fichier.read_text(encoding="utf-8"))}
+        for fichier in [*(self.RACINE / "menu").rglob("*.md"), *(self.RACINE / "kioske" / "gabarits").rglob("*.html")]:
+            texte = fichier.read_text(encoding="utf-8")
+            demandees |= {(fichier.name, a) for a in re.findall(re.escape(self.PAGE) + r"#([a-z0-9-]+)", texte)}
+        self.assertGreaterEqual(len(demandees), 8)
+        for fichier, ancre in demandees:
+            self.assertIn(ancre, ancres, f"{fichier} : ancre #{ancre} absente de Fonctionnement.md")
+
+    def test_sommaire_de_la_page(self):
+        ancres, entree = self.ancres_de_la_page()
+        sommaire = entree["sommaire_page"]
+        self.assertIn('aria-labelledby="titre-sur-page"', sommaire)
+        self.assertEqual(set(re.findall(r'href="#([^"]+)"', sommaire)), ancres)
+        self.assertIn("Ce qu'est KiosKe", sommaire.replace("&#x27;", "'").replace("&#39;", "'"))
+
+    def test_sommaire_seulement_sur_demande(self):
+        from kioske.menu import _sommaire_de_page
+        self.assertEqual(_sommaire_de_page('<h2 id="a">Seul</h2>'), "")   # un seul titre : rien à parcourir
+        html = _sommaire_de_page('<h2 id="a">A &amp; <strong>B</strong></h2><h2 id="c">C</h2>')
+        self.assertIn('<a href="#a">A &amp; B</a>', html)   # balises retirées, « & » pas échappé deux fois
+
+    def test_trouvable(self):
+        pied = (self.RACINE / "kioske" / "gabarits" / "partiels" / "pied_page.html").read_text(encoding="utf-8")
+        self.assertIn(f'href="{self.PAGE}"', pied)
+        from kioske.menu import charger_arbre
+        self.assertEqual(charger_arbre(self.RACINE / "menu")[0]["slug"], "fonctionnement")   # premier du Menu
+        sw = (self.RACINE / "static" / "sw.js").read_text(encoding="utf-8")
+        self.assertIn(f"'{self.PAGE}'", sw)   # lisible hors ligne
+        self.assertIn("function lienAide", javascript.JS_BUNDLE)

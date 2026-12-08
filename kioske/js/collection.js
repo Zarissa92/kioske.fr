@@ -1,5 +1,5 @@
 // Collection des mythiques : ce qu'on a récupéré, et ce qu'il reste à récupérer aujourd'hui.
-//  - « Mon KiosKe » : onglet de la page Mes favoris (/menu/favoris/#collection), à côté de « Favoris » et
+//  - « Ma collection » : onglet de la page Mes favoris (/menu/favoris/#collection), à côté de « Favoris » et
 //    « Lus » (onglets : historique.js, ONGLETS_FAVORIS). Les cartes récupérées (kioske_mythiques, mythiques.js),
 //    rangées par type (top-jour.json : « types » et « libelles », recalculés à chaque build ; un article qui n'est
 //    plus affiché par le site n'a plus de type : il va dans « Sans type »). Cartes faites par boiteCarte
@@ -11,7 +11,7 @@
 
 const articleDuJourActive = () => document.documentElement.dataset.articleJour !== 'non';
 
-// ----- « Mon KiosKe » (Mes favoris)
+// ----- « Ma collection » (Mes favoris)
 
 // Panneau de l'onglet, posé par installerOngletLus (historique.js) après « Lus »
 function creerSectionCollection() {
@@ -32,7 +32,7 @@ function creerSectionCollection() {
 
 function compterCollection() {
   const onglet = document.getElementById('onglet-collection');
-  if (onglet) onglet.textContent = `✦ Mon KiosKe (${getMythiques().length})`;
+  if (onglet) onglet.textContent = `✦ Ma collection (${getMythiques().length})`;
 }
 
 // Données de chaque carte récupérée : le favori s'il existe encore, sinon l'index des articles (si besoin)
@@ -69,7 +69,8 @@ async function afficherCollection() {
   const groupes = section.querySelector('.collection-groupes');
   if (!ids.length) {
     resume.textContent = 'Aucune carte mythique pour le moment. Chaque jour, les articles les plus lus du KiosKe '
-      + 'portent un bouton « Récupérer » : récupère-les pour remplir ta collection. Un article ne se récupère qu\'une fois.';
+      + 'portent un bouton « Récupérer » : récupère-les pour remplir ta collection. Un article ne se récupère qu\'une fois. ';
+    resume.appendChild(lienAide('le-top-du-jour-et-les-mythiques'));
     groupes.replaceChildren();
     return;
   }
@@ -173,8 +174,8 @@ function remplirArticleDuJour(fenetre, recuperee) {
     : 'L\'article le plus lu aujourd\'hui sur le KiosKe. Récupère-le : il rejoint ta collection. ');
   const lien = document.createElement('a');
   lien.href = '/menu/favoris/#collection';
-  lien.textContent = 'Mon KiosKe';
-  texte.appendChild(lien);
+  lien.textContent = 'Ma collection';
+  texte.append(lien, ' · ', lienAide('le-top-du-jour-et-les-mythiques'));
   fenetre.replaceChildren(titre, fermer, galerie, texte);
   decorerCarte(enveloppe);   // bouton « Récupérer », ou carte mythique si elle est déjà récupérée
   if (typeof updateCartesFavorites === 'function') updateCartesFavorites();

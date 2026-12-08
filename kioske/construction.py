@@ -145,11 +145,17 @@ def ecrire_fichiers_versionnes() -> None:
     ecrire_versionne("css", NOM_FEUILLE, CSS_SITE)
 
 
+FEUILLE_SOBRE = "style_sobre.css"   # même nom que dans static/theme.js
+
+
 def copier_css_themes() -> None:
-    """Écrit les CSS des thèmes de kioske/ directement dans build/ (pas de copie tenue dans static/), partie commune
+    """Écrit la feuille du mode sobre et les CSS des thèmes de kioske/ directement dans build/ (pas de copie tenue dans static/), partie commune
     des thèmes néon comprise (themes.lire_css_theme remplace leur @import)."""
     from .themes import charger_themes, lire_css_theme
 
+    # Mode sobre : pas un thème (aucune section de kioske.cfg), mais theme.js demande cette feuille. Elle était dans
+    # static/, où .gitignore l'écarte : elle a disparu des sources sans que rien ne le signale. Absente, le build s'arrête.
+    ecrire_si_change(BUILD / FEUILLE_SOBRE, (PAQUET / FEUILLE_SOBRE).read_text(encoding="utf-8"))
     try:
         themes, _ = charger_themes()
     except SystemExit:
@@ -427,16 +433,22 @@ def ecrire_flux_plus_lus(classement: list[tuple[dict, int]], maintenant: datetim
     print(f"OK : flux des plus lus écrit (plus-lus.xml, {len(articles)} article(s), figé depuis {cle[:16]})")
 
 
-def top_du_jour(items: list[dict]) -> list[str]:
-    """Identifiants (12 caractères) des articles les plus lus depuis minuit, heure de Paris : TOP_JOUR_NOMBRE,
-    du plus lu au moins lu. Même journal que « Les plus vus », fenêtre du jour seulement. Vide sans journal."""
+def classement_du_jour(items: list[dict]) -> list[tuple[dict, int]]:
+    """Les articles lus depuis minuit, heure de Paris, du plus lu au moins lu : classement complet (galerie « Les
+    Unes du Jour ») ; le top du jour n'en prend que la tête (top_du_jour). Même journal que « Les plus vus »,
+    fenêtre du jour seulement. Vide sans journal."""
     from .plus_lus import compter, plus_lus
     maintenant = datetime.now(timezone.utc)
     minuit = maintenant.astimezone(PARIS).replace(hour=0, minute=0, second=0, microsecond=0)
     compte = compter(JOURNAL_ACCES, 1, IP_JAMAIS_COMPTEES, maintenant=maintenant, depuis=minuit)
-    ids = [article_id(item["link"]) for item, _ in plus_lus(items, compte, TOP_JOUR_NOMBRE, article_id)]
-    print(f"   • Top du jour : {len(ids)} article(s) depuis minuit (heure de Paris)")
-    return ids
+    classement = plus_lus(items, compte, None, article_id)
+    print(f"   • Les Unes du Jour : {len(classement)} article(s) lus depuis minuit (heure de Paris)")
+    return classement
+
+
+def top_du_jour(classement_jour: list[tuple[dict, int]]) -> list[str]:
+    """Identifiants (12 caractères) des TOP_JOUR_NOMBRE premiers articles du classement du jour : « Récupérer »."""
+    return [article_id(item["link"]) for item, _ in classement_jour[:TOP_JOUR_NOMBRE]]
 
 
 def carte_du_premier(items: list[dict], previews: dict[str, dict], top: list[str]) -> list[str] | None:
@@ -454,24 +466,23 @@ def carte_du_premier(items: list[dict], previews: dict[str, dict], top: list[str
 # ----- Pages principales ----------------------------------------------------------------------------------
 
 def ecrire_page(items: list[dict], previews: dict[str, dict], categories: dict[str, str], panneaux: dict[str, str] | None = None,
-                classement: list[tuple[dict, int]] | None = None, top: list[str] | None = None) -> None:
-    """Écrit build/site/index.html (le KiosKe, sous /site/), avec la galerie « Les plus lus » quand le journal
-    d'accès est lisible. build/index.html est la page d'entrée : voir ecrire_entree.
+                classement: list[tuple[dict, int]] | None = None) -> None:
+    """Écrit build/site/index.html (le KiosKe, sous /site/), avec les galeries « Les Unes du Jour » et « Les plus
+    vus » quand le journal d'accès est lisible. build/index.html est la page d'entrée : voir ecrire_entree.
 
     Écrit aussi les JSON que la page lit au chargement : top-jour.json, les nouveautés et les données des
     panneaux. Ils passent avant la page, pour qu'une nouvelle page ne lise jamais d'anciennes données."""
     panneaux = panneaux or {}
-    # classement et top sont calculés par construire() ; recalculés ici seulement quand la fonction est appelée
-    # seule (outils/conditions_test.py, tests)
+    # classement est calculé par construire() ; recalculé ici seulement quand la fonction est appelée seule
     if classement is None:
         classement = classement_du_site(items)
-    if top is None:
-        top = top_du_jour(items)
+    unes = classement_du_jour(items)
+    top = top_du_jour(unes)
 
     # top-jour.json, lu par les pages qui ne sont pas l'accueil (panneaux, catégories, recherche, article) :
     # - « top » : identifiants du top du jour ;
     # - « types » : type de mythique de chaque article qui en a un (couleurs de sa carte : kioske/mythiques.py) ;
-    # - « libelles » : le nom affiché de chaque type (groupes de « Mon KiosKe ») ;
+    # - « libelles » : le nom affiché de chaque type (groupes de « Ma collection ») ;
     # - « premier » : la carte du n° 1 du top (l'étoile « L'article du jour » : collection.js).
     types = types_des_articles(items)
     print(f"   • Types de mythiques : {len(types)} article(s) concerné(s)")
@@ -488,7 +499,7 @@ def ecrire_page(items: list[dict], previews: dict[str, dict], categories: dict[s
     print(f"   • Nouveautés : {len(nouveautes['articles'])} arrivée(s) sur {len(nouveautes['sources'])} source(s) cette semaine")
 
     page, donnees_panneaux, donnees_galeries = render_page(items, previews, categories, panneaux, classement,
-                                                           PLUS_LUS_JOURS, top_jour=top)
+                                                           PLUS_LUS_JOURS, top_jour=top, unes=unes)
     # Données des panneaux et des galeries d'abord : la nouvelle page ne doit pas précéder ses données
     ecrire_fichier(BUILD / FICHIER_DONNEES_PANNEAUX, donnees_panneaux)
     ecrire_fichier(BUILD / FICHIER_GALERIES, donnees_galeries)

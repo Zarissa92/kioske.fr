@@ -39,7 +39,7 @@ digraph architecture {
   veille -> publication -> racine -> nginx;
   base -> sauvegarde [style=dotted];
   nginx -> navigateur [label="HTTPS", dir=both];
-  nginx -> liens [label="/api/lien, /l/…", dir=both];
+  nginx -> liens [label="/api/lien", dir=both];
   nginx -> f2b [label="journaux"];
   f2b -> nginx [label="bans"];
   navigateur -> images [label="images (adresse directe)"];

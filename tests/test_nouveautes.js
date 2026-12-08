@@ -35,6 +35,26 @@ const favori = (i, ajoute) => [`https://exemple.test/f${i}`,
   t.verif('première visite : activité notée, sans référence', v && typeof v.activite === 'number' && v.reference === null, JSON.stringify(v));
   t.verif('première visite : pas de galerie ni de point', !r.d.querySelector('.galerie-nouveautes') && !r.d.querySelector('.point-nouveau'));
 
+  // ----- Bienvenue : seulement à la première visite ; la fermer donne une référence, il ne revient plus
+  let bienvenue = r.d.querySelector('.bienvenue');
+  t.verif('première visite : bandeau de bienvenue', !!bienvenue);
+  const lienBienvenue = bienvenue && bienvenue.querySelector('a.lien-aide');
+  t.verif('bienvenue : lien vers « Comment ça marche ? »', !!lienBienvenue && lienBienvenue.getAttribute('href') === '/menu/fonctionnement/#ce-quest-kioske',
+    lienBienvenue && lienBienvenue.getAttribute('href'));
+  t.verif('bienvenue : avant « Les derniers articles »', !!bienvenue &&
+    !!(bienvenue.compareDocumentPosition(r.d.querySelector('.galerie-derniers')) & r.w.Node.DOCUMENT_POSITION_FOLLOWING));
+  clic(r.w, bienvenue.querySelector('.bienvenue-fermer'));
+  await attendre(50);
+  t.verif('bienvenue fermé : bandeau retiré, focus sur le contenu', !r.d.querySelector('.bienvenue') && r.d.activeElement === r.d.getElementById('contenu'));
+  t.verif('bienvenue fermé : la visite a sa référence', typeof lireVisite(r.w).reference === 'number');
+  const apres = lireVisite(r.w);
+  r = accueil(w => visite(w, apres));
+  await attendre(150);
+  t.verif('bienvenue fermé : ne revient pas', !r.d.querySelector('.bienvenue'));
+  r = accueil(w => w.localStorage.setItem('kioske-nouveautes', '0'));
+  await attendre(150);
+  t.verif('nouveautés désactivées : pas de bandeau, rien d\'écrit', !r.d.querySelector('.bienvenue') && lireVisite(r.w) === null);
+
   // ----- Même visite (activité il y a 5 min) : la référence ne bouge pas
   const maintenant = Date.now();
   r = accueil(w => visite(w, { reference, activite: maintenant - 5 * MIN, sources: {} }));

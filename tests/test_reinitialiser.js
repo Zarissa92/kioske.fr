@@ -3,10 +3,10 @@
 const { attendre, charger, suite } = require('./outils');
 
 const REGLAGES = {
-  'kioske-theme': 'trans', 'kioske-sobre': '1', 'kioske-galerie-plus-lus': '0', 'kioske-grande-galerie': '1',
+  'kioske-theme': 'trans', 'kioske-sobre': '1', 'kioske-galerie-unes': '0', 'kioske-galerie-plus-lus': '0', 'kioske-grande-galerie': '1',
   'kioske-galeries-blocs': '1', 'kioske_flux_personnalise': '{"a":true}', 'kioske_flux_connus': '["a"]',
   'kioske_notifications': '1', 'kioske_notif_site': '1', 'kioske_historique_actif': '1',
-  'kioske_taille_galeries': '120',
+  'kioske_taille_galeries': '120', 'kioske_accueil_ordre': '{"":["a"]}',
 };
 const DONNEES = {
   kioske_favoris: '[{"url":"/articles/x/","title":"Un favori"}]', kioske_notifs: '[{"id":"maj:x"}]',

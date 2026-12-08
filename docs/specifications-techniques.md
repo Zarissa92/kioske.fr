@@ -45,7 +45,7 @@ Les mentions « choix de l'utilisatrice » marquent une décision de la maintene
 
 ### Écritures du build
 
-- `construction.py` regroupe les écritures :
+- Les écritures passent par trois fonctions (`construction.py`, sauf `ecrire_fichier`, dans `menu.py`) :
   - `ecrire_fichier` : fichier temporaire puis renommage, pour que nginx ne serve jamais un fichier à moitié écrit ;
   - `ecrire_si_change` : la date d'un fichier inchangé ne bouge pas ;
   - `ecrire_flux` : un flux RSS vide est retiré plutôt qu'écrit.
@@ -76,7 +76,7 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 
 ### Flux RSS produits
 
-- `rss.xml` : les `articles_flux_rss` (100) articles les plus récents, avec leur texte complet.
+- `rss.xml` : les `articles_flux_rss` (100) articles les plus récents, en résumé court (texte complet seulement pour une source autorisée). Pas réécrit par un build `--simple`.
 - `plus-lus.xml` : partie 5. `rss-semaine.xml` et `rss-editos.xml` : partie 11. `rss-mises-a-jour.xml` : un élément par point de la page Mise à jour.
 - `rss-menu.xml` : construit par `ecrire_flux_menu` (`construction.py`) à partir de `flux_du_menu` (`menu.py`). Seuls les documents qui ont une ligne `date:` y entrent (`jj/mm/aaaa` ou `aaaa-mm-jj`, comptée à midi, heure de Paris). Sans document daté, le fichier est retiré.
 - La page `/rss.html` (`render_rss_page`) liste les flux présents dans `build/`. Un nouveau flux à la racine s'ajoute à ce tableau, et ses écritures (`ecrire_flux_menu`, flux de la semaine) restent **avant** `ecrire_page_rss`.
@@ -129,14 +129,14 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
   - `site/index.html` : le KiosKe ;
   - une page par article (`articles/{id}-{slug}/`) et une par catégorie (`categories/{slug}/`) ;
   - `rss.html`, `code-de-conduite.html` (texte : `accueil/code-de-conduite.html`), `menu/…`.
-- Ce sont ces pages que voient les moteurs de recherche et les visiteurs sans JavaScript.
+- Ce sont ces pages que lisent les moteurs de recherche. Sans JavaScript, un navigateur ne montre que le message de la porte (`style_porte.css`, classe `js-ok` posée par `theme.js`).
 - **Gabarits** (`kioske/gabarits/`, `gabarits.py`) : `${nom}` marque une valeur, sans boucle ni condition. `remplir()` arrête le build si une valeur manque. Le texte est échappé par Python (`esc()`) avant d'être passé, et un vrai dollar s'écrit `$$`.
 
 ### Pied de page
 
 - Un seul partiel, `kioske/gabarits/partiels/pied_page.html`, présent sur **toutes les pages visibles** (choix de l'utilisatrice, 2026-11-21). Chaque gabarit l'inclut par `${pied_page}`, une valeur fournie par `valeurs_barre()` : toute page construite avec la barre l'a.
 - `static/404.html` et `static/hors-ligne.html` en ont une copie écrite à la main, sans lien GitHub : elles ne chargent aucune ressource externe (test_securite).
-- Ne pas remettre le pied de page en dur dans un gabarit. Un nouveau lien va dans `.pied-liens`, avec le séparateur `<span aria-hidden="true"> · </span>`, GitHub avant Dispositions légales (`test_lien_sous_github`).
+- Ne pas remettre le pied de page en dur dans un gabarit. Un nouveau lien va dans `.pied-liens`, avec le séparateur `<span aria-hidden="true"> · </span>`. Ordre : « Comment ça marche ? » (`/menu/fonctionnement/`, depuis le 2026-12-06 : c'est là qu'on cherche l'aide), GitHub, puis Dispositions légales (`test_lien_sous_github`, `LiensAide`).
 - Seul le bouton « Réafficher » des éléments masqués reste hors du pied de page.
 
 ### Titres et structure de l'accueil
@@ -148,13 +148,21 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 ### Menu (`kioske/menu.py`)
 
 - `build/menu/` est reconstruit à chaque build : un document supprimé disparaît du site.
-- Markdown : extensions `extra`, `sane_lists`, `nl2br`. Les sous-puces à 2, 3 ou 4 espaces sont ramenées à 4 par niveau (`_sous_listes()`). Une image seule devient une figure centrée, légendée par son texte alternatif (`_figures_images()`). Les lignes vides en trop deviennent `<p class="menu-espace">`, et les espaces sont gardés (`white-space: pre-wrap`). Tests : `FonctionsDuMarkdown`, `EspacesDuMarkdown`.
+- Markdown : extensions `extra`, `sane_lists`, `nl2br`, `toc` (une ancre par titre : `## Tes favoris` donne `#tes-favoris`). Les sous-puces à 2, 3 ou 4 espaces sont ramenées à 4 par niveau (`_sous_listes()`). Une image seule devient une figure centrée, légendée par son texte alternatif (`_figures_images()`). Les lignes vides en trop deviennent `<p class="menu-espace">`, et les espaces sont gardés (`white-space: pre-wrap`). Tests : `FonctionsDuMarkdown`, `EspacesDuMarkdown`.
 - Le sommaire est du HTML rendu au build (`sommaire_html()`). Bouton 📤 en bas de chaque page (`BOUTON_PARTAGE`).
 - **Page Paramètres** (`menu/Parametres.md`) :
   - les sections sont des `<details class="reglages">` avec un `<summary><h3>` (ou `<h4>`), et le Markdown est séparé des balises par une ligne vide ;
   - le repère `[[choix-theme]]` ne se transforme que s'il est seul dans un `<p>` : écrire `<p>[[choix-theme]]</p>` ;
   - un lien Markdown posé directement dans un `<details>` n'est pas converti : utiliser `<a href>` ou un `<p>` ;
   - les boutons des catégories sont créés par `static/theme.js` à partir du JSON `kioske-themes` (`categories`, groupées par panneau) : seul le conteneur `#galeries-categories` s'écrit dans le Markdown.
+- **Sommaire de page** : `sommaire: oui` dans le bloc de tête d'un document ajoute, sous sa description, l'encadré « Sur cette page » (`_sommaire_de_page`, `nav.menu-sur-page`) : un lien par titre `##`, en colonnes qui se replient selon la largeur. Moins de deux titres : rien. Le titre de l'encadré est un `<p>`, pas un `<h2>` (il passerait avant les sections dans le plan de la page).
+- **Page d'aide « Comment ça marche ? »** (`menu/Fonctionnement.md`, adresse `/menu/fonctionnement/` : le nom du fichier donne l'adresse, le titre peut changer sans casser les liens). Rendue facile à trouver le 2026-12-06 :
+  - premier document du Menu (`ordre: 1` ; `index.md` n'est pas une catégorie), lien dans le texte d'accueil du Menu et dans le pied de page de toutes les pages ;
+  - lisible hors ligne (préchargée par `sw.js`) ;
+  - sommaire « Sur cette page » ;
+  - **liens d'aide** (`lienAide(ancre, texte)`, `barre.js`, classe `.lien-aide`) posés à côté des fonctions qu'ils expliquent : Mes favoris vide (`#tes-favoris`), onglet « Lus » vide (`#tes-lectures`), Ma collection vide et fenêtre de l'article du jour (`#le-top-du-jour-et-les-mythiques`), « Depuis ta visite » (`#depuis-ta-derniere-visite`), réglages des notifications (`#les-notifications`), et dans Paramètres (liens `<a class="lien-aide">` écrits dans le HTML des `<details>`) ;
+  - pas de bouton « ? » dans la barre (la barre d'onglets du téléphone garde ses cinq entrées) ;
+  - renommer un titre `##` de la page change son ancre : le test `LiensAide` vérifie que chaque ancre demandée (JS, Menu, gabarits) existe.
 - **Mes favoris** (`/menu/favoris/`) n'est pas un document du Menu : voir la partie 7.
 
 ## 4. Barre du haut
@@ -169,23 +177,23 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 - `html { scroll-padding-top }` (4,5 rem ; 4 rem à 600 px et moins, avec `scroll-padding-bottom` pour les onglets) : une ancre visée (lien d'évitement, titres du Menu) arrive sous la navigation collante.
 - **Lien d'évitement** : `a.lien-evitement` « Aller au contenu », premier élément du `<body>`, hors écran sauf au focus ; il vise `<main id="contenu" tabindex="-1">` (toutes les pages à barre : accueil, article, catégorie, Menu, RSS, texte).
 - **Première ligne** : la marque, la phrase d'accroche, puis `.navbar-reseaux` (RSS, Mastodon, Discord, collés à droite par `justify-self: end`, depuis le 2026-11-30).
-- **Seconde ligne** : `.navbar-droite` (flex, toute la largeur de la `<nav>`). Dans le HTML : `.navbar-search` (le champ seul), puis `.navbar-controls` (maison `.btn-settings.btn-accueil` vers `/site/`, ♡, cloche, Menu ; chacun avec un `.btn-libelle` en `aria-hidden`).
-- ♡, cloche et Menu sont groupés dans `.navbar-actions` (flex), dans `.navbar-controls` après la maison.
-- **Au-dessus de 600 px** : `.navbar-controls { display: contents }` (la maison et le groupe rejoignent la ligne) et `.btn-accueil { order: -1 }` : à l'écran, maison, recherche, ♡, cloche, Menu.
-- **À partir de 1100 px** : `.navbar-droite` en grille `minmax(--cote-navigation, 1fr) minmax(0, 40rem) minmax(--cote-navigation, 1fr)` (`--cote-navigation` : 13 rem, les deux côtés égaux) : la maison à gauche, la recherche au centre, sous la phrase d'accroche (40 rem au plus ; elle s'étirait sur 1 028 px à 1600 px), `.navbar-actions` à droite. Mesuré : champ centré sur la barre à 2 px près de 1100 à 1920 px. La phrase d'accroche passe à 0,9 rem. Écart de 0,5 rem entre boutons, 0,8 rem de part et d'autre du champ (`margin-inline`). Au clavier, l'ordre suit le HTML : recherche, puis maison et les boutons.
+- **Seconde ligne** : `.navbar-droite` (flex, toute la largeur de la `<nav>`). Dans le HTML : `.navbar-search` (le champ seul), puis `.navbar-controls` (`.navbar-pages` : maison `.btn-accueil` vers `/site/` et `.btn-mon-kioske` ; ♡, cloche, Menu ; chacun avec un `.btn-libelle` en `aria-hidden`).
+- ♡, cloche et Menu sont groupés dans `.navbar-actions` (flex), dans `.navbar-controls` après `.navbar-pages`.
+- **Au-dessus de 600 px** : `.navbar-controls { display: contents }` (les deux groupes rejoignent la ligne) et `.navbar-pages { order: -1 }` : à l'écran, maison, Mon KiosKe, recherche, ♡, cloche, Menu.
+- **À partir de 1100 px** : `.navbar-droite` en grille `auto minmax(0, 1fr) auto`, puis, à partir de 1400 px, `minmax(--cote-navigation, 1fr) minmax(0, 40rem) minmax(--cote-navigation, 1fr)` (`--cote-navigation` : 23 rem, les deux côtés égaux) : la maison et Mon KiosKe à gauche, la recherche au centre, sous la phrase d'accroche (40 rem au plus ; elle s'étirait sur 1 028 px à 1600 px), `.navbar-actions` à droite. Champ centré sur la barre à partir de 1400 px ; en dessous, les libellés des boutons prennent la place. La phrase d'accroche passe à 0,9 rem. Écart de 0,5 rem entre boutons, 0,8 rem de part et d'autre du champ (`margin-inline`). Au clavier, l'ordre suit le HTML : recherche, puis maison et les boutons.
 - Le champ (`.champ-recherche`, 5 rem au moins, 4,5 rem sous 360 px) prend la place libre : un nouveau bouton se met dans la seconde ligne sans autre règle de taille.
 - **Au-dessus de 900 px** : colonnes `1fr minmax(0, auto) 1fr` (`.kioske-entete`). La phrase est centrée sur la barre entière, et les icônes sont dans la colonne de droite.
 - **À 600 px et moins** : colonnes `minmax(0, 1fr) auto`, zones « marque reseaux », « accroche accroche » (`.kioske-entete`). Serrée entre la marque et les icônes, la phrase montait à quatre lignes et plus ; elle passe dessous, sur toute la largeur.
 - **À 600 px et moins : barre d'onglets en bas** (choix de l'utilisatrice, 2026-12-01 ; remplace « à 480 px et moins, la recherche a sa propre ligne », du 2026-11-28) :
   - en haut, seul le champ de recherche reste collé (une ligne). Pas de bouton de recherche ;
-  - `.navbar-controls` passe en `position: fixed` en bas (`--hauteur-onglets` : 3,6 rem, plus `env(safe-area-inset-bottom)`) : Accueil, Favoris, Notifs (si la cloche est affichée), Menu, chacun avec son libellé sous l'icône. Mêmes éléments qu'au-dessus de 600 px : aucun bouton en double (la cloche garde son `id`) ;
+  - `.navbar-controls` passe en `position: fixed` en bas (`--hauteur-onglets` : 3,6 rem, plus `env(safe-area-inset-bottom)`) : Accueil, Mon KiosKe, Favoris, Notifs, Menu, chacun avec son libellé sous l'icône. Mêmes éléments qu'au-dessus de 600 px : aucun bouton en double (la cloche garde son `id`) ;
   - onglets sans cadre ni halo ; l'onglet de la page courante (`aria-current`) a un fond teinté et une bordure violette (thèmes néon : leur règle) ; filet du haut : `--color-text-accent`, néon du cœur (`style_neon_commun.css`), drapeau (`style_lgbtqia.css`, `style_palestine.css`, `style_neon_bi.css`) ;
   - `body` a un `padding-bottom` de la hauteur des onglets ; le bandeau `.flux-nouveau` se pose au-dessus ;
   - **page d'article** (`body.page-article`) : pas d'onglets, sa barre Précédent / ♡ / 📤 / 🏷 / Suivant tient le bas. La carte ouverte (z-index 10000) couvre les onglets ;
   - `.navbar-actions` passe en `display: contents` : ♡, cloche et Menu sont des onglets comme la maison ;
   - sélecteurs à deux classes (`.kioske-navbar .navbar-controls`) : ils passent devant `.btn-settings`, `.btn-favs` et les thèmes. La règle de `style_menu.css` qui mettait `.navbar-controls` en `position: static` sous 900 px (héritée de l'ancien menu déroulant) est retirée : elle annulait le `fixed`.
 - Mesuré sans débordement de 1600 à 320 px. La hauteur de la barre n'est écrite nulle part : `placerSousLaBarre` la mesure (bas de la `<nav>`).
-- Libellés : `.btn-libelle` caché par défaut ; à côté de l'icône du seul bouton Menu (`.avec-libelle`) à partir de 1100 px ; sous chaque icône dans les onglets.
+- Libellés : `.btn-libelle` caché par défaut ; à côté de chaque icône à partir de 1100 px (Accueil, Mon KiosKe, Favoris, Notifications, Menu), celui de Mon KiosKe à toutes les largeurs ; sous chaque icône dans les onglets, où `.libelle-long` reste caché (« Notifs »).
 
 ### Marque
 
@@ -203,11 +211,11 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 
 ### Icônes
 
-- Ordre dans `kioske/gabarits/partiels/barre_haut.html` : `.navbar-reseaux` après la phrase ; dans `.navbar-search`, la maison puis le champ.
-- Chaque icône est un SVG au dégradé du drapeau trans, avec un `<linearGradient>` à identifiant unique (`rss-trans`, `mastodon-trans`, `discord-trans`, `maison-trans`, `coeur-trans`, `cloche-trans`, `menu-trans`). Un nouvel SVG prend un identifiant nouveau, sinon deux icônes partagent le même dégradé.
+- Ordre dans `kioske/gabarits/partiels/barre_haut.html` : `.navbar-reseaux` après la phrase ; dans `.navbar-search`, le champ seul ; la maison et Mon KiosKe dans `.navbar-pages`.
+- Chaque icône est un SVG au dégradé du drapeau trans, avec un `<linearGradient>` à identifiant unique (`rss-trans`, `mastodon-trans`, `discord-trans`, `maison-trans`, `etoile-trans`, `coeur-trans`, `cloche-trans`, `menu-trans`). Un nouvel SVG prend un identifiant nouveau, sinon deux icônes partagent le même dégradé.
 - Une seule taille pour toutes les icônes : `--icone-barre` sur `.kioske-entete, .kioske-navbar` (1,5 rem ; 1,3 rem à 480 px et moins ; 1,1 rem sous 360 px). Les cases RSS, Mastodon et Discord ont la taille des boutons (2,6 rem, puis 2,4 et 2 rem). Ne pas donner de taille propre à une icône : changer la variable.
 - **Hiérarchie** (2026-12-01) : RSS, Mastodon et Discord sont des liens secondaires, sans cadre ni fond dans tous les thèmes, icône à 85 % de `--icone-barre`, opacité 0,8 (1 au survol, avec un contour). La case garde la taille des boutons (cible au doigt).
-- **Page courante** : `barre.js` (`marquerPageCourante`) pose `aria-current` : `page` sur la maison (`/`, `/site/`), sur ♡ (`/menu/favoris/`), sur Menu (`/menu/`) ; `true` sur Menu dans les autres pages de `/menu/`. Seul ce bouton s'allume (`.kioske-navbar [aria-current]` : fond teinté, bordure et halo `--violet-favoris` ; thèmes néon : halo du cœur, hors survol et focus). ♡ n'a plus de halo permanent : il avait l'air sélectionné partout.
+- **Page courante** : `barre.js` (`marquerPageCourante`) pose `aria-current` : `page` sur la maison (`/`, `/site/`) ou sur Mon KiosKe (même chemin, `VUE_MON_KIOSKE`), sur ♡ (`/menu/favoris/`), sur Menu (`/menu/`) ; `true` sur Menu dans les autres pages de `/menu/`. Seul ce bouton s'allume (`.kioske-navbar [aria-current]` : fond teinté, bordure et halo `--violet-favoris` ; thèmes néon : halo du cœur, hors survol et focus). ♡ n'a plus de halo permanent : il avait l'air sélectionné partout.
 - Au survol, un liseré sombre (`drop-shadow`) garde le blanc lisible sur le fond clair du bouton.
 - Thèmes néon : la lueur sous la barre est portée par `.kioske-navbar::after`, coupé au ras du bas (`clip-path: inset(100% 0 -40px 0)`), et non par un `box-shadow` de la barre : son flou débordait de 4 à 8 px vers le haut et dessinait une jointure sur l'en-tête. Reste visible seulement en zoomant : le halo du nom (`text-shadow`) s'arrête au bord de la navigation, dont le fond passe devant.
 - Thèmes néon (`style_neon_commun.css`) : les icônes RSS, Mastodon et Discord sont sans cadre, en néon (`--neon-halo`, `--neon-coeur`). Le néon touche aussi la barre, les boutons, la recherche, le pied de page et la phrase. Le thème par défaut n'a pas de néon sur ces éléments, par choix.
@@ -228,15 +236,15 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 ### Ordre de l'accueil
 
 - « L'article du jour » (pastille « ★ Article du jour » en tête du grand panneau, partie 10).
-- Puis « Depuis ta visite », « Les derniers articles », « Les plus vus », « Reprendre où tu en étais » (dernière galerie, avant les blocs des catégories).
+- Puis « Les Unes du Jour », « Les plus vus », « Depuis ta visite », « Les derniers articles », « Reprendre où tu en étais » (dernière galerie, avant les blocs des catégories).
 - Puis les blocs des catégories, chacun avec sa galerie et ses étiquettes de sources.
-- Affichage par défaut dans `kioske.cfg` (`grande_galerie`, `galerie_plus_lus`, `galeries_blocs`, `galerie_nouveautes`, `reprendre`, `article_du_jour`), appliqué par `static/theme.js` (`GALERIES`) tant que le visiteur n'a rien choisi.
+- Affichage par défaut dans `kioske.cfg` (`grande_galerie`, `galerie_unes`, `galerie_plus_lus`, `galeries_blocs`, `galerie_nouveautes`, `reprendre`, `article_du_jour`), appliqué par `static/theme.js` (`GALERIES`) tant que le visiteur n'a rien choisi.
 
 ### Galeries : la semaine, chargée au défilement
 
 - Toutes les galeries parcourent la semaine (7 jours, `JOURS_GALERIES` dans `rendu.py` et `galerie.js`). « Les plus vus » montre tout le classement de `plus_lus_jours` (`plus_lus_nombre` ne sert qu'au flux `plus-lus.xml`).
 - La page ne contient que les 12 premières cartes de chaque galerie (`CARTES_DANS_LA_PAGE`, `PREMIERES_CARTES`).
-  - La liste complète et les données des cartes sont dans `galeries.json` : `{listes: {principale, plus_lus, "cat:<slug>"}, cartes: {id: [titre, image, adresse, source]}, top_jour}`. Les `render_galerie*` les remplissent (`_retenir`, sans doublon : un article publié par deux flux n'y entre qu'une fois), et `render_page` les renvoie.
+  - La liste complète et les données des cartes sont dans `galeries.json` : `{listes: {principale, unes, plus_lus, "cat:<slug>"}, cartes: {id: [titre, image, adresse, source]}, top_jour}`. Les `render_galerie*` les remplissent (`_retenir`, sans doublon : un article publié par deux flux n'y entre qu'une fois), et `render_page` les renvoie.
   - Fichier à part depuis le 2026-11-30 : dans `donnees-accueil.json`, le premier geste sur une galerie téléchargeait aussi les articles des panneaux (3 Mo en tout). Ne pas les y remettre.
   - Premier geste sur une galerie (`completerGalerie`, `galerie.js`) : `chargerDonneesGaleries` (`donnees_accueil.js`) télécharge le fichier, `preparerSuite` met les articles pas encore affichés dans `galerie.resteACharger`, puis `ajouterPaquet` en affiche 24 (`PAQUET_CARTES`).
   - Les paquets suivants arrivent quand il reste moins de deux largeurs de galerie à voir (`ajouterSuiteSiBesoin`, appelée au défilement et par `boucler` avant un saut d'un tour). Les cartes s'insèrent avant les copies de la boucle, à la même position à l'écran.
@@ -253,7 +261,7 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 - Tirage fait par `_ordre_galerie` (`rendu.py`) à chaque build : au hasard sur les `grande_galerie_fenetre_heures` dernières heures, au plus `grande_galerie_par_source` par source. Les articles français tirés passent en tête, du plus récent au plus ancien (choix de l'utilisatrice, 2026-11-23) ; les autres tirés restent au hasard. Vient ensuite le reste, du plus récent au plus ancien.
 - Ne pas revenir à l'ordre par date seul : un flux arrivé d'un coup remplissait la galerie.
 - Plus de réglage du nombre de cartes (choix de l'utilisatrice, 2026-11-23) : ne pas remettre `grande_galerie_nombre`, `grande_galerie_candidats` ni `galeries_blocs_nombre`.
-- Les 5 premières cartes se chargent sans attendre, la première en `fetchpriority="high"`.
+- Les 5 premières cartes de la première galerie écrite sur l'accueil (`en_tete`) se chargent sans attendre, la première en `fetchpriority="high"`.
 
 ### Galeries des blocs et par catégorie
 
@@ -290,9 +298,28 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 - Le journal du jour et ses archives (`.1`, `.gz`) sont lus, et les dates sont lues sans dépendre de la langue du système.
 - Flux `plus-lus.xml` (`plus_lus_nombre` articles) : figé chaque vendredi à 8 h, heure de Paris (`dernier_moment_de_publication`), depuis `data/plus-lus-semaine.json`. Le bot Mastodon (`bot_mastodon/publier_plus_lus.py`) et l'édito hebdomadaire le lisent. La galerie, elle, suit chaque build.
 - Sans journal lisible (PC, droits manquants), la galerie n'est pas écrite, et une ligne le signale dans le journal de build.
+
+### « Les Unes du Jour »
+
+- Même journal et mêmes règles de comptage, depuis minuit, heure de Paris : `classement_du_jour` (`kioske/construction.py`), recalculé à chaque build. Classement complet ; ses `top_jour_nombre` premiers sont le top du jour (« Récupérer »).
+- Rendu : `render_galerie_unes` (`.galerie-unes`, liste `unes` de `galeries.json`), avec le même code que « Les plus vus » (`_galerie_classement`). Placée juste avant elle.
+- Interrupteur : `kioske-galerie-unes` (`data-galerie-unes`), défaut `galerie_unes` de `kioske.cfg`.
+- Aucune lecture depuis minuit, ou pas de journal : la galerie n'est pas écrite.
 - Tests : `PlusLus`, `FenetreDuClassement`, `FluxDesPlusLus`, `FluxFigeLeVendredi` (`tests/test_python.py`).
 
-### Accueil personnalisé
+### Mon KiosKe (`mon_kioske.js`)
+
+- Vue `/site/?vue=mon-kioske` : la même page HTML que l'accueil. `VUE_MON_KIOSKE` (`barre.js`) est lue une fois, à l'ouverture. `?flux=personnaliser` y mène aussi, avec le panneau des sources ouvert. Rien à ajouter dans nginx ; hors ligne, le service worker sert la copie de `/site/`.
+- **L'Accueil n'est jamais filtré** : sources cochées et blocs masqués n'agissent que dans cette vue (`appliquerFiltreAccueil`, `masquesAccueil`).
+- Sans aucun réglage : la question « Qu'est-ce qui t'intéresse ? » seule (`main.mon-kioske-a-creer`), un bouton par catégorie. Tout décocher la fait revenir.
+- En-tête `.mon-kioske-entete` (il contient le `h1`), compte des sources, « Choisir mes sources ». Une galerie sans carte visible disparaît (`.mon-kioske-vide`) ; une galerie presque vide charge sa suite sans attendre un geste (`remplirGaleriesMonKioske`).
+- Les panneaux de catégorie et « Depuis ta visite » suivent les sources cochées (`sourceDansMonKioske`). La recherche et les panneaux de source, non.
+- **Ordre des blocs** : flèches ↑ ↓ (`deplacerBloc`), clé `kioske_accueil_ordre` (`{niveau: [noms]}`, niveau `''` pour la page, sinon le nom du panneau), un réglage. Le bloc déplacé ne bouge jamais dans le DOM, c'est son voisin (le focus reste). Un bloc inconnu de la liste va à la fin.
+- **« ＋ Mon KiosKe »** dans le panneau d'une source (`poserBoutonSource`), sur les deux vues.
+- Annonce sur l'Accueil pour qui avait déjà des réglages, une seule fois : `kioske_mon_kioske_vu` (donnée, hors `REGLAGES`).
+- Tests : `tests/test_mon_kioske.js`.
+
+### Blocs masqués et sources choisies (Mon KiosKe)
 
 - Un bouton 👁 sur chaque titre de panneau et de catégorie ; clé `kioske_accueil_masques` (`{panneaux, categories}`).
 - Un titre masqué reste visible, grisé (`.accueil-masque`). Un bandeau « Réafficher » apparaît dès qu'un élément est masqué.
@@ -330,7 +357,16 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 - `/menu/favoris/` : `render_page_favoris` (`kioske/rendu.py`), gabarit `texte.html`, écrite par `ecrire_page_favoris` après le Menu.
 - **Hors du Menu** (choix de l'utilisatrice, 2026-11-20) : pas de sommaire, absente de la liste du Menu et du sitemap. Ne pas la remettre en document Markdown de `menu/`. L'adresse reste sous `/menu/` pour la liste blanche nginx.
 - Le ♡ de la barre est un lien vers elle. Le panneau `#favoris` est posé dans `#page-favoris` par `installerPageFavoris` (`accueil_favoris.js`). Les tests chargent `menu/favoris/index.html`.
-- Onglets : Favoris, « Lus » (partie 10), « ✦ Mon KiosKe » (partie 10). Un nouvel onglet s'ajoute dans `ONGLETS_FAVORIS` (`historique.js`).
+- Onglets : Favoris, « Lus » (partie 10), « ✦ Ma collection » (partie 10), « Graphe » (ci-dessous). Un nouvel onglet s'ajoute dans `ONGLETS_FAVORIS` (`historique.js`).
+
+### Graphe des étiquettes (`graphe.js`)
+
+- Onglet `#graphe`, panneau `#graphe-etiquettes` (`creerSectionGraphe`). Rien n'est enregistré : tout vient des favoris (`calculerGraphe`), et le dessin suit l'événement `kioske-favoris`.
+- Bulle : une étiquette posée sur au moins un favori (taille : racine du nombre de cartes ; couleur : celle de l'étiquette). Trait : deux étiquettes sur la même carte (épaisseur : 1 + nombre de cartes communes, 8 px au plus).
+- 30 bulles au plus (18 sous 600 px de dessin), les plus utilisées. La liste « Voir en liste » les a toutes.
+- Placement (`placerBulles`) : Fruchterman-Reingold en 250 tours, puis écartement des rectangles (rond et nom) qui se recouvrent. Sans hasard ni animation. `viewBox` de la largeur du panneau : redessiné quand elle change (`ResizeObserver`).
+- Choix (`choixGraphe`) : une bulle (ses cartes) ou un trait (celles qui ont les deux) ; le même une seconde fois annule. Cartes par `boiteCarte`, par lots de 20.
+- Accessibilité : bulles en `role="button"` (Entrée, Espace, `aria-pressed`), traits `aria-hidden` (doublés par la liste).
 
 ### Stockage
 
@@ -357,7 +393,7 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 
 - Structure : `div.carte-fav` contient `a.carte`, puis `div.etiquettes` (colonne dans le coin en haut à droite, une étiquette par ligne, qui défile au-delà de 65 % de la hauteur), puis le « + » (`.etiquette-ajout`, en bas au centre, enfant direct de `.carte-fav`, présent même à 12 étiquettes : il ouvre le sélecteur d'étiquettes). Choix de l'utilisatrice (2026-11-20) : ne pas remettre les étiquettes en bande ni le « + » dans la colonne.
 - Les tuiles sont des boutons, à côté du lien, jamais dedans. Les textes sont posés avec `textContent` et comparés sans majuscules ni accents (`memeNom`).
-- Toute carte d'article enregistré (favoris, « Lus », « Reprendre », « Mon KiosKe ») se fait par **`boiteCarte(cle, data, { meta, favori, mythiques, notes })`**. Elle marque la carte `data-notes` et y pose le bouton et l'aperçu de la note (`poserNote`, `notes.js`). Jamais de carte à part : « Récupérer » et les mythiques arrivent par le `MutationObserver` de `mythiques.js` sur toute `.carte-fav`.
+- Toute carte d'article enregistré (favoris, « Lus », « Reprendre », « Ma collection ») se fait par **`boiteCarte(cle, data, { meta, favori, mythiques, notes })`**. Elle marque la carte `data-notes` et y pose le bouton et l'aperçu de la note (`poserNote`, `notes.js`). Jamais de carte à part : « Récupérer » et les mythiques arrivent par le `MutationObserver` de `mythiques.js` sur toute `.carte-fav`.
 
 ### Bandeau
 
@@ -486,7 +522,7 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 
 ### Top du jour et « Récupérer »
 
-- `top_du_jour` (`kioske/construction.py`) compte depuis minuit, heure de Paris, avec le même journal que « Les plus vus » (`compter(..., depuis=)`). Il garde `top_jour_nombre` articles (10).
+- `top_du_jour` (`kioske/construction.py`) prend la tête du classement des « Unes du Jour » (`classement_du_jour` : lectures depuis minuit, heure de Paris, `compter(..., depuis=)`). Il garde `top_jour_nombre` articles (10).
 - Le build écrit `build/top-jour.json` et la clé `top_jour` de `donnees-accueil.json` et de `galeries.json`. Les cartes du top portent `data-top="1"` et gardent leur place dans les galeries (pas de déplacement en tête).
 - Le bouton « Récupérer » est **réservé au top du jour**. Il est toujours à côté du lien, jamais dedans. `mythiques.js` le pose :
   - `decorerCarte` : galeries et listes, dans l'enveloppe `.galerie-carte-wrapper` ou `.carte-enveloppe` ; suit `top-jour.json` une fois chargé (`ensembleTop`), sinon `data-top`, même si la page en cache est plus ancienne ;
@@ -540,7 +576,7 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 - `nettoyerHistorique` ignore les entrées sans `lien` texte ou sans `lu` nombre, trie du plus récent au plus ancien, retire les doublons (la lecture la plus récente reste), puis coupe à `HISTORIQUE_MAX` (200).
 - **Onglets** :
   - `.onglets-favoris` (`role="tablist"`, flèches en boucle) est posé avant `#favoris` par `installerOngletLus`, après `installerPageFavoris` ; la section `#historique-lus` vient après ;
-  - `ONGLETS_FAVORIS` décrit chaque onglet (panneau, ancre `#lus` / `#collection`, titre, phrase), et `montrerOnglet(nom)` accepte encore `true` / `false` ;
+  - `ONGLETS_FAVORIS` décrit chaque onglet (panneau, ancre `#lus` / `#collection` / `#graphe`, titre, phrase), et `montrerOnglet(nom)` accepte encore `true` / `false` ;
   - dans l'onglet « Lus », `changerEntete` remplace le h1, la phrase `p.menu-description` et `document.title` (« Mon historique — … »), puis remet ceux des favoris, gardés en `data-texte-favoris` ;
   - l'ancre va dans l'adresse par `replaceState`, sans entrée d'historique du navigateur. Rien de tout cela quand l'adresse est `#liste=…`.
 - « Effacer l'historique » se fait en deux clics (confirmation sur le bouton, 5 s).
@@ -548,12 +584,13 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 ### Nouveautés et « Reprendre » (`nouveautes.js`)
 
 - `nouveautes.js` et `collection.js` sont dans le bundle après `flux_personnalise.js`. Les sections de l'accueil sont créées par JavaScript (`placerSurAccueil`), avec des titres en `h2.galerie-titre`.
-- Ordre (choix de l'utilisatrice, 2026-11-29) : « Depuis ta visite » (`.galerie-nouveautes`, avant `.galerie-derniers`), « Les derniers articles », « Les plus vus », « Reprendre où tu en étais » (`.reprendre`, avant `.groupes`).
+- Ordre (choix de l'utilisatrice, 2026-12-07) : « Les Unes du Jour », « Les plus vus », « Depuis ta visite » (`.galerie-nouveautes`, avant `.galerie-derniers`), « Les derniers articles », « Reprendre où tu en étais » (`.reprendre`, avant `.groupes`).
 - **Interrupteurs** : entrées de `GALERIES` (`static/theme.js`), donc des réglages : `kioske-nouveautes` (`data-nouveautes`), `kioske-reprendre` (`data-reprendre`), `kioske-article-jour` (`data-article-jour`). Leurs défauts sont dans `kioske.cfg` (`GALERIES_DEFAUT`).
 - **Date de visite** : `kioske_visite` = `{reference, activite, sources}` (ms). C'est une donnée : hors `REGLAGES`, hors sauvegarde, jamais dans un lien partagé.
   - Une nouvelle visite commence quand `activite` a plus de 30 min (`PAUSE_VISITE`) : `reference` prend alors l'ancienne `activite`.
   - La date est notée sur toutes les pages, une fois par minute quand la page est visible, et en quittant la page.
   - Désactivées, les nouveautés n'écrivent rien.
+- **Bienvenue** (`afficherBienvenue`, `aside.bienvenue`) : à la première visite (`kioske_visite` sans `reference`), une ligne en tête de l'accueil mène à « Comment ça marche ? » (`#ce-quest-kioske`). La fermer (×) ou suivre son lien appelle `marquerToutVu` : la visite reçoit sa référence et le bandeau ne revient plus. Aucune clé de plus. Nouveautés désactivées : pas de bandeau (il faudrait écrire dans `kioske_visite`). Après la fermeture, le focus va sur `#contenu`.
 - **`build/nouveautes.json`** (`donnees_nouveautes`, `rendu.py`, écrit par `ecrire_page`) : `{sources: [clé], articles: [[id, arrivée en minutes, rang de la source, titre, image, adresse, source]]}`, de l'arrivée la plus récente à la plus ancienne.
   - Arrivée = `premier_vu` de `historique.db` ; l'article est publié et arrivé dans les 7 jours.
   - Environ 80 Ko compressés pour 800 arrivées.
@@ -578,7 +615,7 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 - La pastille ouvre `section#article-du-jour` (fenêtre absolue, juste sous la pastille, `hidden` par défaut) : un titre, ×, la carte du n° 1 (`creerCarteGalerie` + `decorerCarte`, donc avec « Récupérer ») et une phrase. La carte vient de `premier` dans `top-jour.json` (`carteDuJour`).
 - Fermeture : la pastille, ×, Échap (le focus revient à la pastille) ou un clic ailleurs.
 
-### « Mon KiosKe » (`collection.js`)
+### « Ma collection » (`collection.js`)
 
 - Troisième onglet de Mes favoris (`#collection`), panneau `#collection-mythiques` créé par `creerSectionCollection`.
 - Les mythiques récupérées y sont groupées par type, dans l'ordre de `libelles` de `top-jour.json`, « Sans type » à la fin. Un article que le site n'affiche plus n'a plus de type.
@@ -620,7 +657,7 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 - **Réglage** : un choix d'affichage, effacé par « Tout remettre par défaut ». Il est listé dans `REGLAGES` (`static/theme.js`). **Un nouveau réglage stocké doit y être ajouté.**
 - **Donnée** : ce que la personne a fait ou gardé (favoris, étiquettes, mythiques, historique, date de visite, notifications reçues). Elle n'entre jamais dans `REGLAGES`.
 - **Tout remettre par défaut** (`[data-reglage="reinitialiser"]`) : deux clics, la confirmation se faisant sur le bouton (il revient à son texte après 5 s), puis la page se recharge. L'autorisation des notifications du navigateur reste : le site ne peut pas la retirer.
-- **Mode sobre** (`kioske-sobre`, `1` ou `0`) : pas de pluie, de halo, d'animation ni de reflet. `theme.js` pose `data-sobre` sur `<html>` dès le `<head>` et ajoute `style_sobre.css`, qui utilise `!important` pour passer devant les thèmes. L'effet vaut sur toutes les pages.
+- **Mode sobre** (`kioske-sobre`, `1` ou `0`) : pas de pluie, de halo, d'animation ni de reflet. `theme.js` pose `data-sobre` sur `<html>` dès le `<head>` et ajoute `style_sobre.css` (source : `kioske/`, copiée par `copier_css_themes`), qui utilise `!important` pour passer devant les thèmes. L'effet vaut sur toutes les pages.
 - **Taille des cartes des galeries** (Paramètres, 90 à 130 %) : clé `kioske_taille_galeries`, dans `REGLAGES`.
   - Depuis le 2026-11-28, la base est 15 % plus grande sur ordinateur (161 px). Sur téléphone, elle reste la demi-galerie, pour que deux colonnes entières tiennent à 100 %.
   - L'ancienne clé `kioske_echelle_galeries` est convertie une fois par `convertirAncienneEchelle` (valeur ÷ 1,15 au pas de 5, bornée à 90–130), puis effacée.
@@ -640,7 +677,7 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 - Thèmes : `default`, `neon_bi`, `trans`, `palestine`, `lgbtqia` (sections `[theme.<nom>]` de `kioske.cfg`).
   - `red_neon` et `white_neon` ont été retirés le 2026-11-28, avec la règle `html[data-theme="white_neon"] #pluie`.
   - `prune_neon` est devenu `neon_bi`.
-- `style_default.css` est la base, insérée dans chaque page. Ses variables de thème et ses couleurs nommées (`--fond-sombre`, `--fond-sombre-relief`, `--fond-bouton`, `--texte-sur-couleur`, `--violet-favoris`) sont en tête.
+- `style_default.css` est la base, dans la feuille commune que chaque page appelle. Ses variables de thème et ses couleurs nommées (`--fond-sombre`, `--fond-sombre-relief`, `--fond-bouton`, `--texte-sur-couleur`, `--violet-favoris`) sont en tête.
 - **Thèmes néon** : chaque feuille commence par `@import url("style_neon_commun.css");`, puis donne ses couleurs.
   - Le build remplace l'`@import` par la feuille commune (`themes.lire_css_theme`) : pour la copie dans `build/` (`copier_css_themes`), pour l'empreinte `?v=` (`url_css_versionnee`) et pour la page d'entrée.
   - **Lire une feuille de thème par `lire_css_theme`, jamais par `read_text`** : sinon l'`@import` part tel quel et le navigateur demande une feuille absente (404).
@@ -666,7 +703,7 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
 
 ### nginx
 
-- HTTPS seul avec HSTS, TLS 1.3, 0-RTT refusé, version masquée, méthodes `GET` et `HEAD`. Politique de contenu `default-src 'none'`, puis `'self'` pour les images, styles, polices, scripts, `connect-src`, manifest et service worker.
+- HTTPS seul avec HSTS, TLS 1.3, 0-RTT refusé, version masquée, méthodes `GET` et `HEAD` (`POST` seulement vers `/api/lien`). Politique de contenu `default-src 'none'`, puis `'self'` pour les styles (en ligne admis), polices, scripts, `connect-src`, manifest et service worker ; images : le site, `data:` et toute adresse https.
 - **Liste blanche** : chaque famille d'adresses a son `location`. Tout le reste tombe dans `location /`, qui répond 404 et écrit dans `/var/log/nginx/<domaine>.hors-site.log`.
 - **Deux fichiers à garder identiques** : `deploy/kioske-nginx.conf` et `deploy/deployer_nginx.sh` (test `NginxAligne`).
 - **Aucun `add_header` dans un `location`** (il annulerait ceux du `server`) : la durée de cache vient de la table `map $uri $kioske_cache_control`.
@@ -675,7 +712,7 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
   - `kioske_connexions_fichiers` : 200, pour les locations de fichiers (images, polices, CSS, JS).
   - Ne pas remettre un seul compteur : le 27/11, une rafale d'images d'une galerie a fait recevoir 429 à la page d'article cliquée, et `kioske-debit` compte chaque 429. Un navigateur ouvre au plus 128 requêtes à la fois par connexion HTTP/2.
 - Débit : 10 pages par seconde (marge de 40) et 100 fichiers par seconde (marge de 300).
-- Robots d'IA (`ROBOTS_IA`) : 403, sauf sur `/robots.txt` (maps `kioske_robot_interdit` et `kioske_refus_robot`). Les autres robots sont limités par la zone `kioske_robots_ia`, comptée **par nom de robot** et non par IP, car certains changent d'adresse à chaque requête.
+- Robots d'IA (`ROBOTS_IA`) : 403, sauf sur `/robots.txt` (maps `kioske_robot_interdit` et `kioske_refus_robot`). La zone `kioske_robots_ia` (6/min, comptée **par nom de robot** et non par IP, car certains changent d'adresse à chaque requête) ne joue donc plus que sur `/robots.txt`. Les autres robots déclarés : zone `kioske_robots`, 30/min par IP.
 - Adresses de contact usuelles (`/contact`, `/about`, `/mentions-legales`…, sans tenir compte de la casse) : 301 vers `/menu/dispositions-legales/`.
 - Pages du Menu : `try_files $uri $uri/index.html`. Il faut nommer l'index : `$uri/` seul donne une 404 dans un bloc `location ~`.
 - En-têtes de cache :
@@ -725,9 +762,9 @@ La règle des fichiers cachés (`location ~ /\.`, 404) reste la **première** de
   - un `<h1>` caché, une adresse canonique, Open Graph et Twitter (`preview.png`), JSON-LD `WebSite`.
   - La page d'entrée `/` porte les mêmes balises, avec `og:url` vers `/` : un lien vers la racine partagé sur Discord ou Mastodon affiche l'aperçu de l'accueil.
 - `robots.txt` (`texte_robots()`) : seuls les robots des moteurs et des aperçus de liens sont autorisés (`ROBOTS_MOTEURS`, `ROBOTS_APERCUS`, `construction.py`). Tous les autres sont exclus, dont les robots d'IA (`ROBOTS_IA`).
-- `sitemap.xml` : l'accueil, les catégories et le Menu, avec `<lastmod>`.
+- `sitemap.xml` : l'accueil, le code de conduite, les catégories et le Menu (sauf « Mes favoris »), avec `<lastmod>`.
 - **Pages d'article** : leur `rel="canonical"` pointe vers l'article d'origine (choix de l'utilisatrice, 2026-11-20), car le KiosKe n'en publie qu'un résumé. Elles sont donc absentes du sitemap. Ne pas remettre un canonical vers la page du KiosKe. `og:url` reste la page du KiosKe ; elles portent `article:published_time`.
-- Performance : l'accueil fait environ 56 Ko compressés, sans les panneaux (`donnees-accueil.json`, environ 480 Ko compressés, chargé au premier panneau ouvert) ni les listes des galeries (`galeries.json`, environ 300 Ko non compressés, chargé au premier geste sur une galerie).
+- Performance : la page d'accueil fait environ 27 Ko compressés (build local du 2026-12-07, sans journal donc sans « Les plus vus »), sans les panneaux (`donnees-accueil.json`, environ 860 Ko compressés, chargé au premier panneau ouvert) ni les listes des galeries (`galeries.json`, 140 à 300 Ko non compressés, chargé au premier geste sur une galerie).
 
 ## 17. Documentation PDF
 

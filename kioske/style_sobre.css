@@ -1,0 +1,21 @@
+/* Mode sobre (choix du visiteur, page Paramètres) : pas de pluie, de halo, d'animation ni de reflet.
+   Feuille copiée telle quelle dans build/ (copier_css_themes, construction.py) et chargée par theme.js seulement
+   quand le mode est activé. !important voulu : ces règles doivent passer devant toutes celles des thèmes. */
+
+html[data-sobre="oui"] #pluie { display: none !important; }
+
+html[data-sobre="oui"] *,
+html[data-sobre="oui"] *::before,
+html[data-sobre="oui"] *::after {
+  text-shadow: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+
+/* Le reflet est un ::before animé : sans animation, il resterait figé sur la carte. On le retire. */
+html[data-sobre="oui"] .carte.carte-favori::before,
+html[data-sobre="oui"] .carte.carte-mythique::before,
+html[data-sobre="oui"] .galerie-carte.galerie-mythique::before,
+html[data-sobre="oui"] .carte-ouverte .panel-article::before {
+  display: none !important;
+}

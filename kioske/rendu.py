@@ -116,7 +116,7 @@ def _ordre_galerie(items: list[dict]) -> list[int]:
 # d'articles, dans l'ordre) et les données des cartes vont dans FICHIER_GALERIES, que le navigateur charge au premier
 # geste sur une galerie (galerie.js), puis affiche par paquets. Fichier à part depuis le 2026-11-30 : dans
 # FICHIER_DONNEES_PANNEAUX (3 Mo, surtout les articles des panneaux), le premier geste téléchargeait tout. Plus de réglage de nombre de cartes :
-# une galerie parcourt les articles des JOURS_GALERIES derniers jours (« Les plus vus » garde son classement).
+# une galerie parcourt les articles des JOURS_GALERIES derniers jours (« Les Unes du Jour » et « Les plus vus » gardent leur classement).
 CARTES_DANS_LA_PAGE = 12
 JOURS_GALERIES = 7
 
@@ -259,36 +259,54 @@ def render_galerie_bloc(categorie: str, items: list[dict], previews: dict[str, d
                          classes_galerie="galerie galerie-bloc")
 
 
-def render_galerie_plus_lus(classement: list[tuple[dict, int]], previews: dict[str, dict], jours: int) -> str:
-    """Galerie « Les plus lus » de l'accueil, sous la grande galerie : les articles les plus consultés
-    (kioske/plus_lus.py), du plus lu au moins lu. Même balisage et mêmes cartes que la grande galerie ; un
-    article sans image affiche son titre. Classement vide (pas de journal) : rien n'est écrit."""
+def _galerie_classement(classement: list[tuple[dict, int]], previews: dict[str, dict], *,
+                        liste: str, classe: str, titre: str, en_tete: bool) -> str:
+    """Galerie de l'accueil tirée d'un classement de lectures (kioske/plus_lus.py), du plus lu au moins lu.
+    Même balisage et mêmes cartes que la grande galerie ; un article sans image affiche son titre.
+    `en_tete` : première galerie de l'accueil, ses images passent en priorité (_chargement_image).
+    Classement vide (pas de journal, aucune lecture) : rien n'est écrit."""
     if not classement:
         return ""
     tout = [_carte(item, previews) for item, _visiteurs in classement]
-    _retenir("plus_lus", tout)
-    titre_galerie = f"Les plus vus des {jours} derniers jours"
-    galerie = _html_galerie([_html_carte(carte) for carte in tout[:CARTES_DANS_LA_PAGE]],
-                            liste="plus_lus", repli="carte", aria_label=titre_galerie)
-    return f'<div class="galerie-plus-lus"><h2 class="galerie-titre">{titre_galerie}</h2>{galerie}</div>'
+    _retenir(liste, tout)
+    cartes = [_html_carte(carte, _chargement_image(rang, en_tete))
+              for rang, carte in enumerate(tout[:CARTES_DANS_LA_PAGE])]
+    galerie = _html_galerie(cartes, liste=liste, repli="carte", aria_label=titre)
+    return f'<div class="{classe}"><h2 class="galerie-titre">{titre}</h2>{galerie}</div>'
+
+
+def render_galerie_unes(classement_jour: list[tuple[dict, int]], previews: dict[str, dict],
+                        en_tete: bool = False) -> str:
+    """Galerie « Les Unes du Jour » : les articles les plus consultés depuis minuit, heure de Paris."""
+    return _galerie_classement(classement_jour, previews, liste="unes", classe="galerie-unes",
+                               titre="Les Unes du Jour", en_tete=en_tete)
+
+
+def render_galerie_plus_lus(classement: list[tuple[dict, int]], previews: dict[str, dict], jours: int,
+                            en_tete: bool = False) -> str:
+    """Galerie « Les plus vus » : les articles les plus consultés des `jours` derniers jours."""
+    return _galerie_classement(classement, previews, liste="plus_lus", classe="galerie-plus-lus",
+                               titre=f"Les plus vus des {jours} derniers jours", en_tete=en_tete)
 
 
 FICHIER_DONNEES_PANNEAUX = "donnees-accueil.json"   # articles des panneaux de l'accueil (build/)
 FICHIER_GALERIES = "galeries.json"   # listes complètes des galeries de l'accueil et leurs cartes (build/, galerie.js)
-CARTES_IMMEDIATES = 5   # cartes de la grande galerie chargées sans attendre (visibles à l'ouverture)
+CARTES_IMMEDIATES = 5   # cartes de la première galerie de l'accueil chargées sans attendre (visibles à l'ouverture)
 
 
-def _chargement_image(rang: int) -> str:
-    """Attributs de chargement de l'image de la carte n° `rang` de la grande galerie.
-    Premières cartes : visibles dès l'ouverture, chargées tout de suite (en différé, elles arrivaient en dernier
+def _chargement_image(rang: int, en_tete: bool) -> str:
+    """Attributs de chargement de l'image de la carte n° `rang` d'une galerie. `en_tete` : la galerie est la
+    première de l'accueil. Ses premières cartes : visibles dès l'ouverture, chargées tout de suite (en différé, elles arrivaient en dernier
     et retardaient l'affichage du contenu principal, le LCP) ; la toute première passe même en priorité haute.
-    Les suivantes : en différé."""
+    Les suivantes, et les autres galeries : en différé."""
+    if not en_tete:
+        return 'loading="lazy" '
     if rang == 0:
         return 'fetchpriority="high" '
     return "" if rang < CARTES_IMMEDIATES else 'loading="lazy" '
 
 
-def render_galerie(items: list[dict], previews: dict[str, dict]) -> str:
+def render_galerie(items: list[dict], previews: dict[str, dict], en_tete: bool = False) -> str:
     """Grande galerie : les articles de la semaine ayant une image, dans l'ordre du tirage (_ordre_galerie).
     Les CARTES_DANS_LA_PAGE premières sont dans la page ; les autres arrivent au défilement (galerie.js)."""
     maintenant = datetime.now(timezone.utc)
@@ -302,7 +320,7 @@ def render_galerie(items: list[dict], previews: dict[str, dict]) -> str:
     _retenir("principale", semaine)
 
     # « retirer » : une image qui ne charge pas fait disparaître sa carte (une grande galerie à trous serait laide)
-    cartes = [_html_carte(carte, _chargement_image(rang), repli="retirer")
+    cartes = [_html_carte(carte, _chargement_image(rang, en_tete), repli="retirer")
               for rang, carte in enumerate(semaine[:CARTES_DANS_LA_PAGE])]
     galerie = _html_galerie(cartes, liste="principale", repli="retirer", aria_label="Les derniers articles",
                             classes_section="galerie-slider galerie-principale")
@@ -443,7 +461,8 @@ def render_page(items: list[dict], previews: dict[str, dict],
                 categories: dict[str, str] | None = None,
                 panneaux: dict[str, str] | None = None,
                 plus_lus: list[tuple[dict, int]] | None = None, jours_plus_lus: int = 7,
-                top_jour: list[str] | None = None) -> tuple[str, str, str]:
+                top_jour: list[str] | None = None,
+                unes: list[tuple[dict, int]] | None = None) -> tuple[str, str, str]:
     """La page d'accueil (le KiosKe), les données de ses panneaux (FICHIER_DONNEES_PANNEAUX) et celles de ses
     galeries (FICHIER_GALERIES), dans cet ordre.
     Les articles des panneaux (par source et par catégorie, plusieurs Mo) ne sont plus dans la page : le
@@ -529,8 +548,12 @@ def render_page(items: list[dict], previews: dict[str, dict],
                           f'{galerie_bloc}{nuage_html}</section>')
     nuage = f'<div class="groupes">{blocs}</div>'
 
-    # Après les blocs : la grande galerie et « Les plus vus » ajoutent leurs listes à celles des blocs (_retenir)
-    galerie_html = render_galerie(items, previews) + render_galerie_plus_lus(plus_lus or [], previews, jours_plus_lus)
+    # Après les blocs : ces galeries ajoutent leurs listes à celles des blocs (_retenir). Ordre choisi par l'utilisatrice :
+    # le jour, la semaine, puis « Depuis ta visite » (nouveautes.js l'insère avant « Les derniers articles »).
+    # en_tete : la première galerie écrite (sans lecture, les deux premières manquent).
+    galerie_html = (render_galerie_unes(unes or [], previews, en_tete=True)
+                    + render_galerie_plus_lus(plus_lus or [], previews, jours_plus_lus, en_tete=not unes)
+                    + render_galerie(items, previews, en_tete=not unes and not plus_lus))
     # Référencement : titre et description sont aussi ceux de la page d'entrée (TITRE_ACCUEIL, DESCRIPTION_ACCUEIL)
     titre_page = TITRE_ACCUEIL
     description = DESCRIPTION_ACCUEIL

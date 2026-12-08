@@ -1,4 +1,4 @@
-// Figure : ordre d'installation sur le serveur (chapitre Dépendances, 4.3)
+// Figure : ordre d'installation sur le serveur (chapitre Dépendances, 4.4)
 // Source commune avec docs/dependances.md (partie 4.4) : mettre les deux à jour ensemble.
 digraph installation {
   graph [rankdir=LR, fontname="Inter", fontsize=11, nodesep=0.3, ranksep=0.4];

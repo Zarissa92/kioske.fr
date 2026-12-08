@@ -52,9 +52,11 @@
     try { return localStorage.getItem(CLE_SOBRE) === '1'; } catch (e) { return false; }
   }
 
-  // Galeries de l'accueil, un interrupteur par type. Défaut : kioske.cfg ([site] galerie_plus_lus, grande_galerie,
-  // galeries_blocs), sinon « Les plus lus » seule (si la page ne les donne pas). Un choix mémorisé (« 1 » affichée, « 0 » masquée) l'emporte.
+  // Galeries de l'accueil, un interrupteur par type. Défaut : kioske.cfg ([site] galerie_unes, galerie_plus_lus, grande_galerie,
+  // galeries_blocs), sinon « Les Unes du Jour » et « Les plus lus » (si la page ne les donne pas). Un choix mémorisé (« 1 » affichée, « 0 » masquée) l'emporte.
   const GALERIES = [
+    { id: 'btn-galerie-unes', attribut: 'galerieUnes', cle: 'kioske-galerie-unes',
+      libelle: 'Les Unes du Jour', etat: ['affichée', 'masquée'], defaut: galerieDefaut('unes', true) },
     { id: 'btn-galerie-plus-lus', attribut: 'galeriePlusLus', cle: 'kioske-galerie-plus-lus',
       libelle: 'Les plus lus', etat: ['affichée', 'masquée'], defaut: galerieDefaut('plus_lus', true) },
     { id: 'btn-grande-galerie', attribut: 'grandeGalerie', cle: 'kioske-grande-galerie',
@@ -73,7 +75,7 @@
   ];
   // Réglages remis par défaut par le bouton « Tout remettre par défaut » (page Paramètres). Une clé ajoutée pour
   // un nouveau réglage se déclare ici aussi. Les données (favoris, notifications, vus) n'y sont pas.
-  const REGLAGES = [CLE, CLE_SOBRE, ...GALERIES.map(g => g.cle), 'kioske_accueil_masques',
+  const REGLAGES = [CLE, CLE_SOBRE, ...GALERIES.map(g => g.cle), 'kioske_accueil_masques', 'kioske_accueil_ordre',
     'kioske_flux_personnalise', 'kioske_flux_connus',   // flux personnalisé (flux_personnalise.js)
     'kioske_notifications', 'kioske_notif_site', 'kioske_notif_vie',   // interrupteurs des notifications (notifications.js)
     'kioske_tri_favoris', 'kioske_echelle_favoris', 'kioske_par_page_favoris',   // tri, taille et cartes par page de « Mes favoris » (accueil_favoris.js)
@@ -87,7 +89,7 @@
   }
   function appliquerGalerie(g, affichee) { racine.dataset[g.attribut] = affichee ? 'oui' : 'non'; }
 
-  // Mode sobre : feuille à part (static/style_sobre.css), ajoutée seulement quand le mode est activé
+  // Mode sobre : feuille à part (kioske/style_sobre.css), ajoutée seulement quand le mode est activé
   function appliquerSobre(actif) {
     racine.dataset.sobre = actif ? 'oui' : 'non';
     let lien = document.getElementById('sobre-css');

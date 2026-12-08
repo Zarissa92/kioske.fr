@@ -3,6 +3,9 @@
 //    l'étiquette de chaque source qui a du nouveau. Les arrivées de la semaine sont dans /nouveautes.json
 //    (donnees_nouveautes, kioske/rendu.py : [id, arrivée en minutes, rang de la source, titre, image, adresse,
 //    source]) ; la comparaison avec la dernière visite se fait ici, dans le navigateur.
+//  - Bienvenue (accueil) : à la toute première visite, une ligne mène à « Comment ça marche ? ». Elle se fonde sur
+//    kioske_visite (pas de référence = première visite) : aucune clé de plus. La fermer, ou suivre son lien, fait
+//    comme « Tout marquer comme vu » (la référence passe à maintenant) : elle ne revient plus.
 //  - « Reprendre où tu en étais » (accueil) : les derniers favoris pas encore lus, et la dernière lecture quand
 //    l'historique est activé. Cartes faites par boiteCarte (accueil_favoris.js), comme partout ailleurs.
 //
@@ -148,7 +151,7 @@ function placerSurAccueil(section, avant) {
   const repere = avant && main.querySelector(avant);
   if (repere) main.insertBefore(section, repere);
   else {
-    const titre = main.querySelector(':scope > h1');
+    const titre = main.querySelector(':scope > .mon-kioske-entete, :scope > h1');   // Mon KiosKe : le h1 est dans l'en-tête
     main.insertBefore(section, titre ? titre.nextSibling : main.firstChild);
   }
   return true;
@@ -156,6 +159,7 @@ function placerSurAccueil(section, avant) {
 
 function afficherGalerieNouveautes(arrivees, reference) {
   document.querySelectorAll('.galerie-nouveautes').forEach(el => el.remove());
+  arrivees = arrivees.filter(a => sourceDansMonKioske(a[6]));   // Mon KiosKe : le nombre annoncé suit les sources cochées
   if (!arrivees.length) return;
   const liste = arrivees.slice(0, NOUVEAUTES_MAX).map(a => [a[0], a[3], a[4], a[5], a[6]]);
 
@@ -179,7 +183,7 @@ function afficherGalerieNouveautes(arrivees, reference) {
     const suite = document.querySelector('main.panel h2, main.panel .tag');
     if (suite && typeof suite.focus === 'function') { suite.setAttribute('tabindex', '-1'); suite.focus(); }
   });
-  resume.appendChild(vu);
+  resume.append(vu, ' ', lienAide('depuis-ta-derniere-visite'));
 
   const slider = document.createElement('section');
   slider.className = 'galerie-slider';
@@ -206,12 +210,14 @@ function afficherGalerieNouveautes(arrivees, reference) {
   slider.append(gauche, galerie, droite);
   bloc.append(titre, resume, slider);
 
-  if (!placerSurAccueil(bloc, '.galerie-derniers, .galerie-plus-lus')) return;
+  // Après « Les Unes du Jour » et « Les plus vus » : le repère est la galerie qui les suit, toujours écrite
+  if (!placerSurAccueil(bloc, '.galerie-derniers')) return;
   brancherGalerie(slider);
   brancherBoucle(galerie);
   if (typeof updateCartesFavorites === 'function') updateCartesFavorites();
   // Sources cochées (flux personnalisé) et catégories masquées : comme pour les autres galeries
   if (typeof appliquerFiltreAccueil === 'function') appliquerFiltreAccueil();
+  remplirGaleriesMonKioske();
 }
 
 let affichageEnCours = 0;
@@ -225,6 +231,44 @@ async function afficherNouveautes() {
   if (tour !== affichageEnCours) return;   // un affichage plus récent a été demandé entre-temps
   poserPoints(comptesParSource(donnees, visite));
   afficherGalerieNouveautes(arriveesDepuis(donnees, visite.reference), visite.reference);
+}
+
+// ----- Affichage : bienvenue (première visite) -----
+
+// Première visite : kioske_visite existe (noterVisite vient de l'écrire) mais n'a pas encore de référence. Elle en
+// reçoit une après 30 min d'absence, ou quand on ferme ce bandeau. Nouveautés désactivées : rien n'est noté, on ne
+// sait donc pas si c'est une première visite, et le bandeau ne s'affiche pas (il écrirait dans kioske_visite).
+function afficherBienvenue() {
+  if (document.body.dataset.page !== 'accueil') return;
+  document.querySelectorAll('.bienvenue').forEach(el => el.remove());
+  if (!nouveautesActives()) return;
+  const visite = lireVisite();
+  if (!visite || visite.reference !== null) return;
+
+  const bandeau = document.createElement('aside');
+  bandeau.className = 'bienvenue';
+  bandeau.setAttribute('aria-label', 'Bienvenue');
+  const texte = document.createElement('p');
+  texte.append('Première visite ? KiosKe rassemble des articles de médias indépendants, sans compte ni pistage. ');
+  const lien = lienAide('ce-quest-kioske', 'Voir comment ça marche →');
+  texte.appendChild(lien);
+  const fermer = document.createElement('button');
+  fermer.type = 'button';
+  fermer.className = 'bienvenue-fermer';
+  fermer.setAttribute('aria-label', 'Fermer le message de bienvenue');
+  fermer.textContent = '×';
+  // Fermer ou suivre le lien : vu une fois, c'est assez. marquerToutVu donne la référence qui manquait (rien n'est
+  // « nouveau » à la première visite : on ne perd aucune nouveauté).
+  lien.addEventListener('click', () => marquerToutVu());
+  fermer.addEventListener('click', () => {
+    marquerToutVu();
+    bandeau.remove();
+    // Le bouton disparaît avec le bandeau : le focus irait sur <body>. On le pose sur le contenu (lien d'évitement).
+    const contenu = document.getElementById('contenu');
+    if (contenu) contenu.focus();
+  });
+  bandeau.append(texte, fermer);
+  placerSurAccueil(bandeau, '.galerie-nouveautes, .galerie-derniers, .galerie-unes, .galerie-plus-lus');
 }
 
 // ----- Affichage : « Reprendre où tu en étais » -----
@@ -303,7 +347,7 @@ function afficherReprendre() {
     liens.append(reglage, ' pour ne garder ici que les favoris pas encore lus');
   }
   section.append(titre, slider, liens);
-  // Dernière galerie : après « Les derniers articles » et « Les plus vus », avant les blocs des catégories
+  // Dernière galerie : après toutes les autres, avant les blocs des catégories
   if (placerSurAccueil(section, 'main.panel > .groupes')) brancherGalerie(slider);   // flèches (galerie.js)
 }
 
@@ -317,6 +361,7 @@ function noterActivite() {
 
 document.addEventListener('DOMContentLoaded', () => {
   if (nouveautesActives()) noterVisite();
+  afficherBienvenue();   // après noterVisite : c'est lui qui crée la visite d'une première venue
   afficherReprendre();
   afficherNouveautes();
   setInterval(noterActivite, INTERVALLE_ACTIVITE);

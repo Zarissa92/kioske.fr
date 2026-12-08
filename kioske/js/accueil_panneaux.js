@@ -78,7 +78,7 @@ function creerPanneauArticles({ id, titre: texteTitre, cle, articles, ancre, gal
     [...grille.querySelectorAll('a.carte')].find(c => c.dataset.url === url)?.focus();
   }, true);
   // Adresse d'un article, avec le retour vers la page affichée du panneau
-  const adresseArticle = (article) => article.url + '?from=' + encodeURIComponent('/site/#' + container.ancre());
+  const adresseArticle = (article) => article.url + '?from=' + encodeURIComponent((VUE_MON_KIOSKE ? ADRESSE_MON_KIOSKE : '/site/') + '#' + container.ancre());
 
   // Galerie : les articles de la semaine ayant une image, au-dessus de la grille (elle défile avec elle).
   // Même balisage que les galeries de l'accueil. Les PREMIERES_CARTES sont affichées tout de suite ; les autres au
@@ -351,13 +351,14 @@ function createSourcePanel(sourceKey, sourceName) {
     ancre: page => 'source=' + encodeURIComponent(sourceKey) + '&p=' + page,
     galerie: false
   });
+  poserBoutonSource(sourceKey, sourceName);   // « ＋ Mon KiosKe » (mon_kioske.js)
 }
 
 // Panneau des articles d'une catégorie, toutes sources mélangées, avec sa galerie
 function createCategoryPanel(categoryName) {
   creerPanneauArticles({
     id: idPanneau('cat-', categoryName), titre: categoryName, cle: categoryName,
-    articles: window.categoriesData[categoryName] || [],
+    articles: (window.categoriesData[categoryName] || []).filter(article => sourceDansMonKioske(article.source)),
     ancre: page => 'cat=' + encodeURIComponent(categoryName) + '&p=' + page,
     galerie: !!window.galeriePanneau
   });

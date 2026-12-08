@@ -35,8 +35,8 @@
   window.addEventListener('popstate', (e) => {
     if (!(e.state && e.state.socle)) return;
     if (parente === null) {
-      // Accueil : les panneaux et la carte viennent d'être refermés, on reste sur l'accueil
-      try { history.pushState(null, '', '/site/'); } catch (err) {}
+      // Accueil : les panneaux et la carte viennent d'être refermés, on reste sur l'accueil (ou Mon KiosKe)
+      try { history.pushState(null, '', VUE_MON_KIOSKE ? ADRESSE_MON_KIOSKE : '/site/'); } catch (err) {}
     } else {
       try { sessionStorage.setItem('kioske-premiere', '1'); } catch (err) {}
       location.replace(parente);
